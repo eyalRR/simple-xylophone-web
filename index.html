@@ -72,6 +72,10 @@
             font-weight: 600;
         }
 
+        #holiday-player[hidden], #holiday-player button[hidden] { display: none; }
+        #holiday-dialog { margin: auto; }
+        #holiday-dialog::backdrop { background: rgba(15, 23, 42, 0.65); }
+
         .no-scrollbar::-webkit-scrollbar {
             display: none;
         }
@@ -132,7 +136,23 @@
                 <span class="hidden sm:inline">מסך מלא</span>
             </button>
         </div>
+        <div class="pointer-events-auto absolute top-full mt-2 max-w-[calc(100%-1rem)] glass-hud rounded-xl px-2 py-1 flex items-center gap-2 text-xs text-white" id="holiday-player" hidden>
+            <button type="button" id="holiday-play" class="hud-pill px-2 py-1 bg-white/15 rounded-lg">נגן שיר חג</button>
+            <button type="button" id="holiday-library" class="hud-pill px-2 py-1">בחר חג</button>
+            <span id="holiday-status" aria-live="polite"></span>
+        </div>
     </header>
+    <dialog id="holiday-dialog" class="glass-hud text-white rounded-2xl p-4 w-[min(22rem,calc(100%-2rem))]">
+        <form method="dialog" class="flex flex-col gap-3">
+            <label for="holiday-select">שירי חגים</label>
+            <select id="holiday-select" class="text-slate-950 rounded-lg p-2"></select>
+            <select id="holiday-song-select" aria-label="שיר" class="text-slate-950 rounded-lg p-2"></select>
+            <div class="flex gap-2">
+                <button value="play" class="bg-white/20 rounded-lg px-3 py-1">נגן</button>
+                <button value="cancel" class="px-3 py-1">סגור</button>
+            </div>
+        </form>
+    </dialog>
 
     <!-- Tiny Non-Blocking Dismissible Portrait Hint Pill (Bottom) -->
     <div id="portrait-pill" class="hidden fixed bottom-3 inset-x-0 z-20 flex justify-center px-3 pointer-events-none">
@@ -146,6 +166,10 @@
         </div>
     </div>
 
+    <script src="./holiday-catalog.js"></script>
+    <script src="./holiday-calendar.js"></script>
+    <script src="./holiday-player.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@hebcal/core@6.17.1/dist/bundle.min.js"></script>
     <script>
     (function () {
         'use strict';
@@ -272,11 +296,12 @@
                 return this.ctx;
             }
 
-            playNote(freq, pan = 0) {
+            playNote(freq, pan = 0, scheduled = null) {
                 const ctx = this.ensureContext();
                 if (!ctx) return;
 
-                const now = ctx.currentTime;
+                const now = scheduled?.time ?? ctx.currentTime;
+                const strength = scheduled?.velocity ?? 1;
                 const voiceGain = ctx.createGain();
 
                 // Safe stereo panner with GainNode fallback
@@ -287,14 +312,18 @@
                     voiceGain.connect(panner);
                     outNode = panner;
                 }
-                outNode.connect(this.dryBus);
-                outNode.connect(this.delayL);
+                if (scheduled) {
+                    outNode.connect(scheduled.output);
+                } else {
+                    outNode.connect(this.dryBus);
+                    outNode.connect(this.delayL);
+                }
 
                 if (STATE.instrument === 'metallophone') {
                     // --- METALLOPHONE: Pure crystalline bell/metallophone ---
-                    const dur = 2.3;
+                    const dur = Math.min(2.3, scheduled?.duration ?? Infinity);
                     voiceGain.gain.setValueAtTime(0.0001, now);
-                    voiceGain.gain.linearRampToValueAtTime(0.34, now + 0.004);
+                    voiceGain.gain.linearRampToValueAtTime(0.34 * strength, now + 0.004);
                     voiceGain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
 
                     // Fundamental
@@ -326,12 +355,12 @@
                     o3.start(now); o3.stop(now + 0.45);
 
                     // Brief mallet impact transient
-                    this._playImpact(now, Math.min(freq * 3.2, 4200), 0.08, 0.018);
+                    this._playImpact(now, Math.min(freq * 3.2, 4200), 0.08 * strength, 0.018, scheduled?.output);
                 } else {
                     // --- XYLOPHONE: Warm woody marimba/xylophone ---
-                    const dur = 0.65;
+                    const dur = Math.min(0.65, scheduled?.duration ?? Infinity);
                     voiceGain.gain.setValueAtTime(0.0001, now);
-                    voiceGain.gain.linearRampToValueAtTime(0.42, now + 0.003);
+                    voiceGain.gain.linearRampToValueAtTime(0.42 * strength, now + 0.003);
                     voiceGain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
 
                     // Fundamental
@@ -353,11 +382,11 @@
                     o2.start(now); o2.stop(now + 0.26);
 
                     // Crisp filtered noise wood-mallet click
-                    this._playImpact(now, Math.min(freq * 2.4, 2500), 0.22, 0.026);
+                    this._playImpact(now, Math.min(freq * 2.4, 2500), 0.22 * strength, 0.026, scheduled?.output);
                 }
             }
 
-            _playImpact(now, centerFreq, level, dur) {
+            _playImpact(now, centerFreq, level, dur, output = this.dryBus) {
                 if (!this.ctx || !this.noiseBuffer) return;
                 const src = this.ctx.createBufferSource();
                 src.buffer = this.noiseBuffer;
@@ -371,7 +400,7 @@
                 gain.gain.setValueAtTime(level, now);
                 gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
 
-                src.connect(filter).connect(gain).connect(this.dryBus);
+                src.connect(filter).connect(gain).connect(output);
                 src.start(now);
                 src.stop(now + dur + 0.01);
             }
@@ -1025,7 +1054,10 @@
             if (!b) return;
 
             audio.playNote(b.note.freq, b.pan);
+            animateBar(b);
+        }
 
+        function animateBar(b) {
             b.velocity = -4.2;
             b.glow = 1.0;
             b.vibPhase = 1.0;
@@ -1069,7 +1101,7 @@
         NOTES.forEach((n, idx) => keyMap.set(n.key, idx));
 
         window.addEventListener('keydown', (e) => {
-            if (e.repeat) return;
+            if (e.repeat || document.getElementById('holiday-dialog').open) return;
             const k = e.key.toLowerCase();
             if (keyMap.has(k)) {
                 audio.ensureContext();
@@ -1303,6 +1335,7 @@
             applyEnvironment('bamboo');
             updateViewport();
             animate();
+            initHolidayPlayer(audio, bars, animateBar);
         };
     })();
     </script>

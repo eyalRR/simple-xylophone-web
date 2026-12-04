@@ -2,7 +2,8 @@
   "name": "simple-xylophone-web",
   "version": "1.0.0",
   "scripts": {
-    "import:midi": "node scripts/import-midi.mjs"
+    "import:midi": "node scripts/import-midi.mjs",
+    "test": "node scripts/test-holidays.mjs"
   },
   "private": true,
   "dependencies": {
