@@ -42,7 +42,7 @@ function initHolidayPlayer(audio, bars, animateBar) {
         play.dataset.state = running ? 'playing' : 'idle';
         play.setAttribute('aria-label', running ? 'השהיית השיר' : current ? 'המשך השיר' : 'נגן שיר חג');
         play.title = play.getAttribute('aria-label');
-        status.textContent = current?.song.title ?? (holiday ? 'שירי ' + HOLIDAY_SONGS[holiday.id].label : '');
+        status.textContent = current?.song.title ?? (holiday ? (HOLIDAY_SONGS[holiday.id].songs.find(song => song.id === list.querySelector('input:checked')?.value)?.title ?? 'שירי ' + HOLIDAY_SONGS[holiday.id].label) : '');
     }
 
     function showCount(value) {
@@ -89,9 +89,7 @@ function initHolidayPlayer(audio, bars, animateBar) {
             return;
         }
         if (token !== session) return;
-        output = ctx.createGain();
-        output.connect(audio.dryBus);
-        output.connect(audio.delayL);
+        output = audio.createScoreOutput();
         origin = ctx.currentTime - offset;
         let soundIndex = events.findIndex(note => note.time >= offset);
         if (soundIndex === -1) soundIndex = events.length;
@@ -109,9 +107,9 @@ function initHolidayPlayer(audio, bars, animateBar) {
             while (soundIndex < events.length && events[soundIndex].time <= now + 1) {
                 const note = events[soundIndex++];
                 if (note.bar && note.time >= now - 0.12) {
-                    audio.playNote(note.bar.note.freq, note.bar.pan, {
+                    audio.playScoreNote(note.bar.note.freq, note.bar.pan, {
                         time: origin + Math.max(note.time, now),
-                        duration: note.duration, velocity: note.velocity, output,
+                        duration: note.duration, velocity: note.velocity,
                     });
                 }
             }
@@ -145,7 +143,8 @@ function initHolidayPlayer(audio, bars, animateBar) {
         if (!holiday || dialog.open) return;
         const group = HOLIDAY_SONGS[holiday.id];
         drawHolidayArtwork(document.getElementById('holiday-art'), holiday.id);
-        const suggested = pickHolidaySong(holiday.id, lastSong(holiday.id));
+        const selected = list.querySelector('input:checked')?.value;
+        const suggested = group.songs.find(song => song.id === selected) ?? pickHolidaySong(holiday.id, lastSong(holiday.id));
         const dateLabel = ['היום', 'מחר', 'בעוד יומיים'][holiday.daysAway];
         document.getElementById('holiday-title').textContent = 'שירי ' + group.label;
         document.getElementById('holiday-intro').textContent =
@@ -167,6 +166,7 @@ function initHolidayPlayer(audio, bars, animateBar) {
             label.append(radio, title, duration);
             return label;
         }));
+        renderTransport();
         dialog.showModal();
         list.querySelector('input:checked')?.focus({preventScroll: true});
     }
@@ -195,6 +195,12 @@ function initHolidayPlayer(audio, bars, animateBar) {
             start(song);
         }
     });
+    document.getElementById('holiday-picker').addEventListener('click', () => {
+        if (refreshCalendar(true) || !holiday) return;
+        reset();
+        openPicker();
+    });
+    dialog.addEventListener('close', renderTransport);
     play.addEventListener('click', () => {
         if (refreshCalendar(true)) return;
         if (running) pause();

@@ -125,20 +125,18 @@ function initRecorder(audio, bars, animateBar) {
             if (!ctx) throw new Error('Audio unavailable');
             if (ctx.state !== 'running') await ctx.resume();
             if (replay !== current) return;
-            const output = current.output = ctx.createGain();
-            output.connect(audio.dryBus);
-            output.connect(audio.delayL);
+            current.output = audio.createScoreOutput();
             const beginning = ctx.currentTime + .04;
             let soundIndex = 0, visualIndex = 0, tailEnd = beginning + take.duration / 1000;
             function tick() {
                 const now = ctx.currentTime;
                 while (soundIndex < take.notes.length && beginning + take.notes[soundIndex][0] / 1000 <= now + 1.2) {
-                    const [ms, pitch, instrument] = take.notes[soundIndex++];
+                    const [ms, pitch] = take.notes[soundIndex++];
                     const at = beginning + ms / 1000;
                     if (at < now - 1.2) continue;
                     const bar = barByPitch.get(pitch);
-                    audio.playNote(bar.note.freq, bar.pan, {time: Math.max(at, now), output, instrument});
-                    tailEnd = Math.max(tailEnd, at + (instrument === 'metallophone' ? 2.35 : .7));
+                    audio.playScoreNote(bar.note.freq, bar.pan, {time: Math.max(at, now)});
+                    tailEnd = Math.max(tailEnd, at + 2.35);
                 }
                 while (visualIndex < take.notes.length && beginning + take.notes[visualIndex][0] / 1000 <= now) {
                     const [ms, pitch] = take.notes[visualIndex++];

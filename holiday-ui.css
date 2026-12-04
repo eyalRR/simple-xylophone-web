@@ -150,3 +150,5 @@
     #holiday-intro { margin: 3px 0 8px; }
     .holiday-actions { margin-top: 8px; }
 }
+
+#holiday-picker { border:0; background:transparent; color:inherit; padding:8px 3px; font:inherit; cursor:pointer; }

@@ -32,7 +32,7 @@
     </header>
     <div id="holiday-player" dir="rtl" hidden>
     <button type="button" id="holiday-play" aria-label="נגן שיר חג"><span aria-hidden="true"></span></button>
-    <span id="holiday-status" aria-live="polite"></span>
+    <button type="button" id="holiday-picker" aria-haspopup="dialog" aria-controls="holiday-dialog" title="החלפת שיר חג"><span id="holiday-status"></span> ▾</button>
 </div>
     <dialog id="holiday-dialog" dir="rtl" aria-labelledby="holiday-title" aria-describedby="holiday-intro">
     <form method="dialog">
@@ -77,6 +77,7 @@
     <script src="holiday-catalog.js"></script>
     <script src="holiday-calendar.js"></script>
     <script src="holiday-player.js"></script>
+    <script src="nature-audio.js"></script>
     <script src="recorder.js"></script>
     <script src="worlds.js"></script>
     <script>
@@ -136,9 +137,7 @@
                 this.delayR = null;
                 this.wetGain = null;
                 this.noiseBuffer = null;
-                this.ambienceGain = null;
-                this.ambienceFilter = null;
-                this.ambienceSource = null;
+                this.stopNature = null;
             }
 
             ensureContext() {
@@ -313,47 +312,45 @@
                 src.stop(now + dur + 0.01);
             }
 
-            setAmbience(enabled) {
-                STATE.ambienceOn = enabled;
-                const ctx = this.ensureContext();
-                if (!ctx) return;
-
-                if (enabled && !this.ambienceSource) {
-                    const src = ctx.createBufferSource();
-                    src.buffer = this.noiseBuffer;
-                    src.loop = true;
-
-                    this.ambienceFilter = ctx.createBiquadFilter();
-                    this.ambienceFilter.type = 'bandpass';
-                    this.ambienceFilter.Q.setValueAtTime(0.9, ctx.currentTime);
-
-                    this.ambienceGain = ctx.createGain();
-                    this.ambienceGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-
-                    src.connect(this.ambienceFilter).connect(this.ambienceGain).connect(this.compressor);
-                    src.start();
-                    this.ambienceSource = src;
+            createScoreOutput() {
+                const ctx = this.ctx;
+                const output = ctx.createGain();
+                output.connect(this.dryBus);
+                output.connect(this.delayL);
+                this.scoreVoices = {};
+                for (const instrument of ['xylophone','metallophone']) {
+                    const lane = ctx.createGain();
+                    lane.gain.value = Number(instrument === STATE.instrument);
+                    lane.connect(output);
+                    this.scoreVoices[instrument] = lane;
                 }
+                return output;
+            }
 
-                if (this.ambienceGain && this.ambienceFilter) {
-                    this.updateAmbienceTone();
-                    const now = ctx.currentTime;
-                    this.ambienceGain.gain.cancelScheduledValues(now);
-                    this.ambienceGain.gain.setTargetAtTime(enabled ? 0.045 : 0.0001, now, 0.35);
+            playScoreNote(freq, pan, timing) {
+                for (const [instrument, output] of Object.entries(this.scoreVoices)) {
+                    this.playNote(freq, pan, {...timing, instrument, output});
                 }
             }
 
+            switchScoreInstrument() {
+                for (const [instrument, lane] of Object.entries(this.scoreVoices ?? {})) {
+                    lane.gain.setTargetAtTime(Number(instrument === STATE.instrument), this.ctx.currentTime, .008);
+                }
+            }
+
+            setAmbience(enabled) {
+                STATE.ambienceOn = enabled;
+                this.ensureContext();
+                this.updateAmbienceTone();
+            }
+
             updateAmbienceTone() {
-                if (!this.ctx || !this.ambienceFilter) return;
-                const map = {
-                    bamboo: { freq: 520, q: 1.1 },
-                    sunset: { freq: 310, q: 0.7 },
-                    alpine: { freq: 240, q: 1.5 },
-                    sakura: { freq: 680, q: 1.0 }
-                };
-                const cfg = map[STATE.env] || map.bamboo;
-                this.ambienceFilter.frequency.setTargetAtTime(cfg.freq, this.ctx.currentTime, 0.4);
-                this.ambienceFilter.Q.setTargetAtTime(cfg.q, this.ctx.currentTime, 0.4);
+                this.stopNature?.();
+                this.stopNature = null;
+                if (STATE.ambienceOn && this.ctx) {
+                    this.stopNature = startNatureAudio(this.ctx, this.noiseBuffer, this.compressor, STATE.env);
+                }
             }
         }
 
@@ -975,6 +972,7 @@ const compact = document.createElement('div');
         document.getElementById('btn-instrument').addEventListener('click', () => {
             audio.ensureContext();
             STATE.instrument = STATE.instrument === 'metallophone' ? 'xylophone' : 'metallophone';
+            audio.switchScoreInstrument();
             document.getElementById('inst-label').textContent = STATE.instrument === 'metallophone' ? 'מטלופון' : 'קסילופון';
             refreshBarMaterials();
         });
