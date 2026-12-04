@@ -10,6 +10,7 @@ function initHolidayPlayer(audio, bars, animateBar) {
     const songSelect = document.getElementById('holiday-song-select');
     const barByPitch = new Map(bars.map(bar => [bar.note.id, bar]));
     const lastByHoliday = new Map();
+    const countdownSeconds = 3;
     let playback;
 
     function lastSong(id) {
@@ -34,7 +35,9 @@ function initHolidayPlayer(audio, bars, animateBar) {
         const holiday = findHoliday();
         play.hidden = !playback && !holiday;
         play.textContent = playback ? 'עצור' : 'נגן שיר חג';
-        status.textContent = playback?.song.title ?? (holiday
+        status.textContent = playback?.countdown
+            ? 'מתחילים בעוד ' + playback.countdown
+            : playback?.song.title ?? (holiday
             ? HOLIDAY_SONGS[holiday.id].label + (holiday.daysAway ? ' מתקרב' : '')
             : '');
     }
@@ -56,7 +59,7 @@ function initHolidayPlayer(audio, bars, animateBar) {
             return;
         }
 
-        const current = {song};
+        const current = {song, countdown: countdownSeconds};
         playback = current;
         refresh();
         try {
@@ -74,7 +77,7 @@ function initHolidayPlayer(audio, bars, animateBar) {
         output.connect(audio.dryBus);
         output.connect(audio.delayL);
         const secondsPerBeat = 60 / song.bpm;
-        const beginning = ctx.currentTime + 0.05;
+        const beginning = ctx.currentTime + countdownSeconds;
         const events = song.notes.map(([pitch, beat, length, velocity]) => ({
             bar: barByPitch.get(pitch),
             time: beginning + beat * secondsPerBeat,
@@ -84,10 +87,14 @@ function initHolidayPlayer(audio, bars, animateBar) {
         const end = Math.max(...events.map(note => note.time + note.duration));
         let soundIndex = 0;
         let visualIndex = 0;
-        remember(id, song.id);
-
         function tick() {
             const now = ctx.currentTime;
+            const countdown = Math.max(0, Math.ceil(beginning - now));
+            if (current.countdown !== countdown) {
+                current.countdown = countdown;
+                if (!countdown) remember(id, song.id);
+                refresh();
+            }
             while (soundIndex < events.length && events[soundIndex].time <= now + 0.12) {
                 const note = events[soundIndex++];
                 if (note.bar && note.time >= now - 0.12) {
