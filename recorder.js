@@ -136,7 +136,7 @@ function initRecorder(audio, bars, animateBar) {
                     if (at < now - 1.2) continue;
                     const bar = barByPitch.get(pitch);
                     audio.playScoreNote(bar.note.freq, bar.pan, {time: Math.max(at, now)});
-                    tailEnd = Math.max(tailEnd, at + 2.35);
+                    tailEnd = Math.max(tailEnd, at + 3);
                 }
                 while (visualIndex < take.notes.length && beginning + take.notes[visualIndex][0] / 1000 <= now) {
                     const [ms, pitch] = take.notes[visualIndex++];
