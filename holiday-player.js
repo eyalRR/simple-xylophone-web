@@ -14,7 +14,7 @@ function initHolidayPlayer(audio, bars, animateBar) {
     let current;
     let running = false;
     let session = 0;
-    let frame;
+    let timer;
     let output;
     let origin;
     let offset = 0;
@@ -58,7 +58,7 @@ function initHolidayPlayer(audio, bars, animateBar) {
         session++;
         running = false;
         origin = undefined;
-        cancelAnimationFrame(frame);
+        clearTimeout(timer);
         output?.disconnect();
         output = null;
         showCount(0);
@@ -106,7 +106,7 @@ function initHolidayPlayer(audio, bars, animateBar) {
                 remember(holiday.id, song.id);
                 current.remembered = true;
             }
-            while (soundIndex < events.length && events[soundIndex].time <= now + 0.12) {
+            while (soundIndex < events.length && events[soundIndex].time <= now + 1) {
                 const note = events[soundIndex++];
                 if (note.bar && note.time >= now - 0.12) {
                     audio.playNote(note.bar.note.freq, note.bar.pan, {
@@ -120,7 +120,7 @@ function initHolidayPlayer(audio, bars, animateBar) {
                 if (note.bar && note.time >= now - 0.12) animateBar(note.bar);
             }
             if (now >= current.end) reset();
-            else frame = requestAnimationFrame(tick);
+            else timer = setTimeout(tick, 30);
         }
         tick();
     }
@@ -209,6 +209,7 @@ function initHolidayPlayer(audio, bars, animateBar) {
         if (event.detail?.source === 'recording' && running) pause();
     });
     document.addEventListener('visibilitychange', () => {
+        if (document.hidden && running) pause();
         if (!document.hidden) refreshCalendar(true);
     });
     setInterval(() => { if (!document.hidden) refreshCalendar(true); }, 60_000);

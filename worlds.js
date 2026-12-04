@@ -1,5 +1,5 @@
-/* Original canvas landscapes. The scenery is painted once per arrival or resize.
-   A separate, low-frame-rate layer carries wind, water and wildlife. */
+/* Seeded canvas painters supply the local landscape artwork. A separate
+   transparent layer animates the water and wildlife over each scene. */
 (() => {
     'use strict';
     const W = 1400, H = 820, TAU = Math.PI * 2;
@@ -91,7 +91,7 @@
         for (let i=0; i<img.data.length; i+=4) {
             const v = r()>.49 ? 255 : 28;
             img.data[i] = v; img.data[i+1] = v; img.data[i+2] = v;
-            img.data[i+3] = Math.floor(r()*19);
+            img.data[i+3] = Math.floor(r()*13);
         }
         g.putImageData(img,0,0);
         for(let i=0;i<95;i++) {
@@ -454,10 +454,82 @@
         else sakuraHills(c,r);
         reflections(c,key,waterline,r);
         banks(c,key,r,left,right);
+        if (right-left < 700) {
+            // Reframe foreground landmarks for a tall phone viewport.
+            if (key === 'bamboo') {
+                bambooClump(c,left-27,487,.75,1,r); bambooClump(c,right+24,479,.62,-1,r);
+            } else if (key === 'sakura') {
+                cherry(c,left-34,483,1.1,1,r); cherry(c,right+30,467,.75,-1,r);
+            } else if (key === 'alpine') {
+                for(let i=0;i<4;i++) {
+                    pine(c,left+i*11-14,467+i*2,95-i*13,r,['#647982','#6d8788','#72888a']);
+                    pine(c,right-i*9+12,474+i*2,70-i*9,r,['#617781','#6d8587','#73898a']);
+                }
+            } else {
+                rocks(c,left+14,458,1.1,r,['#858a82','#baa48a']);
+            }
+        }
+        // A continuous near bank gives the freestanding instrument a place on shore.
+        const turf = {bamboo:['#95a788','#7c947c'],sunset:['#b8a68b','#96947e'],alpine:['#93a0a0','#788889'],sakura:['#a0ac92','#849a85']}[key];
+        const lip = outline([[-4,704],[125,693],[290,665],[447,643],[572,650],[700,625],
+            [823,636],[965,624],[1104,646],[1251,666],[1404,653]],5,r);
+        poly(c,[...lip,[1404,H+1],[-4,H+1]],grad(c,630,H,turf));
+        for (let i=0;i<920;i++) {
+            const x=r()*W, y=675+r()*160;
+            const shore=lip[Math.min(lip.length-1,Math.floor(x/W*lip.length))][1];
+            if(y<shore+2) continue;
+            const length=.8+r()*4;
+            stroke(c,[[x,y],[x+length,y-.2-length*.45]],i%3?'rgba(68,87,62,.13)':'rgba(246,228,186,.26)',.65);
+        }
+        for(const dir of [-1,1]) {
+            const edge=dir===1?left:right;
+            for(let i=0;i<65;i++) {
+                const x=edge+dir*r()*160, y=740+r()*115;
+                reed(c,x,y,4+r()**2*45,(r()-.55)*.65,turf,r);
+            }
+        }
         paper(c,key);
         c.restore();
     }
-function wildlife(c, key, seconds, left, right) {
+// The herons alternate slow wingbeats and glides; the trailing legs and
+    // folded neck keep their silhouette readable against a pale ridge.
+    function heron(ctx, x, y, size, phase) {
+        ctx.save();
+        ctx.translate(x,y); ctx.scale(size,size);
+        const wing = Math.max(-.68,Math.sin(phase));
+        const tip = -7 - wing*11;
+        ctx.fillStyle = '#59756e';
+        ctx.beginPath(); ctx.moveTo(-2,-1);
+        ctx.bezierCurveTo(-4,tip*.43,-12,tip,-19,tip*.8);
+        ctx.quadraticCurveTo(-13,tip*.15,-5,1); ctx.fill();
+        stroke(ctx,[[-3,1],[-12,2.5],[-17,2.8]],'#687669',.9);
+        stroke(ctx,[[-2,1.4],[-11,3.5],[-16,4.3]],'#687669',.7);
+        oval(ctx,0,0,6.8,2.1,'#d7dbca',-.055);
+        ctx.strokeStyle='#e5e1cb';ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(2,0);ctx.bezierCurveTo(9,0,5,-4,10,-4);ctx.stroke();
+        oval(ctx,10.4,-4,2.5,1.15,'#e3ddc4');
+        poly(ctx,[[12,-4.5],[18,-4.2],[12,-3.5]],'#9f8965');
+        ctx.beginPath();ctx.moveTo(-2,.2);
+        ctx.bezierCurveTo(-5,tip*.75,-10,tip-2,-14,tip-1);
+        ctx.quadraticCurveTo(-8,tip*.1,-4,1.2);ctx.fillStyle='#aabaaa';ctx.fill();
+        ctx.strokeStyle='#71867b';ctx.lineWidth=.65;ctx.stroke();
+        ctx.restore();
+    }
+    function sailboat(c, x, y, seconds) {
+        c.save(); c.translate(x,y+Math.sin(seconds*.8)*.5); c.rotate(Math.sin(seconds*.55)*.026);
+        c.globalAlpha=.26;
+        poly(c,[[-16,3],[13,3],[8,5],[-12,5]],'#7d8782');
+        stroke(c,[[-7,7],[11,7]],'#d6c4ac',1.2);
+        c.globalAlpha=.95;
+        poly(c,[[-19,-2],[16,-3],[11,.8],[-12,1.2]],'#716e69');
+        stroke(c,[[0,-2],[0,-28]],'#756e62',1);
+        poly(c,[[-1,-27],[-2,-4],[-15,-5]],'#f0d9ad');
+        poly(c,[[2,-23],[12,-5],[2,-5]],'#c68b71');
+        c.restore();
+    }
+
+
+    function wildlife(c, key, seconds, left, right) {
         const breeze = settings[key];
         const waterline = {bamboo:420, sunset:369, alpine:432, sakura:421}[key];
         const random = generator(breeze.seed + 22);
@@ -472,6 +544,10 @@ function wildlife(c, key, seconds, left, right) {
             stroke(c, [[x + wave*3, y], [x+width*.45+wave*3,y-.7], [x+width+wave*3,y]], breeze.glint, 1.2);
         }
         c.globalAlpha = 1;
+        if (key === 'sunset') {
+            const x = left + (right-left) * (.85 + .025 * Math.sin(seconds*.085));
+            sailboat(c,x,390,seconds);
+        }
         if (key === 'sakura') {
             for (let i=0; i<4; i++) {
                 const x=left+ (right-left)*(.25+.14*i) + Math.sin(seconds * .18+i)*38;
@@ -486,6 +562,10 @@ function wildlife(c, key, seconds, left, right) {
             for (let i=0; i<count; i++) {
                 const x=left-70 + ((right-left+140)*.38 + seconds*(key==='sunset'?7:5.4)) % (right-left+140) - i*18;
                 const y=(key==='alpine'?240:211)+Math.sin(seconds*.37+i*.9)*3 + 7*Math.abs(i-1);
+                if (key === 'bamboo') {
+                    heron(c,x-i*9,y,.9-i*.14,seconds*1.38-i*1.1);
+                    continue;
+                }
                 const size=(i===0?1:.75)*(key==='alpine'?.7:1);
                 const lift=(4+Math.sin(seconds*1.85+i*2)*3.9)*size;
                 c.beginPath(); c.moveTo(x-9*size,y-lift);
@@ -506,7 +586,13 @@ function wildlife(c, key, seconds, left, right) {
     }
     function paintMotion() {
         const ctx = motion.getContext('2d');
-        const view = viewport(motion);
+        let view = viewport(motion);
+        if (landscape?.tagName === 'PICTURE' && matchMedia(narrowView).matches) {
+            const ratio = Math.max(motion.width / 640, motion.height / 1160);
+            const scale = ratio * (1160 / H);
+            const x = (motion.width - W * scale) / 2;
+            view = {scale, x, y:(motion.height-H*scale)/2, left:-x/scale, right:(motion.width-x)/scale};
+        }
         ctx.clearRect(0, 0, motion.width, motion.height);
         ctx.save();
         ctx.setTransform(view.scale,0,0,view.scale,view.x,view.y);
@@ -527,38 +613,63 @@ function wildlife(c, key, seconds, left, right) {
         if (!quiet.matches && !document.hidden && motion) animation=requestAnimationFrame(tick);
         else if (motion) paintMotion();
     }
+const narrowView = '(max-aspect-ratio: 2/3)';
+    let requestedKey;
+    function makePicture(key) {
+        const picture = document.createElement('picture');
+        const source = document.createElement('source');
+        source.media = narrowView;
+        source.srcset = 'landscapes/' + key + '-tall.webp';
+        const img = document.createElement('img');
+        img.alt = '';
+        img.decoding = 'async';
+        img.src = 'landscapes/' + key + '-wide.webp';
+        picture.append(source,img);
+        return picture;
+    }
+
     window.paintWorldPreview = (canvas,key) => scene(canvas,key);
     window.initWorlds = element => {
-        stage=element;
-        document.querySelectorAll('canvas[data-world-preview]').forEach(canvas=>scene(canvas,canvas.dataset.worldPreview));
-        const resize = new ResizeObserver(() => {
-            if (!landscape) return;
-            sizeCanvas(landscape); scene(landscape,activeKey);
-            sizeCanvas(motion); paintMotion();
-        });
+        stage = element;
+        landscape = stage.querySelector('picture');
+        requestedKey = activeKey = 'bamboo';
+        motion = document.createElement('canvas');
+        stage.append(motion);
+        const resize = new ResizeObserver(() => { sizeCanvas(motion); paintMotion(); });
         resize.observe(stage);
-        document.addEventListener('visibilitychange',scheduleMotion);
-        quiet.addEventListener('change',scheduleMotion);
+        sizeCanvas(motion);
+        paintMotion(); scheduleMotion();
+        document.addEventListener('visibilitychange', scheduleMotion);
+        quiet.addEventListener('change', scheduleMotion);
     };
-    window.setWorld = key => {
-        if (!stage || !settings[key] || key===activeKey) return;
-        const previous=landscape;
-        const next=document.createElement('canvas');
-        sizeCanvas(next); scene(next,key);
-        activeKey=key;
-        landscape=next;
-        if (!motion) {
-            motion=document.createElement('canvas'); sizeCanvas(motion); stage.append(motion);
+    window.setWorld = async key => {
+        if (!stage || !settings[key] || requestedKey === key) return;
+        requestedKey = key;
+        let next = makePicture(key);
+        const img = next.querySelector('img');
+        // Decode before starting the dissolve so the old scene stays visible.
+        try {
+            await img.decode();
+        } catch {
+            if (requestedKey !== key) return;
+            next = document.createElement('canvas');
+            sizeCanvas(next); scene(next,key);
         }
+        if (requestedKey !== key || key === activeKey) return;
+        const previous = landscape;
+        landscape = next;
+        activeKey = key;
         stage.insertBefore(next,motion);
         if (previous && !quiet.matches) {
             next.classList.add('world-arrival');
-            next.addEventListener('animationend',()=>previous.remove(),{once:true});
-            // A reduced-motion preference change can cancel an in-flight animation.
-            setTimeout(()=>previous.remove(),1400);
+            const finish = () => {
+                previous.remove();
+                next.classList.remove('world-arrival');
+            };
+            next.addEventListener('animationend',finish,{once:true});
+            setTimeout(finish,1600);
         } else previous?.remove();
-        paintMotion(); scheduleMotion();
+        paintMotion();
     };
 })();
-
 

@@ -90,7 +90,7 @@ function initRecorder(audio, bars, animateBar) {
 
     function stopReplay() {
         if (!replay) return;
-        cancelAnimationFrame(replay.frame);
+        clearTimeout(replay.timer);
         replay.output?.disconnect();
         replay = null;
         drawControls();
@@ -132,10 +132,10 @@ function initRecorder(audio, bars, animateBar) {
             let soundIndex = 0, visualIndex = 0, tailEnd = beginning + take.duration / 1000;
             function tick() {
                 const now = ctx.currentTime;
-                while (soundIndex < take.notes.length && beginning + take.notes[soundIndex][0] / 1000 <= now + .12) {
+                while (soundIndex < take.notes.length && beginning + take.notes[soundIndex][0] / 1000 <= now + 1.2) {
                     const [ms, pitch, instrument] = take.notes[soundIndex++];
                     const at = beginning + ms / 1000;
-                    if (at < now - .12) continue;
+                    if (at < now - 1.2) continue;
                     const bar = barByPitch.get(pitch);
                     audio.playNote(bar.note.freq, bar.pan, {time: Math.max(at, now), output, instrument});
                     tailEnd = Math.max(tailEnd, at + (instrument === 'metallophone' ? 2.35 : .7));
@@ -145,7 +145,7 @@ function initRecorder(audio, bars, animateBar) {
                     if (beginning + ms / 1000 >= now - .12) animateBar(barByPitch.get(pitch));
                 }
                 if (now >= tailEnd && soundIndex === take.notes.length) stopReplay();
-                else current.frame = requestAnimationFrame(tick);
+                else current.timer = setTimeout(tick, 30);
             }
             tick();
         } catch {

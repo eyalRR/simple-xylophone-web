@@ -7,12 +7,13 @@
     background: #d7e3ce;
 }
 
-#world-stage canvas {
+#world-stage canvas, #world-stage picture, #world-stage img {
     position: absolute;
     display: block;
     inset: 0;
     width: 100%;
     height: 100%;
+    object-fit: cover;
 }
 
 #world-stage .world-arrival {
