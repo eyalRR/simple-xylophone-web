@@ -1,175 +1,89 @@
-
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>מטלופון וקסילופון 3D בטבע</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Three.js r128 (Classic Script) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&display=swap');
-
-        * {
-            box-sizing: border-box;
-            -webkit-tap-highlight-color: transparent;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100vw;
-            height: 100vh;
-            height: 100dvh;
-            overflow: hidden;
-            background-color: #0f172a;
-            font-family: 'Heebo', system-ui, -apple-system, sans-serif;
-            touch-action: none;
-        }
-
-        #canvas-container {
-            position: fixed;
-            inset: 0;
-            width: 100vw;
-            height: 100vh;
-            height: 100dvh;
-            z-index: 1;
-            touch-action: none;
-        }
-
-        canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-            touch-action: none;
-        }
-
-        .glass-hud {
-            background: rgba(15, 23, 42, 0.42);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22);
-        }
-
-        .hud-pill {
-            transition: background-color 0.2s ease, transform 0.12s ease, border-color 0.2s ease;
-            white-space: nowrap;
-        }
-
-        .hud-pill:active {
-            transform: scale(0.95);
-        }
-
-        .hud-pill.active {
-            background: rgba(255, 255, 255, 0.24);
-            border-color: rgba(255, 255, 255, 0.48);
-            color: #ffffff;
-            font-weight: 600;
-        }
-
-        #holiday-player[hidden], #holiday-player button[hidden] { display: none; }
-        #holiday-dialog { margin: auto; }
-        #holiday-dialog::backdrop { background: rgba(15, 23, 42, 0.65); }
-
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f7f7e9">
+    <title>צלילי טבע · קסילופון</title>
+    <link rel="stylesheet" href="worlds.css">
+    <link rel="stylesheet" href="studio.css">
+    <link rel="stylesheet" href="recorder.css">
+    <link rel="stylesheet" href="holiday-ui.css">
+    <script src="vendor/three-r128.min.js"></script>
 </head>
 <body>
-    <!-- Full-Viewport 3D WebGL Canvas Container -->
-    <div id="canvas-container"></div>
-
-    <!-- Ultra-Slim Floating Glassmorphic Top Bar (RTL, Landscape-First) -->
-    <header class="fixed top-0 inset-x-0 z-20 px-2 pt-2 pointer-events-none flex justify-center">
-        <div class="glass-hud pointer-events-auto rounded-2xl px-1.5 py-1 max-w-full flex items-center gap-1.5 overflow-x-auto no-scrollbar h-[42px]">
-            
-            <!-- Instrument Toggle -->
-            <button id="btn-instrument" type="button" class="hud-pill active px-2.5 py-1 rounded-xl text-xs text-white/95 border border-white/25 flex items-center gap-1 shrink-0" title="החלף כלי נגינה">
-                <span id="inst-icon">✨</span>
-                <span id="inst-label">מטלופון</span>
-            </button>
-
-            <div class="w-px h-5 bg-white/20 shrink-0"></div>
-
-            <!-- 4 Nature Environments -->
-            <nav aria-label="סביבות טבע" class="flex items-center gap-1 shrink-0">
-                <button type="button" data-env="bamboo" class="env-btn hud-pill active px-2.5 py-1 rounded-xl text-xs text-white/85 border border-transparent flex items-center gap-1">
-                    <span>🎋</span><span>במבוק</span>
-                </button>
-                <button type="button" data-env="sunset" class="env-btn hud-pill px-2.5 py-1 rounded-xl text-xs text-white/85 border border-transparent flex items-center gap-1">
-                    <span>🌅</span><span>שקיעה</span>
-                </button>
-                <button type="button" data-env="alpine" class="env-btn hud-pill px-2.5 py-1 rounded-xl text-xs text-white/85 border border-transparent flex items-center gap-1">
-                    <span>🌌</span><span>לילה</span>
-                </button>
-                <button type="button" data-env="sakura" class="env-btn hud-pill px-2.5 py-1 rounded-xl text-xs text-white/85 border border-transparent flex items-center gap-1">
-                    <span>🌸</span><span>סאקורה</span>
-                </button>
-            </nav>
-
-            <div class="w-px h-5 bg-white/20 shrink-0"></div>
-
-            <!-- Note Labels Cycle -->
-            <button id="btn-labels" type="button" class="hud-pill px-2.5 py-1 rounded-xl text-xs text-white/90 hover:bg-white/10 border border-transparent flex items-center gap-1 shrink-0" title="תצוגת שמות תווים">
-                <span>🎵</span>
-                <span id="labels-text">דו-רה-מי</span>
-            </button>
-
-            <!-- Nature Ambience Toggle -->
-            <button id="btn-ambience" type="button" class="hud-pill px-2 py-1 rounded-xl text-xs text-white/90 hover:bg-white/10 border border-transparent flex items-center justify-center shrink-0" title="צלילי אווירה בטבע">
-                <span id="amb-icon">🔇</span>
-            </button>
-
-            <!-- Fullscreen & Landscape Lock -->
-            <button id="btn-fullscreen" type="button" class="hud-pill px-2.5 py-1 rounded-xl text-xs text-white/90 hover:bg-white/10 border border-transparent flex items-center gap-1 shrink-0" title="מסך מלא">
-                <span>⛶</span>
-                <span class="hidden sm:inline">מסך מלא</span>
+    <div id="world-stage" aria-hidden="true">
+        <picture>
+            <source media="(max-aspect-ratio: 2/3)" srcset="landscapes/bamboo-tall.webp">
+            <img src="landscapes/bamboo-wide.webp" alt="" fetchpriority="high">
+        </picture>
+    </div>
+    <main id="canvas-container" aria-label="קסילופון לנגינה במגע ובעזרת המקלדת"></main>
+    <header class="studio-head">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h1>צלילי טבע</h1></div>
+        <div id="holiday-player" role="group" aria-label="נגן שיר החג" hidden>
+            <button type="button" id="holiday-play" aria-label="נגן שיר חג"><span aria-hidden="true"></span></button>
+            <button type="button" id="holiday-picker" aria-haspopup="dialog" aria-controls="holiday-dialog" title="בחירת שיר לחג">
+                <span class="picker-caption">שיר החג</span>
+                <span id="holiday-status"></span><i aria-hidden="true"></i>
             </button>
         </div>
-        <div class="pointer-events-auto absolute top-full mt-2 max-w-[calc(100%-1rem)] glass-hud rounded-xl px-2 py-1 flex items-center gap-2 text-xs text-white" id="holiday-player" hidden>
-            <button type="button" id="holiday-play" class="hud-pill px-2 py-1 bg-white/15 rounded-lg">נגן שיר חג</button>
-            <button type="button" id="holiday-library" class="hud-pill px-2 py-1">בחר חג</button>
-            <span id="holiday-status" aria-live="polite"></span>
+        <div class="head-tools">
+            <div class="instrument-tools">
+                <button id="btn-instrument" class="tool instrument" title="החלפת כלי נגינה"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 2-1 4 11-2 1zm5-2 2-1 4 11-2 1zm5-1 2-1 4 10-2 1zm5-1 2-1 3 8-2 1z"/></svg><span id="inst-label">קסילופון</span></button>
+                <button id="btn-labels" class="tool" title="החלפת סימון התווים" aria-label="החלפת סימון התווים"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l10-2v11M9 9l10-2"/><ellipse cx="6" cy="18" rx="3" ry="2.2"/><ellipse cx="16" cy="16" rx="3" ry="2.2"/></svg><span id="labels-text">דו־רה־מי</span></button>
+            </div>
+            <button id="btn-ambience" class="tool" title="צלילי טבע" aria-label="צלילי טבע" aria-pressed="false"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19c5-11 9-4 15-14M8 15c-4-7 3-11 12-11 0 10-5 15-12 11Z"/></svg></button>
+            <button id="btn-fullscreen" class="tool" title="מסך מלא" aria-label="מסך מלא"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
         </div>
     </header>
-    <dialog id="holiday-dialog" class="glass-hud text-white rounded-2xl p-4 w-[min(22rem,calc(100%-2rem))]">
-        <form method="dialog" class="flex flex-col gap-3">
-            <label for="holiday-select">שירי חגים</label>
-            <select id="holiday-select" class="text-slate-950 rounded-lg p-2"></select>
-            <select id="holiday-song-select" aria-label="שיר" class="text-slate-950 rounded-lg p-2"></select>
-            <div class="flex gap-2">
-                <button value="play" class="bg-white/20 rounded-lg px-3 py-1">נגן</button>
-                <button value="cancel" class="px-3 py-1">סגור</button>
+    <dialog id="holiday-dialog" dir="rtl" aria-labelledby="holiday-title" aria-describedby="holiday-intro">
+    <form method="dialog">
+        <canvas id="holiday-art" width="840" height="248" aria-hidden="true"></canvas>
+        <div class="holiday-paper">
+            <h2 id="holiday-title"></h2>
+            <p id="holiday-intro"></p>
+            <fieldset id="holiday-song-list" aria-label="בחירת שיר"></fieldset>
+            <div class="holiday-actions">
+                <button value="play"><i aria-hidden="true"></i>נגן את השיר</button>
+                <button value="cancel">לנגינה חופשית</button>
             </div>
-        </form>
-    </dialog>
-
-    <!-- Tiny Non-Blocking Dismissible Portrait Hint Pill (Bottom) -->
-    <div id="portrait-pill" class="hidden fixed bottom-3 inset-x-0 z-20 flex justify-center px-3 pointer-events-none">
-        <div class="glass-hud pointer-events-auto rounded-full px-3 py-1.5 text-white/95 text-xs flex items-center gap-2">
-            <span>📱</span>
-            <span>לנוחות מירבית סובב למנח אופקי</span>
-            <button id="btn-portrait-fs" type="button" class="bg-white/20 hover:bg-white/30 text-white px-2 py-0.5 rounded-full text-[11px] font-medium">
-                מסך מלא
-            </button>
-            <button id="btn-dismiss-portrait" type="button" class="text-white/70 hover:text-white px-1 leading-none" aria-label="סגור">✕</button>
         </div>
-    </div>
+    </form>
+</dialog>
+<div id="holiday-countdown" dir="ltr" role="status" aria-live="polite" aria-atomic="true" hidden><span></span></div>
+    <nav class="studio-worlds" aria-label="בחירת עולם"><button type="button" data-env="bamboo" class="env-btn" aria-pressed="false"><img src="landscapes/bamboo-small.webp" alt="" width="256" height="160"><span>עמק הבמבוק</span></button>
+<button type="button" data-env="sunset" class="env-btn" aria-pressed="false"><img src="landscapes/sunset-small.webp" alt="" width="256" height="160"><span>חוף השקיעה</span></button>
+<button type="button" data-env="alpine" class="env-btn" aria-pressed="false"><img src="landscapes/alpine-small.webp" alt="" width="256" height="160"><span>אגם ירח</span></button>
+<button type="button" data-env="sakura" class="env-btn" aria-pressed="false"><img src="landscapes/sakura-small.webp" alt="" width="256" height="160"><span>גן הדובדבן</span></button></nav>
+    <div class="play-hint">אפשר לנגן על הקלידים במגע או במקלדת</div>
+    <div class="recorder-tools" role="group" aria-label="הקלטת הנגינה">
+    <button id="record-toggle" type="button" class="recorder-action" aria-label="התחלת הקלטה">
+        <span class="rec-indicator" aria-hidden="true"></span><span id="record-label">הקלטה</span><bdi id="record-time" hidden></bdi>
+    </button>
+    <button id="record-library" type="button" class="recorder-library-button" aria-haspopup="dialog" aria-controls="record-dialog">
+        <span class="rec-shelf-icon" aria-hidden="true"><i></i><i></i><i></i></span><span>ההקלטות שלי</span>
+    </button>
+    <p id="record-status" role="status"></p>
+</div>
+<dialog id="record-dialog" aria-labelledby="record-title" aria-describedby="record-description" dir="rtl">
+    <header class="rec-sheet-header">
+        <div><h2 id="record-title">ההקלטות שלי</h2><p id="record-description">הנגינה שלכם, שמורה בדפדפן הזה.</p></div>
+        <button type="button" class="rec-close" aria-label="סגירת ההקלטות">×</button>
+    </header>
+    <p id="record-empty">כאן יופיעו המנגינות שתקליטו.</p>
+    <ul id="record-list"></ul>
+    <p id="record-library-status" role="status"></p>
+</dialog>
 
-    <script src="./holiday-catalog.js"></script>
-    <script src="./holiday-calendar.js"></script>
-    <script src="./holiday-player.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/@hebcal/core@6.17.1/dist/bundle.min.js"></script>
+    <script src="vendor/hebcal-6.17.1.min.js"></script>
+    <script src="holiday-catalog.js"></script>
+    <script src="holiday-calendar.js"></script>
+    <script src="holiday-player.js"></script>
+    <script src="audio/mallets.js"></script>
+    <script src="nature-audio.js"></script>
+    <script src="recorder.js"></script>
+    <script src="worlds.js"></script>
     <script>
     (function () {
         'use strict';
@@ -209,11 +123,10 @@
         ];
 
         const STATE = {
-            instrument: 'metallophone', // 'metallophone' | 'xylophone'
+            instrument: 'xylophone', // 'metallophone' | 'xylophone'
             labelMode: 'he',            // 'he' | 'en' | 'off'
             env: 'bamboo',              // 'bamboo' | 'sunset' | 'alpine' | 'sakura'
-            ambienceOn: false,
-            portraitDismissed: false
+            ambienceOn: false
         };
 
         // =========================================================================
@@ -227,10 +140,8 @@
                 this.delayL = null;
                 this.delayR = null;
                 this.wetGain = null;
-                this.noiseBuffer = null;
-                this.ambienceGain = null;
-                this.ambienceFilter = null;
-                this.ambienceSource = null;
+                this.samples = [];
+                this.stopNature = null;
             }
 
             ensureContext() {
@@ -281,13 +192,16 @@
                     this.delayL.connect(this.wetGain);
                     this.delayR.connect(this.wetGain);
 
-                    // Pre-generate 2 seconds of white noise for transients & ambience
-                    const sr = this.ctx.sampleRate;
-                    this.noiseBuffer = this.ctx.createBuffer(1, sr * 2, sr);
-                    const data = this.noiseBuffer.getChannelData(0);
-                    for (let i = 0; i < data.length; i++) {
-                        data[i] = Math.random() * 2 - 1;
-                    }
+                    this.samples = MALLET_SAMPLES.map(([kind, root, pcm]) => {
+                        const bytes = atob(pcm);
+                        const buffer = this.ctx.createBuffer(1, bytes.length / 2, 24000);
+                        const data = buffer.getChannelData(0);
+                        for (let i = 0; i < data.length; i++) {
+                            const value = bytes.charCodeAt(i*2) | bytes.charCodeAt(i*2+1) << 8;
+                            data[i] = (value << 16 >> 16) / 32768;
+                        }
+                        return {instrument: kind === 'metal' ? 'metallophone' : 'xylophone', root, buffer};
+                    });
                 }
 
                 if (this.ctx.state === 'suspended') {
@@ -319,133 +233,66 @@
                     outNode.connect(this.delayL);
                 }
 
-                if (STATE.instrument === 'metallophone') {
-                    // --- METALLOPHONE: Pure crystalline bell/metallophone ---
-                    const dur = Math.min(2.3, scheduled?.duration ?? Infinity);
-                    voiceGain.gain.setValueAtTime(0.0001, now);
-                    voiceGain.gain.linearRampToValueAtTime(0.34 * strength, now + 0.004);
-                    voiceGain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+                const instrument = scheduled?.instrument ?? STATE.instrument;
+                const choices = this.samples.filter(sample => sample.instrument === instrument);
+                const sample = choices.reduce((best, item) =>
+                    Math.abs(Math.log2(item.root/freq)) < Math.abs(Math.log2(best.root/freq)) ? item : best);
+                const source = ctx.createBufferSource();
+                source.buffer = sample.buffer;
+                const rate = freq / sample.root;
+                source.playbackRate.value = rate;
+                const naturalLength = source.buffer.duration / rate;
+                const length = Math.min(naturalLength, scheduled?.duration ?? naturalLength, instrument === 'metallophone' ? 3 : 1.3);
+                voiceGain.gain.setValueAtTime(strength * .62, now);
+                voiceGain.gain.setValueAtTime(strength * .62, now + Math.max(0,length-.055));
+                voiceGain.gain.linearRampToValueAtTime(0,now+length);
+                source.connect(voiceGain);
+                source.start(now);
+                source.stop(now+length);
+            }
 
-                    // Fundamental
-                    const o1 = ctx.createOscillator();
-                    o1.type = 'sine';
-                    o1.frequency.setValueAtTime(freq, now);
-                    o1.connect(voiceGain);
+            createScoreOutput() {
+                const ctx = this.ctx;
+                const output = ctx.createGain();
+                output.connect(this.dryBus);
+                output.connect(this.delayL);
+                this.scoreVoices = {};
+                for (const instrument of ['xylophone','metallophone']) {
+                    const lane = ctx.createGain();
+                    lane.gain.value = Number(instrument === STATE.instrument);
+                    lane.connect(output);
+                    this.scoreVoices[instrument] = lane;
+                }
+                return output;
+            }
 
-                    // ~2.756x metallic free-bar overtone
-                    const o2 = ctx.createOscillator();
-                    o2.type = 'sine';
-                    o2.frequency.setValueAtTime(freq * 2.756, now);
-                    const g2 = ctx.createGain();
-                    g2.gain.setValueAtTime(0.22, now);
-                    g2.gain.exponentialRampToValueAtTime(0.0008, now + 0.85);
-                    o2.connect(g2).connect(voiceGain);
-
-                    // Soft 5.4x shimmer overtone
-                    const o3 = ctx.createOscillator();
-                    o3.type = 'sine';
-                    o3.frequency.setValueAtTime(freq * 5.4, now);
-                    const g3 = ctx.createGain();
-                    g3.gain.setValueAtTime(0.08, now);
-                    g3.gain.exponentialRampToValueAtTime(0.0008, now + 0.4);
-                    o3.connect(g3).connect(voiceGain);
-
-                    o1.start(now); o1.stop(now + dur + 0.05);
-                    o2.start(now); o2.stop(now + 0.9);
-                    o3.start(now); o3.stop(now + 0.45);
-
-                    // Brief mallet impact transient
-                    this._playImpact(now, Math.min(freq * 3.2, 4200), 0.08 * strength, 0.018, scheduled?.output);
-                } else {
-                    // --- XYLOPHONE: Warm woody marimba/xylophone ---
-                    const dur = Math.min(0.65, scheduled?.duration ?? Infinity);
-                    voiceGain.gain.setValueAtTime(0.0001, now);
-                    voiceGain.gain.linearRampToValueAtTime(0.42 * strength, now + 0.003);
-                    voiceGain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-
-                    // Fundamental
-                    const o1 = ctx.createOscillator();
-                    o1.type = 'sine';
-                    o1.frequency.setValueAtTime(freq, now);
-                    o1.connect(voiceGain);
-
-                    // 3x concert-tuned xylophone harmonic
-                    const o2 = ctx.createOscillator();
-                    o2.type = 'triangle';
-                    o2.frequency.setValueAtTime(freq * 3.0, now);
-                    const g2 = ctx.createGain();
-                    g2.gain.setValueAtTime(0.26, now);
-                    g2.gain.exponentialRampToValueAtTime(0.0008, now + 0.22);
-                    o2.connect(g2).connect(voiceGain);
-
-                    o1.start(now); o1.stop(now + dur + 0.04);
-                    o2.start(now); o2.stop(now + 0.26);
-
-                    // Crisp filtered noise wood-mallet click
-                    this._playImpact(now, Math.min(freq * 2.4, 2500), 0.22 * strength, 0.026, scheduled?.output);
+            playScoreNote(freq, pan, timing) {
+                for (const [instrument, output] of Object.entries(this.scoreVoices)) {
+                    this.playNote(freq, pan, {...timing, instrument, output});
                 }
             }
 
-            _playImpact(now, centerFreq, level, dur, output = this.dryBus) {
-                if (!this.ctx || !this.noiseBuffer) return;
-                const src = this.ctx.createBufferSource();
-                src.buffer = this.noiseBuffer;
-
-                const filter = this.ctx.createBiquadFilter();
-                filter.type = 'bandpass';
-                filter.frequency.setValueAtTime(centerFreq, now);
-                filter.Q.setValueAtTime(2.2, now);
-
-                const gain = this.ctx.createGain();
-                gain.gain.setValueAtTime(level, now);
-                gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-
-                src.connect(filter).connect(gain).connect(output);
-                src.start(now);
-                src.stop(now + dur + 0.01);
+            switchScoreInstrument() {
+                for (const [instrument, lane] of Object.entries(this.scoreVoices ?? {})) {
+                    lane.gain.setTargetAtTime(Number(instrument === STATE.instrument), this.ctx.currentTime, .008);
+                }
             }
 
             setAmbience(enabled) {
                 STATE.ambienceOn = enabled;
-                const ctx = this.ensureContext();
-                if (!ctx) return;
-
-                if (enabled && !this.ambienceSource) {
-                    const src = ctx.createBufferSource();
-                    src.buffer = this.noiseBuffer;
-                    src.loop = true;
-
-                    this.ambienceFilter = ctx.createBiquadFilter();
-                    this.ambienceFilter.type = 'bandpass';
-                    this.ambienceFilter.Q.setValueAtTime(0.9, ctx.currentTime);
-
-                    this.ambienceGain = ctx.createGain();
-                    this.ambienceGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-
-                    src.connect(this.ambienceFilter).connect(this.ambienceGain).connect(this.compressor);
-                    src.start();
-                    this.ambienceSource = src;
-                }
-
-                if (this.ambienceGain && this.ambienceFilter) {
-                    this.updateAmbienceTone();
-                    const now = ctx.currentTime;
-                    this.ambienceGain.gain.cancelScheduledValues(now);
-                    this.ambienceGain.gain.setTargetAtTime(enabled ? 0.045 : 0.0001, now, 0.35);
-                }
+                this.ensureContext();
+                this.updateAmbienceTone();
             }
 
             updateAmbienceTone() {
-                if (!this.ctx || !this.ambienceFilter) return;
-                const map = {
-                    bamboo: { freq: 520, q: 1.1 },
-                    sunset: { freq: 310, q: 0.7 },
-                    alpine: { freq: 240, q: 1.5 },
-                    sakura: { freq: 680, q: 1.0 }
-                };
-                const cfg = map[STATE.env] || map.bamboo;
-                this.ambienceFilter.frequency.setTargetAtTime(cfg.freq, this.ctx.currentTime, 0.4);
-                this.ambienceFilter.Q.setTargetAtTime(cfg.q, this.ctx.currentTime, 0.4);
+                this.stopNature?.();
+                this.stopNature = null;
+                if (STATE.ambienceOn && this.ctx) {
+                    this.stopNature = startNatureAudio(this.ctx, this.compressor, STATE.env, () => {
+                        this.setAmbience(false);
+                        document.querySelector("#btn-ambience").setAttribute("aria-pressed", "false");
+                    });
+                }
             }
         }
 
@@ -473,6 +320,8 @@
                 ctx.stroke();
             }
             const tex = new THREE.CanvasTexture(c);
+            tex.encoding = THREE.sRGBEncoding;
+            tex.repeat.set(3, 1);
             tex.wrapS = THREE.RepeatWrapping;
             tex.wrapT = THREE.RepeatWrapping;
             return tex;
@@ -518,15 +367,17 @@
                     grad.addColorStop(1, '#261815');
                 } else {
                     // Warm grained rosewood / padauk
-                    grad.addColorStop(0, '#a24a2d');
-                    grad.addColorStop(0.5, '#7e331c');
-                    grad.addColorStop(1, '#933f24');
+                    const tones = ['#cf8a77','#dba078','#dbb778','#c1c687','#94b49a','#84acaa','#93abbd'];
+                    const paint = new THREE.Color(tones[note.posIndex % tones.length]);
+                    grad.addColorStop(0, '#' + paint.clone().lerp(new THREE.Color('#fff2ce'), .23).getHexString());
+                    grad.addColorStop(.5, '#' + paint.getHexString());
+                    grad.addColorStop(1, '#' + paint.multiplyScalar(.87).getHexString());
                 }
                 ctx.fillStyle = grad;
                 ctx.fillRect(0, 0, 256, 512);
 
                 // Wood grain streaks
-                ctx.strokeStyle = note.isSharp ? 'rgba(255,220,190,0.06)' : 'rgba(40,12,5,0.22)';
+                ctx.strokeStyle = note.isSharp ? 'rgba(255,220,190,0.06)' : 'rgba(80,55,35,0.105)';
                 for (let i = 0; i < 32; i++) {
                     ctx.lineWidth = 1.5 + Math.random() * 2;
                     ctx.beginPath();
@@ -544,17 +395,20 @@
 
             // Note Label
             if (labelMode !== 'off') {
-                const text = labelMode === 'he' ? note.he : note.en;
+                const text = (labelMode === 'he' ? note.he : note.en).replace('#','♯');
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.font = note.isSharp ? '700 58px Heebo, sans-serif' : '700 68px Heebo, sans-serif';
-                ctx.fillStyle = (instrument === 'metallophone' && !note.isSharp)
-                    ? 'rgba(30, 35, 48, 0.88)'
+                ctx.font = note.isSharp ? 'bold 78px Arial' : 'bold 112px Arial';
+                ctx.fillStyle = (!note.isSharp)
+                    ? '#28342c'
                     : 'rgba(255, 248, 236, 0.94)';
-                ctx.fillText(text, 128, 355);
+                ctx.fillText(text, 128, 265);
+                ctx.font = 'bold 48px Arial';
+                ctx.fillText(note.key.toUpperCase(), 128, 355);
             }
 
             const tex = new THREE.CanvasTexture(c);
+            tex.encoding = THREE.sRGBEncoding;
             tex.anisotropy = 4;
             return tex;
         }
@@ -564,22 +418,39 @@
         // =========================================================================
         const container = document.getElementById('canvas-container');
         const scene = new THREE.Scene();
-        scene.fog = new THREE.FogExp2(0x1f3630, 0.022);
+
 
         const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 140);
 
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.12;
-        container.appendChild(renderer.domElement);
+        let renderer;
+        try {
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'default' });
+        } catch {
+            document.body.classList.add('compact-only');
+        }
+        if (renderer) {
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = .85;
+            renderer.setClearColor(0x000000, 0);
+            renderer.domElement.addEventListener('webglcontextlost', event => {
+                event.preventDefault();
+                document.body.classList.add('compact-only');
+            });
+            renderer.domElement.addEventListener('webglcontextrestored', () => {
+                document.body.classList.remove('compact-only');
+                updateViewport();
+            });
+            container.appendChild(renderer.domElement);
+        }
 
         // Lighting
-        const hemiLight = new THREE.HemisphereLight(0xdff5e8, 0x26332c, 0.95);
+        const hemiLight = new THREE.HemisphereLight(0xdff5e8, 0x26332c, .83);
         scene.add(hemiLight);
 
-        const keyLight = new THREE.DirectionalLight(0xfff1d0, 1.35);
+        const keyLight = new THREE.DirectionalLight(0xfff1d0, 1.16);
         keyLight.position.set(8, 16, 10);
         scene.add(keyLight);
 
@@ -593,6 +464,7 @@
         const INSTRUMENT_WIDTH = 16.4;
 
         function updateViewport() {
+            if (!renderer) return;
             const w = window.innerWidth;
             const h = window.innerHeight;
             if (w <= 0 || h <= 0) return;
@@ -600,25 +472,15 @@
             const aspect = w / h;
             camera.aspect = aspect;
 
-            // Portrait hint pill (non-blocking)
-            const portraitPill = document.getElementById('portrait-pill');
-            if (portraitPill) {
-                if (aspect < 1.0 && !STATE.portraitDismissed) {
-                    portraitPill.classList.remove('hidden');
-                } else {
-                    portraitPill.classList.add('hidden');
-                }
-            }
-
             // Compute camera distance so all 25 keys fill ~92% of width in landscape
             const fovDeg = aspect >= 1.15 ? 40 : 48;
             camera.fov = fovDeg;
             const vFov = THREE.MathUtils.degToRad(fovDeg);
             const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
 
-            const fillRatio = aspect >= 1.15 ? 0.92 : 0.95;
+            const fillRatio = aspect >= 1.15 ? 0.77 : 0.94;
             const halfSpan = (INSTRUMENT_WIDTH * 0.5) / fillRatio;
-            const dist = Math.max(10.5, Math.min(halfSpan / Math.tan(hFov / 2), 30));
+            const dist = Math.max(10.5, halfSpan / Math.tan(hFov / 2));
 
             // ~42 deg pitch in landscape so both instrument & animated nature background shine
             const pitchRad = THREE.MathUtils.degToRad(aspect >= 1.15 ? 44 : 52);
@@ -634,9 +496,11 @@
 
             camera.position.copy(camBasePos);
             camera.lookAt(camLookAt);
+            camera.setViewOffset(w, h, 0, -h * 0.085, w, h);
             camera.updateProjectionMatrix();
             renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
             renderer.setSize(w, h);
+            requestInstrumentFrame();
         }
 
         // =========================================================================
@@ -645,7 +509,7 @@
         const instrumentGroup = new THREE.Group();
         scene.add(instrumentGroup);
 
-        const frameWoodTex = createWoodTexture('#4e2e1d', '#241209');
+        const frameWoodTex = createWoodTexture('#a47955', '#573c28');
         const frameMat = new THREE.MeshStandardMaterial({ map: frameWoodTex, roughness: 0.62, metalness: 0.08 });
         const rubberMat = new THREE.MeshStandardMaterial({ color: 0x1b191a, roughness: 0.92, metalness: 0.05 });
         const pinMat = new THREE.MeshStandardMaterial({ color: 0xdab672, roughness: 0.28, metalness: 0.82 });
@@ -665,6 +529,43 @@
         sharpRiser.position.set(-0.35, -0.22, -2.42);
         instrumentGroup.add(sharpRiser);
 
+        // Joinery of the garden instrument stand. Its feet rest in the near bank.
+        for (const x of [-6.5, 6.5]) {
+            for (const z of [-2.55, 1.1]) {
+                const foot = new THREE.Mesh(new THREE.BoxGeometry(.38, 2.28, .52), frameMat);
+                foot.position.set(x, -1.94, z);
+                foot.rotation.z = Math.sign(x) * .10;
+                instrumentGroup.add(foot);
+            }
+        }
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(13.15,.25,.32), frameMat);
+        brace.position.set(0,-2.39,-2.55);
+        instrumentGroup.add(brace);
+        const shade = document.createElement('canvas');
+        shade.width = 256; shade.height = 64;
+        const pen = shade.getContext('2d');
+        pen.scale(128,32);
+        const falloff = pen.createRadialGradient(1,1,.22,1,1,1);
+        falloff.addColorStop(0,'rgba(41,48,31,.52)');
+        falloff.addColorStop(.7,'rgba(43,47,32,.33)');
+        falloff.addColorStop(1,'rgba(41,47,30,0)');
+        pen.fillStyle = falloff;
+        pen.fillRect(0,0,2,2);
+        const groundShadow = new THREE.Mesh(new THREE.PlaneGeometry(20,6.2),new THREE.MeshBasicMaterial({
+            map:new THREE.CanvasTexture(shade), transparent:true, depthWrite:false, toneMapped:false
+        }));
+        groundShadow.rotation.x = -Math.PI/2;
+        groundShadow.position.set(-.23,-3.08,-.2);
+        scene.add(groundShadow);
+        const contactGeometry = new THREE.PlaneGeometry(1.86, 1.06);
+        for (const x of [-6.5, 6.5]) {
+            for (const z of [-2.55, 1.1]) {
+                const contact = new THREE.Mesh(contactGeometry, groundShadow.material);
+                contact.rotation.x = -Math.PI / 2;
+                contact.position.set(x + Math.sign(x)*.11 - .16, -3.077, z - .13);
+                scene.add(contact);
+            }
+        }
         // Rubber cushion strips
         const cushion1 = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.12, 0.22), rubberMat);
         cushion1.position.set(0, -0.38, 1.15);
@@ -674,6 +575,38 @@
         const cushion2 = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.12, 0.22), rubberMat);
         cushion2.position.set(0, -0.38, -0.85);
         instrumentGroup.add(cushion2);
+
+// The broad faces stay flat while the narrow bevel catches side light.
+        function barGeometry(width, height, length) {
+            const radius = height * .26;
+            const geometry = new THREE.BoxGeometry(width, height, length, 5, 5, 5);
+            const {position, normal, uv} = geometry.attributes;
+            const half = new THREE.Vector3(width/2, height/2, length/2);
+            const core = half.clone().subScalar(radius);
+            const point = new THREE.Vector3();
+            const inner = new THREE.Vector3();
+            const direction = new THREE.Vector3();
+            function faceCoordinate(value, extent) {
+                const step = Math.round((value/extent + 1) * 2.5);
+                return [-extent, -extent + radius*.45, -extent + radius,
+                        extent - radius, extent - radius*.45, extent][step];
+            }
+            for (let i=0; i<position.count; i++) {
+                point.set(faceCoordinate(position.getX(i),half.x),
+                          faceCoordinate(position.getY(i),half.y),
+                          faceCoordinate(position.getZ(i),half.z));
+                inner.set(THREE.MathUtils.clamp(point.x,-core.x,core.x),
+                          THREE.MathUtils.clamp(point.y,-core.y,core.y),
+                          THREE.MathUtils.clamp(point.z,-core.z,core.z));
+                direction.subVectors(point,inner).normalize();
+                point.copy(inner).addScaledVector(direction,radius);
+                if (normal.getY(i) > .9) uv.setXY(i,point.x/width+.5,.5-point.z/length);
+                position.setXYZ(i,point.x,point.y,point.z);
+                normal.setXYZ(i,direction.x,direction.y,direction.z);
+            }
+            return geometry;
+        }
+
 
         // Build 25 Bars
         const bars = [];
@@ -697,22 +630,22 @@
 
             const topTex = createBarTopTexture(note, STATE.instrument, STATE.labelMode);
             const sideMat = new THREE.MeshStandardMaterial({
-                color: note.isSharp ? 0x262a34 : 0xd8c3a0,
-                roughness: 0.30,
-                metalness: 0.68,
+                color: note.isSharp ? 0x221512 : 0x87381f,
+                roughness: 0.72,
+                metalness: 0.05,
                 emissive: new THREE.Color(0x000000),
                 emissiveIntensity: 0
             });
             const topMat = new THREE.MeshStandardMaterial({
                 map: topTex,
-                roughness: 0.28,
-                metalness: 0.64,
+                roughness: 0.68,
+                metalness: 0.06,
                 emissive: new THREE.Color(0x000000),
                 emissiveIntensity: 0
             });
 
             const mats = [sideMat, sideMat, topMat, sideMat, sideMat, sideMat];
-            const mesh = new THREE.Mesh(new THREE.BoxGeometry(barWidth, barHeight, barLength), mats);
+            const mesh = new THREE.Mesh(barGeometry(barWidth, barHeight, barLength), mats);
             group.add(mesh);
 
             // Rubber grommets & brass mounting pins
@@ -758,6 +691,8 @@
         });
 
         function refreshBarMaterials() {
+            updateCompactKeys();
+            requestInstrumentFrame();
             const isMetal = STATE.instrument === 'metallophone';
             bars.forEach((b) => {
                 if (b.topMat.map) b.topMat.map.dispose();
@@ -807,223 +742,30 @@
         }
 
         // =========================================================================
-        // 6. JUICY VISUAL FEEDBACK (3D RIPPLES + SPARKLE PARTICLES)
-        // =========================================================================
-        const ripples = [];
-        const rippleGeo = new THREE.RingGeometry(0.18, 0.30, 24);
-        rippleGeo.rotateX(-Math.PI / 2);
-
-        const sparkles = [];
-        const sparkleGeo = new THREE.SphereGeometry(0.07, 8, 8);
-
-        function spawnFeedback(worldPos, hue) {
-            const color = new THREE.Color().setHSL(hue, 0.85, 0.68);
-
-            // Expanding glowing 3D ring ripple
-            const rMat = new THREE.MeshBasicMaterial({
-                color,
-                transparent: true,
-                opacity: 0.85,
-                side: THREE.DoubleSide
-            });
-            const ring = new THREE.Mesh(rippleGeo, rMat);
-            ring.position.set(worldPos.x, worldPos.y + 0.16, worldPos.z);
-            scene.add(ring);
-            ripples.push({ mesh: ring, age: 0, maxAge: 0.55 });
-
-            // Rising glowing sparkle particles
-            for (let i = 0; i < 6; i++) {
-                const sMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 });
-                const sp = new THREE.Mesh(sparkleGeo, sMat);
-                sp.position.set(
-                    worldPos.x + (Math.random() - 0.5) * 0.6,
-                    worldPos.y + 0.2,
-                    worldPos.z + (Math.random() - 0.5) * 1.2
-                );
-                scene.add(sp);
-                sparkles.push({
-                    mesh: sp,
-                    vx: (Math.random() - 0.5) * 1.4,
-                    vy: 1.8 + Math.random() * 2.0,
-                    vz: (Math.random() - 0.5) * 1.2,
-                    age: 0,
-                    maxAge: 0.65 + Math.random() * 0.35
-                });
-            }
-        }
-
-        // =========================================================================
-        // 7. FOUR LIVING, ANIMATED 3D NATURE ENVIRONMENTS
-        // =========================================================================
-        const envGroups = {
-            bamboo: new THREE.Group(),
-            sunset: new THREE.Group(),
-            alpine: new THREE.Group(),
-            sakura: new THREE.Group()
-        };
-        Object.values(envGroups).forEach((g) => scene.add(g));
-
-        // --- 7A. BAMBOO FOREST ---
-        const bambooStalks = [];
-        const bambooMat = new THREE.MeshStandardMaterial({ color: 0x3b7a4a, roughness: 0.55, metalness: 0.05 });
-        for (let i = 0; i < 24; i++) {
-            const side = i % 2 === 0 ? -1 : 1;
-            const x = side * (6.5 + Math.random() * 14) + (Math.random() - 0.5) * 4;
-            const z = -6 - Math.random() * 18;
-            const h = 14 + Math.random() * 10;
-            const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, h, 8), bambooMat);
-            stalk.position.set(x, h * 0.5 - 4, z);
-            stalk.userData.phase = Math.random() * Math.PI * 2;
-            envGroups.bamboo.add(stalk);
-            bambooStalks.push(stalk);
-        }
-        // Golden sunbeams
-        const beamMat = new THREE.MeshBasicMaterial({ color: 0xffe8a3, transparent: true, opacity: 0.11, side: THREE.DoubleSide });
-        for (let i = 0; i < 4; i++) {
-            const beam = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 24), beamMat);
-            beam.position.set(-7 + i * 5, 6, -12 - i * 1.5);
-            beam.rotation.z = -0.25;
-            envGroups.bamboo.add(beam);
-        }
-        // Floating golden fireflies / pollen
-        const bambooParticles = createDriftParticles(110, 0xffe07d, 0.16, 26, 14, -22, 2);
-        envGroups.bamboo.add(bambooParticles.points);
-
-        // --- 7B. SUNSET BEACH ---
-        const sunsetSun = new THREE.Mesh(
-            new THREE.SphereGeometry(4.2, 24, 24),
-            new THREE.MeshBasicMaterial({ color: 0xffb35c })
-        );
-        sunsetSun.position.set(0, 4.2, -36);
-        envGroups.sunset.add(sunsetSun);
-
-        const oceanGeo = new THREE.PlaneGeometry(76, 44, 28, 18);
-        oceanGeo.rotateX(-Math.PI / 2);
-        const oceanBaseY = new Float32Array(oceanGeo.attributes.position.count);
-        for (let i = 0; i < oceanBaseY.length; i++) oceanBaseY[i] = oceanGeo.attributes.position.getY(i);
-        const oceanMesh = new THREE.Mesh(
-            oceanGeo,
-            new THREE.MeshStandardMaterial({ color: 0x2a5473, roughness: 0.22, metalness: 0.65 })
-        );
-        oceanMesh.position.set(0, -2.6, -20);
-        envGroups.sunset.add(oceanMesh);
-
-        const sunsetMotes = createDriftParticles(85, 0xffc88a, 0.14, 28, 12, -26, 2);
-        envGroups.sunset.add(sunsetMotes.points);
-
-        // --- 7C. ALPINE NIGHT ---
-        const starParticles = createDriftParticles(220, 0xe8f4ff, 0.15, 54, 24, -42, -10);
-        envGroups.alpine.add(starParticles.points);
-
-        const mtnMat = new THREE.MeshStandardMaterial({ color: 0x1b2642, roughness: 0.88 });
-        const snowMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.7 });
-        const mtnSpecs = [
-            { x: -16, z: -26, r: 9, h: 14 },
-            { x: -4,  z: -30, r: 11, h: 17 },
-            { x: 10,  z: -28, r: 10, h: 15 },
-            { x: 20,  z: -25, r: 8, h: 12 }
-        ];
-        mtnSpecs.forEach((m) => {
-            const cone = new THREE.Mesh(new THREE.ConeGeometry(m.r, m.h, 5), mtnMat);
-            cone.position.set(m.x, m.h * 0.5 - 3, m.z);
-            envGroups.alpine.add(cone);
-
-            const cap = new THREE.Mesh(new THREE.ConeGeometry(m.r * 0.34, m.h * 0.34, 5), snowMat);
-            cap.position.set(m.x, m.h - m.h * 0.17 - 3.05, m.z);
-            envGroups.alpine.add(cap);
-        });
-
-        // Stylized Pine Silhouettes
-        const pineMat = new THREE.MeshStandardMaterial({ color: 0x10222e, roughness: 0.9 });
-        for (let i = 0; i < 14; i++) {
-            const px = -18 + i * 2.8 + (Math.random() - 0.5);
-            const pz = -10 - Math.random() * 7;
-            const pine = new THREE.Mesh(new THREE.ConeGeometry(0.9, 3.8 + Math.random() * 2, 6), pineMat);
-            pine.position.set(px, -0.8, pz);
-            envGroups.alpine.add(pine);
-        }
-
-        // Flowing Aurora Ribbons
-        const auroraRibbons = [];
-        [0x34f5c5, 0xa78bfa].forEach((col, i) => {
-            const geo = new THREE.PlaneGeometry(36, 4.5, 24, 2);
-            const mat = new THREE.MeshBasicMaterial({
-                color: col,
-                transparent: true,
-                opacity: 0.24,
-                side: THREE.DoubleSide
-            });
-            const ribbon = new THREE.Mesh(geo, mat);
-            ribbon.position.set(0, 9.5 + i * 2.2, -26 - i * 3);
-            ribbon.rotation.x = 0.25;
-            envGroups.alpine.add(ribbon);
-            auroraRibbons.push(ribbon);
-        });
-
-        // --- 7D. SAKURA GARDEN ---
-        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b232a, roughness: 0.85 });
-        const blossomMat = new THREE.MeshStandardMaterial({ color: 0xffb7d5, roughness: 0.7 });
-        [-11, 11].forEach((sideX) => {
-            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 11, 8), trunkMat);
-            trunk.position.set(sideX, 2.2, -10);
-            trunk.rotation.z = sideX < 0 ? -0.22 : 0.22;
-            envGroups.sakura.add(trunk);
-
-            for (let k = 0; k < 5; k++) {
-                const puff = new THREE.Mesh(new THREE.SphereGeometry(2.1 + Math.random() * 1.1, 12, 12), blossomMat);
-                puff.position.set(sideX + (sideX < 0 ? 2 : -2) + (Math.random() - 0.5) * 4, 6.5 + Math.random() * 2.5, -10 + (Math.random() - 0.5) * 3);
-                envGroups.sakura.add(puff);
-            }
-        });
-        const sakuraPetals = createDriftParticles(130, 0xffc2dc, 0.18, 28, 16, -22, 3);
-        envGroups.sakura.add(sakuraPetals.points);
-
-        function createDriftParticles(count, colorHex, size, spanX, spanY, zMin, zMax) {
-            const positions = new Float32Array(count * 3);
-            const speeds = new Float32Array(count);
-            for (let i = 0; i < count; i++) {
-                positions[i * 3] = (Math.random() - 0.5) * spanX;
-                positions[i * 3 + 1] = Math.random() * spanY - 1;
-                positions[i * 3 + 2] = zMin + Math.random() * (zMax - zMin);
-                speeds[i] = 0.35 + Math.random() * 0.85;
-            }
-            const geo = new THREE.BufferGeometry();
-            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-            const mat = new THREE.PointsMaterial({
-                color: colorHex,
-                size,
-                transparent: true,
-                opacity: 0.82
-            });
-            return { points: new THREE.Points(geo, mat), positions, speeds, count, spanX, spanY };
-        }
-
+        // Lighting follows the illustrated landscape.
         const ENV_THEMES = {
-            bamboo: { bg: 0x1d352e, fog: 0x1d352e, hemiSky: 0xdff7e6, hemiGnd: 0x20352a, keyCol: 0xfff0cc, rimCol: 0x7be0b0 },
-            sunset: { bg: 0x4a2538, fog: 0x4a2538, hemiSky: 0xffc699, hemiGnd: 0x2d1b33, keyCol: 0xffb36b, rimCol: 0xff7aa2 },
-            alpine: { bg: 0x0b132b, fog: 0x0b132b, hemiSky: 0x8fb8ff, hemiGnd: 0x111a33, keyCol: 0xcbe2ff, rimCol: 0x4ef0d0 },
-            sakura: { bg: 0x35223b, fog: 0x35223b, hemiSky: 0xffd6eb, hemiGnd: 0x29182e, keyCol: 0xffe4f0, rimCol: 0xff9ec7 }
+            bamboo: { hemiSky: 0xdff7e6, hemiGnd: 0x20352a, keyCol: 0xfff0cc, rimCol: 0x7be0b0 },
+            sunset: { hemiSky: 0xffc699, hemiGnd: 0x2d1b33, keyCol: 0xffb36b, rimCol: 0xff7aa2 },
+            alpine: { hemiSky: 0x8fb8ff, hemiGnd: 0x111a33, keyCol: 0xcbe2ff, rimCol: 0x4ef0d0 },
+            sakura: { hemiSky: 0xffd6eb, hemiGnd: 0x29182e, keyCol: 0xffe4f0, rimCol: 0xff9ec7 }
         };
 
         function applyEnvironment(envKey) {
             STATE.env = envKey;
             const theme = ENV_THEMES[envKey] || ENV_THEMES.bamboo;
-            scene.background = new THREE.Color(theme.bg);
-            scene.fog.color.setHex(theme.fog);
+            setWorld(envKey);
             hemiLight.color.setHex(theme.hemiSky);
             hemiLight.groundColor.setHex(theme.hemiGnd);
             keyLight.color.setHex(theme.keyCol);
             rimLight.color.setHex(theme.rimCol);
 
-            Object.keys(envGroups).forEach((k) => {
-                envGroups[k].visible = (k === envKey);
-            });
-
             document.querySelectorAll('.env-btn').forEach((btn) => {
                 btn.classList.toggle('active', btn.dataset.env === envKey);
+                btn.setAttribute('aria-pressed', String(btn.dataset.env === envKey));
             });
 
             audio.updateAmbienceTone();
+            requestInstrumentFrame();
         }
 
         // =========================================================================
@@ -1049,26 +791,83 @@
             return -1;
         }
 
+const compact = document.createElement('div');
+        compact.className = 'compact-instrument';
+        compact.setAttribute('role', 'group');
+        compact.setAttribute('aria-label', 'קלידי נגינה בשתי אוקטבות');
+        const compactButtons = new Map();
+        function initCompactKeys() {
+            for (const octave of [5,4]) {
+                const rack = document.createElement('div');
+                rack.className = 'compact-rack';
+                for (const [index,note] of NOTES.entries()) {
+                    if (Number(note.id.slice(-1)) !== octave && !(octave === 5 && note.id === 'C6')) continue;
+                    const lane = note.posIndex - (octave === 5 ? 7 : 0);
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = note.isSharp ? 'compact-bar sharp' : 'compact-bar';
+                    button.dataset.index = index;
+                    button.setAttribute('aria-label', note.he.replace('#',' דיאז') + ' ' + note.id.slice(-1));
+                    button.style.setProperty('--lane',lane);
+                    button.style.setProperty('--length', (note.isSharp ? 41-lane*.95 : 89-lane*2)+'%');
+                    button.style.setProperty('--paint', ['#d59b85','#deaf84','#ddc28b','#bec48c','#a4bfa4','#91b5af','#a1b7ca'][Math.floor(note.posIndex)%7]);
+                    button.addEventListener('click',event => { if (event.detail === 0) strikeBar(index); });
+                    compactButtons.set(note.id,button);
+                    rack.append(button);
+                }
+                compact.append(rack);
+            }
+            const pressed = new Map();
+            function strikeAt(event) {
+                const button = document.elementFromPoint(event.clientX,event.clientY)?.closest('.compact-bar');
+                if (button && pressed.get(event.pointerId) !== button) strikeBar(Number(button.dataset.index));
+                pressed.set(event.pointerId,button);
+            }
+            compact.addEventListener('pointerdown',event=>{
+                if (!event.target.closest('.compact-bar')) return;
+                compact.setPointerCapture(event.pointerId);
+                strikeAt(event);
+            });
+            compact.addEventListener('pointermove',event=>{if (pressed.has(event.pointerId)) strikeAt(event)});
+            compact.addEventListener('lostpointercapture',event=>pressed.delete(event.pointerId));
+            container.after(compact);
+        }
+        function updateCompactKeys() {
+            compact.dataset.material=STATE.instrument;
+            for (const {note} of bars) {
+                const button = compactButtons.get(note.id);
+                if (button) button.textContent = STATE.labelMode === 'off' ? '' : (STATE.labelMode === 'he' ? note.he : note.en).replace('#','♯');
+            }
+        }
+        function flashCompactBar(id) {
+            const button = compactButtons.get(id);
+            if (button && compact.offsetWidth) button.animate([{filter:'brightness(1.35)',transform:'translateY(2px)'},{filter:'brightness(1)',transform:'translateY(0)'}],{duration:220});
+        }
+
+
+        let recorder;
         function strikeBar(barIndex) {
             const b = bars[barIndex];
             if (!b) return;
 
+            recorder?.capture(b.note.id, STATE.instrument);
             audio.playNote(b.note.freq, b.pan);
             animateBar(b);
         }
 
         function animateBar(b) {
+            requestInstrumentFrame();
             b.velocity = -4.2;
             b.glow = 1.0;
             b.vibPhase = 1.0;
 
             const worldPos = new THREE.Vector3();
             b.group.getWorldPosition(worldPos);
-            spawnFeedback(worldPos, b.note.hue);
+            flashCompactBar(b.note.id);
             triggerMalletAt(worldPos);
         }
 
-        const domEl = renderer.domElement;
+        const domEl = renderer?.domElement ?? container;
 
         domEl.addEventListener('pointerdown', (e) => {
             e.preventDefault();
@@ -1097,27 +896,36 @@
         domEl.addEventListener('pointerleave', releasePointer);
 
         // Desktop Keyboard Support
-        const keyMap = new Map();
-        NOTES.forEach((n, idx) => keyMap.set(n.key, idx));
+        const keyMap = new Map(NOTES.map((note, index) => [note.key, index]));
+        const physicalKeys = new Map();
+        for (const [key, index] of keyMap) {
+            const code = { "'": 'Quote', ';': 'Semicolon' }[key] ??
+                (/^[0-9]$/.test(key) ? 'Digit' + key : 'Key' + key.toUpperCase());
+            physicalKeys.set(code, index);
+        }
 
         window.addEventListener('keydown', (e) => {
-            if (e.repeat || document.getElementById('holiday-dialog').open) return;
-            const k = e.key.toLowerCase();
-            if (keyMap.has(k)) {
-                audio.ensureContext();
-                strikeBar(keyMap.get(k));
-            }
+            if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey ||
+                document.querySelector('dialog[open]') || e.target.isContentEditable ||
+                e.target.matches?.('input, textarea, select')) return;
+            const index = physicalKeys.get(e.code) ?? keyMap.get(e.key.toLowerCase());
+            if (index === undefined) return;
+            e.preventDefault();
+            strikeBar(index);
         });
 
         // =========================================================================
         // 9. UI CONTROLS & SAFE FULLSCREEN / ORIENTATION LOCK
         // =========================================================================
-        document.getElementById('btn-instrument').addEventListener('click', () => {
-            audio.ensureContext();
-            STATE.instrument = STATE.instrument === 'metallophone' ? 'xylophone' : 'metallophone';
-            document.getElementById('inst-icon').textContent = STATE.instrument === 'metallophone' ? '✨' : '🪵';
-            document.getElementById('inst-label').textContent = STATE.instrument === 'metallophone' ? 'מטלופון' : 'קסילופון';
+        function selectInstrument(instrument) {
+            STATE.instrument = instrument;
+            audio.switchScoreInstrument();
+            recorder?.instrumentChanged();
+            document.getElementById('inst-label').textContent = instrument === 'metallophone' ? 'מטלופון' : 'קסילופון';
             refreshBarMaterials();
+        }
+        document.getElementById('btn-instrument').addEventListener('click', () => {
+            selectInstrument(STATE.instrument === 'metallophone' ? 'xylophone' : 'metallophone');
         });
 
         document.querySelectorAll('.env-btn').forEach((btn) => {
@@ -1138,8 +946,7 @@
             const next = !STATE.ambienceOn;
             audio.setAmbience(next);
             const btn = document.getElementById('btn-ambience');
-            btn.classList.toggle('active', next);
-            document.getElementById('amb-icon').textContent = next ? '🌿' : '🔇';
+            btn.setAttribute('aria-pressed', String(next));
         });
 
         function toggleFullscreenLandscape() {
@@ -1169,12 +976,6 @@
         }
 
         document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreenLandscape);
-        document.getElementById('btn-portrait-fs').addEventListener('click', toggleFullscreenLandscape);
-        document.getElementById('btn-dismiss-portrait').addEventListener('click', () => {
-            STATE.portraitDismissed = true;
-            document.getElementById('portrait-pill').classList.add('hidden');
-        });
-
         window.addEventListener('resize', () => {
             updateViewport();
             setTimeout(updateViewport, 180);
@@ -1189,9 +990,13 @@
         // =========================================================================
         const clock = new THREE.Clock();
 
+        let instrumentFrame;
+        function requestInstrumentFrame() {
+            if (!instrumentFrame && renderer && container.offsetWidth) instrumentFrame = requestAnimationFrame(animate);
+        }
         function animate() {
-            requestAnimationFrame(animate);
-            const dt = Math.min(clock.getDelta(), 0.05);
+            instrumentFrame = null;
+            const dt = Math.min(clock.getDelta(), 0.04);
             const elapsed = clock.getElapsedTime();
 
             // 1. Update Bars (Spring physics + vibration + emissive glow)
@@ -1241,102 +1046,25 @@
                 }
             }
 
-            // 3. Expanding 3D Ring Ripples
-            for (let i = ripples.length - 1; i >= 0; i--) {
-                const r = ripples[i];
-                r.age += dt;
-                const p = r.age / r.maxAge;
-                if (p >= 1) {
-                    scene.remove(r.mesh);
-                    r.mesh.material.dispose();
-                    ripples.splice(i, 1);
-                } else {
-                    const s = 1 + p * 3.8;
-                    r.mesh.scale.set(s, s, s);
-                    r.mesh.material.opacity = (1 - p) * 0.85;
-                }
+            if (renderer && container.offsetWidth) {
+                renderer.render(scene, camera);
+                if (malletAnim.active || bars.some(b => b.glow > .005 || b.vibPhase > .01 || Math.abs(b.velocity) > .001)) requestInstrumentFrame();
             }
-
-            // 4. Rising Sparkle Particles
-            for (let i = sparkles.length - 1; i >= 0; i--) {
-                const sp = sparkles[i];
-                sp.age += dt;
-                const p = sp.age / sp.maxAge;
-                if (p >= 1) {
-                    scene.remove(sp.mesh);
-                    sp.mesh.material.dispose();
-                    sparkles.splice(i, 1);
-                } else {
-                    sp.mesh.position.x += sp.vx * dt;
-                    sp.mesh.position.y += sp.vy * dt;
-                    sp.mesh.position.z += sp.vz * dt;
-                    sp.mesh.material.opacity = 1 - p;
-                    const sc = 1 - p * 0.6;
-                    sp.mesh.scale.set(sc, sc, sc);
-                }
-            }
-
-            // 5. Animate Active 3D Nature Environment
-            if (STATE.env === 'bamboo') {
-                for (let i = 0; i < bambooStalks.length; i++) {
-                    const st = bambooStalks[i];
-                    st.rotation.z = Math.sin(elapsed * 0.9 + st.userData.phase) * 0.04;
-                }
-                animateParticles(bambooParticles, dt, elapsed, 0.25, 0.35);
-            } else if (STATE.env === 'sunset') {
-                const pos = oceanGeo.attributes.position;
-                for (let i = 0; i < pos.count; i++) {
-                    const x = pos.getX(i);
-                    const z = pos.getZ(i);
-                    const wave = Math.sin(x * 0.25 + elapsed * 1.4) * 0.28 + Math.cos(z * 0.3 + elapsed * 1.1) * 0.22;
-                    pos.setY(i, oceanBaseY[i] + wave);
-                }
-                pos.needsUpdate = true;
-                animateParticles(sunsetMotes, dt, elapsed, 0.15, 0.25);
-            } else if (STATE.env === 'alpine') {
-                auroraRibbons.forEach((rib, idx) => {
-                    const pos = rib.geometry.attributes.position;
-                    for (let i = 0; i < pos.count; i++) {
-                        const x = pos.getX(i);
-                        pos.setZ(i, Math.sin(x * 0.18 + elapsed * (0.9 + idx * 0.3)) * 2.2);
-                    }
-                    pos.needsUpdate = true;
-                });
-            } else if (STATE.env === 'sakura') {
-                animateParticles(sakuraPetals, dt, elapsed, -0.85, 0.65);
-            }
-
-            // Gentle breathing camera sway
-            camera.position.x = camBasePos.x + Math.sin(elapsed * 0.35) * 0.18;
-            camera.position.y = camBasePos.y + Math.cos(elapsed * 0.28) * 0.08;
-            camera.lookAt(camLookAt);
-
-            renderer.render(scene, camera);
-        }
-
-        function animateParticles(pObj, dt, elapsed, vyBase, sway) {
-            const arr = pObj.positions;
-            for (let i = 0; i < pObj.count; i++) {
-                arr[i * 3] += Math.sin(elapsed * 0.8 + i) * sway * dt;
-                arr[i * 3 + 1] += vyBase * pObj.speeds[i] * dt;
-                if (vyBase < 0 && arr[i * 3 + 1] < -2) {
-                    arr[i * 3 + 1] = pObj.spanY - 1;
-                } else if (vyBase > 0 && arr[i * 3 + 1] > pObj.spanY) {
-                    arr[i * 3 + 1] = -1;
-                }
-            }
-            pObj.points.geometry.attributes.position.needsUpdate = true;
         }
 
         // =========================================================================
         // 11. BOOTSTRAP
         // =========================================================================
-        window.onload = function () {
+        function startStudio() {
+            initWorlds(document.getElementById('world-stage'));
+            initCompactKeys();
+            updateCompactKeys();
+            recorder = initRecorder(audio, bars, animateBar);
             applyEnvironment('bamboo');
             updateViewport();
-            animate();
             initHolidayPlayer(audio, bars, animateBar);
-        };
+        }
+        startStudio();
     })();
     </script>
 </body>
