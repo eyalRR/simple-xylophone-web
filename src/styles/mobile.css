@@ -1,5 +1,20 @@
 #world-picker { display: none; }
 
+.layout-diagnostics {
+    position: fixed;
+    z-index: 14;
+    bottom: env(safe-area-inset-bottom);
+    left: max(8px, env(safe-area-inset-left));
+    max-width: 90vw;
+    padding: 3px 6px;
+    border-radius: 4px;
+    color: white;
+    background: #19332ee8;
+    font: 11px/1.4 monospace;
+    direction: ltr;
+    pointer-events: none;
+}
+
 #world-dialog {
     box-sizing: border-box;
     width: min(520px, calc(100vw - 26px));
@@ -136,8 +151,7 @@
         place-items: center;
         min-width: 0;
         min-height: 0;
-        margin: 0 max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
-            max(6px, env(safe-area-inset-left));
+        margin: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     }
     #canvas-container {
         position: absolute;
@@ -155,8 +169,32 @@
     }
     #instrument-area .compact-rack { height: auto; }
     @media (orientation: landscape) {
+        #instrument-area.compact-fit #canvas-container { visibility: hidden; }
+        #instrument-area.compact-fit .compact-instrument { display: grid; direction: ltr; touch-action: none; }
         #instrument-area .compact-instrument { width: 100%; }
     }
+}
+@media (orientation: landscape) and (min-width: 620px) and (max-height: 340px) {
+    .studio-chrome {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+            4px max(8px, env(safe-area-inset-left));
+        background: #fffdf3f2;
+        border-bottom: 1px solid var(--edge);
+        box-shadow: 0 3px 11px #4b593411;
+    }
+    .studio-head { flex: 1; min-width: 0; padding: 0; gap: 5px; background: transparent; box-shadow: none; border: 0; }
+    .studio-head .brand, .studio-head .head-tools, .studio-head .instrument-tools { gap: 4px; }
+    .studio-head .instrument-tools { padding-inline-end: 4px; }
+    .studio-head .tool { padding-inline: 5px; }
+    .studio-head #labels-text { display: none; }
+    #holiday-player { padding-inline-start: 4px; margin-inline-start: 0; }
+    #holiday-picker { gap: 5px; padding-inline: 4px; }
+    .studio-actions { flex: none; padding: 0; gap: 6px; }
+    .studio-actions .recorder-tools button { min-width: 44px; }
 }
 @media (max-width: 680px) and (orientation: landscape) {
     .studio-head #labels-text { display: none; }

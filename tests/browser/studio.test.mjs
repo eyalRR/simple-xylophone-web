@@ -371,6 +371,61 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
     }
 });
 
+test('short landscape recovers 3D after resizing, rotating and toggling fullscreen', async () => {
+    const webgl = await chromium.launch({
+        channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
+        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    });
+    try {
+        await inStudio(ordinaryDay, async page => {
+            const stage = page.locator('#instrument-area');
+            const canvas = stage.locator('canvas');
+            const keys = stage.locator('.compact-bar');
+            await page.locator('.layout-diagnostics').filter({hasText: 'Compact'}).waitFor();
+            await canvas.waitFor({state: 'hidden'});
+            assert.equal(await keys.filter({visible: true}).count(), 25);
+            assert(await stage.evaluate(area => {
+                const controlsBottom = document.querySelector('.studio-chrome').getBoundingClientRect().bottom;
+                const bounds = [...area.querySelectorAll('.compact-bar')].map(key => key.getBoundingClientRect());
+                const left = Math.min(...bounds.map(rect => rect.left));
+                const right = Math.max(...bounds.map(rect => rect.right));
+                return right - left >= visualViewport.width * .95 && bounds.every(rect =>
+                    rect.top >= controlsBottom && rect.bottom <= visualViewport.height);
+            }));
+            await page.locator('#record-toggle').tap();
+            await stage.locator('.compact-bar[data-index="0"]').tap();
+            await stage.locator('.compact-bar[data-index="14"]').tap();
+            await page.locator('#record-toggle').tap();
+            assert.deepEqual(await page.evaluate(prefix => {
+                const key = Object.keys(localStorage).find(item => item.startsWith(prefix));
+                return JSON.parse(localStorage.getItem(key)).notes.map(note => note[1]);
+            }, prefix), ['C4', 'C6']);
+
+            await page.setViewportSize({width: 390, height: 844});
+            await canvas.waitFor({state: 'hidden'});
+            assert.equal(await keys.filter({visible: true}).count(), 25);
+            await page.setViewportSize({width: 844, height: 390});
+            await canvas.waitFor({state: 'visible'});
+            await page.locator('.layout-diagnostics').filter({hasText: '95.0% screen'}).waitFor();
+            assert.equal(await keys.filter({visible: true}).count(), 0);
+            const fullscreen = page.locator('#btn-fullscreen');
+            await fullscreen.tap();
+            await page.waitForFunction(() => document.fullscreenElement === document.documentElement);
+            await canvas.waitFor({state: 'visible'});
+            await fullscreen.tap();
+            await page.waitForFunction(() => document.fullscreenElement === null);
+            await page.locator('.layout-diagnostics').filter({hasText: '95.0% screen'}).waitFor();
+        }, {
+            url: sourceServer.url + '?layout=1',
+            viewport: {width: 844, height: 170},
+            browserInstance: webgl,
+            touch: true,
+        });
+    } finally {
+        await webgl.close();
+    }
+});
+
 async function observeThree(page) {
     await page.route('**/vendor/three-r128.min.js', async route => {
         const response = await route.fetch();
@@ -380,8 +435,8 @@ async function observeThree(page) {
                     super(...args);
                     const render = this.render;
                     this.render = (scene, camera) => {
+                        render.call(this, scene, camera);
                         window.testInstrument = {scene, camera};
-                        render(scene, camera);
                     };
                 }
             };

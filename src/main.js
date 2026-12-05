@@ -62,6 +62,8 @@ document.getElementById('btn-labels').addEventListener('click', () => {
 
 ambienceButton.addEventListener('click', () => setAmbience(!ambienceEnabled));
 document.getElementById('btn-fullscreen').addEventListener('click', () => toggleFullscreenLandscape(instrument.resize));
+document.addEventListener('fullscreenchange', instrument.resize);
+window.visualViewport?.addEventListener('resize', instrument.resize);
 window.addEventListener('resize', () => {
     instrument.resize();
     setTimeout(instrument.resize, 180);

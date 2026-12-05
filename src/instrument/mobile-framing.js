@@ -1,14 +1,22 @@
-const PITCH_ANGLES = [44, 38, 32, 28];
-const FRAME_X_LIMIT = .98;
-const FRAME_Y_LIMIT = .94;
+const PITCH_ANGLES = [44, 38, 32, 28, 24, 20];
+const FRAME_X_LIMIT = .994;
+const FRAME_Y_LIMIT = .96;
 const KEY_X_LIMIT = .95;
-const TARGET_KEY_WIDTH = .925;
+export const MIN_KEY_WIDTH = .949;
 
 export function createMobileFramer(THREE, instrument) {
     const center = new THREE.Box3().setFromObject(instrument).getCenter(new THREE.Vector3());
     const vertices = [];
     instrument.traverse(mesh => {
         if (!mesh.isMesh || mesh.material.visible === false) return;
+        if (mesh.userData.playableBar) {
+            const positions = mesh.geometry.getAttribute('position');
+            for (let index = 0; index < positions.count; index++) {
+                const point = mesh.localToWorld(new THREE.Vector3().fromBufferAttribute(positions, index)).sub(center);
+                vertices.push({point, playable: true});
+            }
+            return;
+        }
         mesh.geometry.computeBoundingBox();
         const {min, max} = mesh.geometry.boundingBox;
         for (const x of [min.x, max.x]) {
@@ -16,7 +24,7 @@ export function createMobileFramer(THREE, instrument) {
                 for (const z of [min.z, max.z]) {
                     // Keep each mesh's own corners. One box around the entire stand includes empty space.
                     const point = mesh.localToWorld(new THREE.Vector3(x, y, z)).sub(center);
-                    vertices.push({point, playable: Boolean(mesh.userData.playableBar)});
+                    vertices.push({point, playable: false});
                 }
             }
         }
@@ -43,7 +51,7 @@ export function createMobileFramer(THREE, instrument) {
         let best;
         for (const view of views) {
             const fit = fitView(view, scaleX, scaleY);
-            if (fit.keyWidth >= TARGET_KEY_WIDTH) return {...fit, center};
+            if (fit.keyWidth >= MIN_KEY_WIDTH) return {...fit, center};
             if (!best || fit.keyWidth > best.keyWidth) best = fit;
         }
         return {...best, center};

@@ -1,5 +1,6 @@
 import {createCompactView} from './compact-view.js';
 import {bindKeyboard} from './keyboard.js';
+import {createLayoutDiagnostics} from './layout-diagnostics.js';
 import {NOTES} from './notes.js';
 import {createThreeView} from './three-view.js';
 
@@ -9,7 +10,8 @@ export function initInstrument({container, instrument, labelMode, onStrike, unlo
     }
 
     const compact = createCompactView(container, strike);
-    const three = createThreeView({THREE: globalThis.THREE, container, instrument, labelMode, strike, unlockAudio});
+    const reportLayout = createLayoutDiagnostics(container.parentElement);
+    const three = createThreeView({THREE: globalThis.THREE, container, instrument, labelMode, strike, unlockAudio, reportLayout});
     document.body.classList.toggle('compact-only', !three);
     compact.update(instrument, labelMode);
     bindKeyboard(strike);
@@ -23,7 +25,10 @@ export function initInstrument({container, instrument, labelMode, onStrike, unlo
             compact.update(nextInstrument, nextLabelMode);
             three?.refreshBarMaterials(nextInstrument, nextLabelMode);
         },
-        resize: () => three?.updateViewport(),
+        resize() {
+            if (three && container.clientWidth) three.updateViewport();
+            else reportLayout?.(undefined, 'Compact');
+        },
         setWorld: world => three?.setTheme(world),
     };
 }
