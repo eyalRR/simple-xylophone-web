@@ -1,3 +1,4 @@
+import {createMobileFramer} from './mobile-framing.js';
 import {NOTES} from './notes.js';
 
 export function createThreeView({THREE, container, instrument, labelMode, strike, unlockAudio}) {
@@ -164,35 +165,25 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
         const wide = aspect >= 1.15;
         const fov = wide ? 40 : 48;
         const tangent = Math.tan(THREE.MathUtils.degToRad(fov) / 2);
-        const pitch = THREE.MathUtils.degToRad(wide ? 44 : 52);
-        const sin = Math.sin(pitch);
-        const cos = Math.cos(pitch);
         camera.aspect = aspect;
         camera.fov = fov;
-        let distance;
+        let distance, pitch;
 
         if (contained) {
-            camLookAt.copy(instrumentCenter);
-            const {x, y, z} = instrumentHalfSize;
-            const widthDistance = x / (tangent * aspect * .96);
-            distance = 0;
-            // Fit the stand and the bars at both the near and far edges of the tilted view.
-            for (const height of [-y, y]) {
-                for (const depth of [-z, z]) {
-                    const towardCamera = height * sin + depth * cos;
-                    const visibleHeight = Math.abs(height * cos - depth * sin);
-                    distance = Math.max(distance, towardCamera + Math.max(widthDistance, visibleHeight / (tangent * .90)));
-                }
-            }
-            camera.clearViewOffset();
+            const fit = frameMobile(aspect, tangent);
+            camLookAt.copy(fit.center);
+            ({distance, pitch} = fit);
+            camera.setViewOffset(w, h, w * fit.shiftX / 2, -h * fit.shiftY / 2, w, h);
         } else {
             const fillRatio = wide ? .77 : .94;
             distance = Math.max(10.5, instrumentWidth / (2 * fillRatio * tangent * aspect));
+            pitch = THREE.MathUtils.degToRad(wide ? 44 : 52);
             camLookAt.set(0, wide ? -.1 : .15, wide ? -1.4 : -.9);
             camera.setViewOffset(w, h, 0, -h * .085, w, h);
         }
 
-        camera.position.set(camLookAt.x, camLookAt.y + sin * distance, camLookAt.z + cos * distance);
+        camera.position.set(camLookAt.x, camLookAt.y + Math.sin(pitch) * distance,
+            camLookAt.z + Math.cos(pitch) * distance);
         camera.lookAt(camLookAt);
         camera.updateProjectionMatrix();
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -341,6 +332,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
 
         const mats = [sideMat, sideMat, topMat, sideMat, sideMat, sideMat];
         const mesh = new THREE.Mesh(barGeometry(barWidth, barHeight, barLength), mats);
+        mesh.userData.playableBar = true;
         group.add(mesh);
 
         // Rubber grommets & brass mounting pins
@@ -571,9 +563,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
         }
     }
 
-    const instrumentBounds = new THREE.Box3().setFromObject(instrumentGroup);
-    const instrumentCenter = instrumentBounds.getCenter(new THREE.Vector3());
-    const instrumentHalfSize = instrumentBounds.getSize(new THREE.Vector3()).multiplyScalar(.5);
+    const frameMobile = createMobileFramer(THREE, instrumentGroup);
     new ResizeObserver(updateViewport).observe(container);
 
     return {animateNote, refreshBarMaterials, setTheme, updateViewport};

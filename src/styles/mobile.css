@@ -154,6 +154,9 @@
         gap: clamp(6px, 1.5dvh, 12px);
     }
     #instrument-area .compact-rack { height: auto; }
+    @media (orientation: landscape) {
+        #instrument-area .compact-instrument { width: 100%; }
+    }
 }
 @media (max-width: 680px) and (orientation: landscape) {
     .studio-head #labels-text { display: none; }
