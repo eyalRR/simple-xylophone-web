@@ -276,21 +276,27 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
             [sourceServer.url, {width: 844, height: 260}],
             [sourceServer.url, {width: 1280, height: 590}],
             [sourceServer.url, {width: 844, height: 390}],
-            [sourceServer.url, {width: 844, height: 390}, 44],
+            [sourceServer.url, {width: 844, height: 390}, [44, 44]],
+            [sourceServer.url, {width: 844, height: 390}, [48, 0]],
+            [sourceServer.url, {width: 844, height: 390}, [0, 48]],
             [server.url, {width: 667, height: 330}],
         ];
-        for (const [url, viewport, safeInset = 0] of layouts) {
+        for (const [url, viewport, [safeLeft, safeRight] = [0, 0]] of layouts) {
             await inStudio('2026-12-06', async page => {
                 await page.locator('#holiday-dialog [value=cancel]').tap();
                 await page.waitForFunction(() => window.testInstrument);
-                if (safeInset) {
-                    await page.addStyleTag({content: '#instrument-area { margin-inline: ' + safeInset + 'px; }'});
-                    await page.waitForFunction(inset => {
+                if (safeLeft || safeRight) {
+                    await page.addStyleTag({content: `#instrument-area {
+                        --instrument-left-inset: ${safeLeft}px;
+                        --instrument-right-inset: ${safeRight}px;
+                    }`});
+                    await page.waitForFunction(([left, right]) => {
+                        const area = document.querySelector('#instrument-area').getBoundingClientRect();
                         const canvas = document.querySelector('#canvas-container canvas');
                         const rect = canvas.getBoundingClientRect();
-                        return rect.left === inset &&
+                        return area.left === left && innerWidth - area.right === right &&
                             Math.abs(window.testInstrument.camera.aspect - rect.width / rect.height) < .005;
-                    }, safeInset);
+                    }, [safeLeft, safeRight]);
                 }
                 assert.equal(await page.locator('.env-btn:visible').count(), 0);
                 assert.equal(await page.locator('#world-picker').isVisible(), true);
@@ -333,14 +339,18 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
                     return {left, right, top, bottom, points, controlsBottom: chrome.bottom,
                         stageHeight: rect.height, viewportWidth: visualViewport.width, viewportHeight: visualViewport.height};
                 });
-                const name = viewport.width + '×' + viewport.height + (safeInset ? ' with safe insets' : '');
+                const name = viewport.width + '×' + viewport.height +
+                    (safeLeft || safeRight ? ` with ${safeLeft}/${safeRight} px side insets` : '');
                 const playableWidth = layout.right - layout.left;
-                const safeWidth = layout.viewportWidth - 2 * safeInset;
+                const safeWidth = layout.viewportWidth - safeLeft - safeRight;
                 t.diagnostic(name + ': ' + (playableWidth / layout.viewportWidth * 100).toFixed(1) +
-                    '% of the viewport, ' + (playableWidth / safeWidth * 100).toFixed(1) + '% of the safe width');
+                    '% of the viewport, ' + (playableWidth / safeWidth * 100).toFixed(1) + '% of the safe width, ' +
+                    `side gaps ${layout.left.toFixed(1)}/${(layout.viewportWidth - layout.right).toFixed(1)} px`);
                 assert(playableWidth >= .949 * safeWidth, 'keys must reach 95% of safe screen width at ' + name);
                 assert(Math.abs(layout.left - (layout.viewportWidth - layout.right)) <= 4, 'uncentered keys at ' + name);
-                assert(layout.left >= safeInset && layout.right <= layout.viewportWidth - safeInset, 'clipped keys at ' + name);
+                assert(layout.left >= 0 && layout.right <= layout.viewportWidth, 'clipped keys at ' + name);
+                assert(layout.points[0].x >= safeLeft && layout.points[14].x <= layout.viewportWidth - safeRight,
+                    'edge touch points must be in the safe area at ' + name);
                 assert(layout.top >= layout.controlsBottom && layout.bottom <= layout.viewportHeight, name);
                 assert.equal(layout.points.length, 25);
                 assert(layout.points.every(point => point.reachable), 'key covered at ' + name);

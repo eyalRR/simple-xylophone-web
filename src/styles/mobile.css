@@ -146,16 +146,20 @@
     }
 
     #instrument-area {
+        --instrument-left-inset: env(safe-area-inset-left);
+        --instrument-right-inset: env(safe-area-inset-right);
         position: relative;
         display: grid;
         place-items: center;
         min-width: 0;
         min-height: 0;
-        margin: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        margin: 0 var(--instrument-right-inset) env(safe-area-inset-bottom) var(--instrument-left-inset);
     }
     #canvas-container {
         position: absolute;
         --contain-instrument: 1;
+        /* Keep the playable width fitted to the safe area and align its center with the screen. */
+        transform: translateX(calc((var(--instrument-right-inset) - var(--instrument-left-inset)) / 2));
     }
     #instrument-area .compact-instrument {
         position: relative;
