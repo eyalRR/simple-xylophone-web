@@ -1,16 +1,10 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
 import * as hebcal from '@hebcal/core';
+import {findHoliday} from '../../src/holidays/calendar.js';
+import {HOLIDAY_SONGS as catalog, pickHolidaySong} from '../../src/holidays/catalog.js';
+import {NOTES} from '../../src/instrument/notes.js';
 
-const load = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
-const {catalog, findHoliday, pickHolidaySong} = runInNewContext(
-    load('holiday-catalog.js') + '\n' + load('holiday-calendar.js') +
-    '\n({catalog: HOLIDAY_SONGS, findHoliday, pickHolidaySong})',
-    {hebcal, Date}
-);
-
-const pitches = new Set([...load('index.html').matchAll(/id: '([A-G]#?[4-6])'/g)].map(match => match[1]));
+const pitches = new Set(NOTES.map(note => note.id));
 assert.equal(pitches.size, 25);
 assert.equal(Object.keys(catalog).length, 9);
 assert.equal(catalog.YOM_KIPPUR, undefined);
@@ -50,7 +44,7 @@ const dateCases = [
     ['2026-12-31T22:30:00Z', 'NEW_YEAR', 0],
 ];
 for (const [timestamp, expectedId, expectedDistance] of dateCases) {
-    const result = findHoliday(new Date(timestamp));
+    const result = findHoliday(new Date(timestamp), hebcal);
     assert.equal(result?.id ?? null, expectedId, timestamp);
     if (expectedId) assert.equal(result.daysAway, expectedDistance, timestamp);
 }

@@ -1,0 +1,237 @@
+import assert from 'node:assert/strict';
+import {after, before, test} from 'node:test';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {chromium} from 'playwright-core';
+import {serve} from '../../scripts/static-server.mjs';
+
+const dateCases = [
+    ['2026-09-13', 'שנה טובה'], ['2026-09-21', null], ['2026-09-29', 'שלומית בונה סוכה'],
+    ['2026-12-06', 'מעוז צור'], ['2026-12-31', 'Auld Lang Syne'],
+    ['2027-01-23', 'השקדייה פורחת'], ['2027-03-23', 'אני פורים'], ['2027-04-19', null],
+    ['2027-04-20', 'דיינו', 'בעוד יומיים'], ['2027-04-21', 'דיינו', 'מחר'],
+    ['2027-04-26', 'דיינו'], ['2027-05-12', 'התקווה'], ['2027-06-11', 'סלינו על כתפינו'],
+];
+const ordinaryDay = '2027-04-19';
+const prefix = 'xylophone:take:v1:';
+let browser, server;
+
+before(async () => {
+    server = await serve('dist', {prefix: '/xylophone/'});
+    browser = await chromium.launch({
+        channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
+        args: ['--disable-webgl'],
+    });
+});
+after(async () => {
+    await browser?.close();
+    await server?.close();
+});
+
+async function inStudio(day, check, {url = server.url, zone = 'Asia/Jerusalem', viewport = {width: 390, height: 844}, setup, browserInstance = browser} = {}) {
+    const context = await browserInstance.newContext({timezoneId: zone, viewport});
+    try {
+        const page = await context.newPage();
+        page.setDefaultTimeout(12_000);
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        page.on('response', response => { if (response.status() >= 400) errors.push(response.url()); });
+        await page.clock.setFixedTime(new Date(day.includes('T') ? day : day + 'T12:00:00Z'));
+        if (setup) await setup(page);
+        await page.goto(url, {waitUntil: 'load'});
+        await check(page);
+        assert.deepEqual(errors, []);
+    } finally {
+        await context.close();
+    }
+}
+
+for (const [day, title, label = 'היום'] of dateCases) {
+    test('welcome on ' + day, () => inStudio(day, async page => {
+        assert.equal(await page.locator('.compact-bar:visible').count(), 25);
+        assert.equal(await page.locator('#holiday-dialog').isVisible(), Boolean(title));
+        assert.equal(await page.locator('#holiday-player').isVisible(), Boolean(title));
+        const choices = page.locator('#holiday-song-list label');
+        assert.equal(await choices.count(), title ? 2 : 0);
+        if (title) {
+            assert((await choices.allTextContents()).some(text => text.includes(title)));
+            assert((await page.locator('#holiday-intro').textContent()).startsWith(label));
+        }
+    }));
+}
+
+test('welcome follows Jerusalem midnight in a different browser timezone', () =>
+    inStudio('2027-04-19T21:30:00Z', async page => {
+        assert.equal(await page.locator('#holiday-dialog').isVisible(), true);
+        assert.match(await page.locator('#holiday-intro').textContent(), /^בעוד יומיים/);
+    }, {zone: 'America/Los_Angeles'}));
+
+async function trackAudio(page) {
+    await page.addInitScript(() => {
+        const outputs = new Map();
+        const buffers = new Map();
+        const connect = AudioNode.prototype.connect;
+        const start = AudioBufferSourceNode.prototype.start;
+        window.testStrikes = [];
+        AudioNode.prototype.connect = function (next, ...args) {
+            if (next instanceof AudioNode) outputs.set(this, next);
+            return connect.call(this, next, ...args);
+        };
+        AudioBufferSourceNode.prototype.start = function (...args) {
+            if (!buffers.has(this.buffer)) buffers.set(this.buffer, buffers.size);
+            const nodes = [];
+            for (let node = outputs.get(this); node && nodes.length < 4; node = outputs.get(node)) nodes.push(node);
+            window.testStrikes.push({buffer: buffers.get(this.buffer), nodes, at: args[0]});
+            return start.apply(this, args);
+        };
+    });
+}
+
+test('holiday countdown, pause/resume, live timbre and same-holiday selection', () =>
+    inStudio('2026-12-06', async page => {
+        const picker = page.locator('#holiday-dialog');
+        await picker.locator('label').first().click();
+        await picker.locator('[value=play]').click();
+        const count = page.locator('#holiday-countdown');
+        assert.equal((await count.textContent()).trim(), '3');
+        const originalTitle = await page.locator('#holiday-status').textContent();
+        await page.locator('#holiday-play').click();
+        await count.waitFor({state: 'hidden'});
+        assert.equal(await page.evaluate(() => window.testStrikes.length), 0);
+        await page.locator('#holiday-play').click();
+        await page.waitForFunction(() => window.testStrikes.length >= 2);
+        const gains = () => page.evaluate(() => window.testStrikes.slice(0, 2).map(strike =>
+            strike.nodes.filter(node => node instanceof GainNode)[1].gain.value));
+        assert.deepEqual(await gains(), [1, 0]);
+        await page.locator('#btn-instrument').click();
+        await page.waitForFunction(() => window.testStrikes.slice(0, 2).every((strike, index) => {
+            const lane = strike.nodes.filter(node => node instanceof GainNode)[1];
+            return Math.abs(lane.gain.value - index) < .05;
+        }));
+        await page.locator('#holiday-picker').click();
+        assert.equal(await picker.locator('label').count(), 2);
+        await picker.locator('label').last().click();
+        await picker.locator('[value=play]').click();
+        assert.notEqual(await page.locator('#holiday-status').textContent(), originalTitle);
+    }, {setup: trackAudio}));
+
+test('physical keys play and record all pitches in English and Hebrew layouts', () =>
+    inStudio(ordinaryDay, async page => {
+        await page.locator('#record-toggle').click();
+        const keys = Array.from("asdfghjkl;'zxcvwetyuop123");
+        const pitches = 'C4 D4 E4 F4 G4 A4 B4 C5 D5 E5 F5 G5 A5 B5 C6 C#4 D#4 F#4 G#4 A#4 C#5 D#5 F#5 G#5 A#5'.split(' ');
+        for (const key of keys) await page.keyboard.press(key);
+        const cdp = await page.context().newCDPSession(page);
+        const hebrew = Array.from("שדגכעיחלךף,זסבה'קאטוןםפ123");
+        for (const [index, key] of keys.entries()) {
+            const code = {"'": 'Quote', ';': 'Semicolon'}[key] ??
+                (/\d/.test(key) ? 'Digit' + key : 'Key' + key.toUpperCase());
+            for (const type of ['keyDown', 'keyUp']) {
+                await cdp.send('Input.dispatchKeyEvent', {type, key: hebrew[index], code});
+            }
+        }
+        await page.locator('#record-toggle').click();
+        const {recorded, strikes} = await page.evaluate(prefix => {
+            const key = Object.keys(localStorage).find(key => key.startsWith(prefix));
+            return {recorded: JSON.parse(localStorage.getItem(key)).notes.map(note => note[1]),
+                strikes: window.testStrikes.length};
+        }, prefix);
+        assert.deepEqual(recorded, [...pitches, ...pitches]);
+        assert.equal(strikes, 50);
+    }, {setup: trackAudio}));
+
+test('recording and holiday playback hand off the transport in both directions', () =>
+    inStudio('2026-12-06', async page => {
+        await page.locator('#holiday-dialog [value=cancel]').click();
+        await page.locator('#record-toggle').click();
+        await page.keyboard.press('a');
+
+        await page.locator('#holiday-play').click();
+        await page.locator('#holiday-countdown').waitFor({state: 'visible'});
+        const stored = await page.evaluate(prefix => Object.keys(localStorage).some(key => key.startsWith(prefix)), prefix);
+        assert.equal(stored, true);
+
+        await page.locator('#record-toggle').click();
+        await page.locator('#holiday-countdown').waitFor({state: 'hidden'});
+        assert.equal(await page.locator('#holiday-play').getAttribute('data-state'), 'idle');
+        assert.equal(await page.locator('#record-toggle').getAttribute('data-mode'), 'capturing');
+    }));
+
+test('old recording uses selected timbre and switches on future strikes', () =>
+    inStudio(ordinaryDay, async page => {
+        await page.keyboard.press('a');
+        await page.locator('#btn-instrument').click();
+        await page.keyboard.press('a');
+        await page.locator('#record-library').click();
+        assert.equal(await page.locator('.rec-play').count(), 1);
+        await page.locator('.rec-play').click();
+        await page.waitForFunction(() => window.testStrikes.length >= 3);
+        await page.locator('#btn-instrument').click();
+        await page.waitForFunction(() => window.testStrikes.length >= 4);
+        const [wood, metal, first, afterSwitch] = await page.evaluate(() => window.testStrikes.map(strike => strike.buffer));
+        assert.notEqual(wood, metal);
+        assert.equal(first, metal);
+        assert.equal(afterSwitch, wood);
+    }, {setup: async page => {
+        await trackAudio(page);
+        await page.addInitScript(prefix => {
+            const id = 'old-take';
+            localStorage.setItem(prefix + id, JSON.stringify({id, created: 1760000000000, duration: 3000,
+                notes: [[0, 'C4', 'xylophone'], [2700, 'C4', 'xylophone']]}));
+        }, prefix);
+    }}));
+
+test('packaged launch paths load local nature audio', async () => {
+    for (const url of [server.url, pathToFileURL(resolve('dist', 'index.html')).href]) {
+        await inStudio(ordinaryDay, async page => {
+            assert.equal(await page.locator('.compact-bar:visible').count(), 25);
+            await page.locator('#btn-ambience').click();
+            for (const [world, track] of Object.entries({bamboo: 'stream', sunset: 'waves', alpine: 'wind', sakura: 'birds'})) {
+                if (world !== 'bamboo') await page.locator('[data-env=' + world + ']').click();
+                await page.waitForFunction(track => window.testMedia.some(element =>
+                    element.currentSrc.endsWith('/' + track + '.mp3') && !element.paused && element.currentTime > .05), track);
+            }
+        }, {url, setup: page => page.addInitScript(() => {
+            const NativeAudio = Audio;
+            window.testMedia = [];
+            window.Audio = function (...args) {
+                const element = new NativeAudio(...args);
+                window.testMedia.push(element);
+                return element;
+            };
+        })});
+    }
+});
+
+test('a missing Three.js script keeps touch play and the holiday welcome available', () =>
+    inStudio('2026-12-06', async page => {
+        assert.equal(await page.locator('#holiday-dialog').isVisible(), true);
+        await page.locator('#holiday-dialog [value=cancel]').click();
+        assert.equal(await page.locator('.compact-bar:visible').count(), 25);
+        await page.locator('.compact-bar').first().click();
+        assert.equal(await page.evaluate(() => window.testStrikes.length), 1);
+    }, {setup: async page => {
+        await trackAudio(page);
+        await page.route('**/vendor/three-r128.min.js', route => route.abort());
+    }}));
+
+test('desktop WebGL renders and updates the instrument', async () => {
+    const webgl = await chromium.launch({
+        channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
+        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    });
+    try {
+        await inStudio(ordinaryDay, async page => {
+            await page.locator('#canvas-container canvas').waitFor({state: 'visible'});
+            assert.equal(await page.locator('.compact-bar:visible').count(), 0);
+            await page.locator('#btn-instrument').click();
+            assert.equal(await page.locator('#inst-label').textContent(), 'מטלופון');
+            await page.locator('[data-env=sunset]').click();
+            await page.locator('#world-stage img[src$="sunset-wide.webp"]').waitFor({state: 'visible'});
+            await page.keyboard.press('a');
+            assert.equal(await page.evaluate(() => window.testStrikes.length), 1);
+        }, {setup: trackAudio, viewport: {width: 1280, height: 800}, browserInstance: webgl});
+    } finally {
+        await webgl.close();
+    }
+});

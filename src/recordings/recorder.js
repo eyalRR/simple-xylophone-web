@@ -1,8 +1,7 @@
-'use strict';
+import {NOTES_BY_PITCH} from '../instrument/notes.js';
+import {decodeTake, TAKE_PREFIX} from './storage.js';
 
-function initRecorder(audio, bars, animateBar) {
-    const prefix = 'xylophone:take:v1:';
-    const barByPitch = new Map(bars.map(bar => [bar.note.id, bar]));
+export function initRecorder({audio, transport, animateNote}) {
     const takes = new Map();
     const unsaved = new Set();
     const button = document.getElementById('record-toggle');
@@ -21,28 +20,14 @@ function initRecorder(audio, bars, animateBar) {
     }
 
     function readTake(key, json) {
-        try {
-            const take = JSON.parse(json);
-            if (take.id !== key.slice(prefix.length) || !Number.isSafeInteger(take.created) ||
-                !Number.isFinite(new Date(take.created).getTime()) ||
-                !Number.isSafeInteger(take.duration) || take.duration < 0 || !Array.isArray(take.notes) ||
-                !take.notes.length) return;
-            let previous = 0;
-            for (const note of take.notes) {
-                if (!Array.isArray(note)) return;
-                const [ms, pitch, instrument] = note;
-                if (!Number.isSafeInteger(ms) || ms < previous || ms > take.duration ||
-                    !barByPitch.has(pitch) || !['xylophone', 'metallophone'].includes(instrument)) return;
-                previous = ms;
-            }
-            takes.set(take.id, take);
-        } catch { /* A damaged entry must not hide other recordings. */ }
+        const take = decodeTake(key, json);
+        if (take) takes.set(take.id, take);
     }
 
     try {
         for (let i = 0; i < localStorage.length; i++) {
             const key = localStorage.key(i);
-            if (key?.startsWith(prefix)) readTake(key, localStorage.getItem(key));
+            if (key?.startsWith(TAKE_PREFIX)) readTake(key, localStorage.getItem(key));
         }
     } catch { /* In private browsing, recordings can still live in memory. */ }
 
@@ -55,7 +40,7 @@ function initRecorder(audio, bars, animateBar) {
 
     function save(take) {
         try {
-            localStorage.setItem(prefix + take.id, JSON.stringify(take));
+            localStorage.setItem(TAKE_PREFIX + take.id, JSON.stringify(take));
             unsaved.delete(take.id);
             announce('ההקלטה נשמרה במכשיר.');
         } catch {
@@ -78,6 +63,7 @@ function initRecorder(audio, bars, animateBar) {
         const {take, start, timer} = captureSession;
         clearInterval(timer);
         captureSession = null;
+        transport.release('recording');
         if (take.notes.length) {
             take.duration = Math.round(performance.now() - start);
             takes.set(take.id, take);
@@ -93,11 +79,17 @@ function initRecorder(audio, bars, animateBar) {
         clearTimeout(replay.timer);
         replay.output?.disconnect();
         replay = null;
+        transport.release('recording');
         drawControls();
     }
 
+    function stopRecording() {
+        finishCapture();
+        stopReplay();
+    }
+
     function claimTransport() {
-        document.dispatchEvent(new CustomEvent('xylophone:transport', {detail: {source: 'recording'}}));
+        transport.claim('recording', stopRecording);
     }
 
     function beginCapture() {
@@ -110,7 +102,7 @@ function initRecorder(audio, bars, animateBar) {
     }
 
     function capture(pitch, instrument) {
-        if (!captureSession || !barByPitch.has(pitch)) return;
+        if (!captureSession || !NOTES_BY_PITCH.has(pitch)) return;
         captureSession.take.notes.push([Math.round(performance.now() - captureSession.start), pitch, instrument]);
     }
 
@@ -121,32 +113,24 @@ function initRecorder(audio, bars, animateBar) {
         const current = replay = {};
         drawControls();
         try {
-            const ctx = audio.ensureContext();
-            if (!ctx) throw new Error('Audio unavailable');
-            if (ctx.state !== 'running') await ctx.resume();
+            await audio.resume();
             if (replay !== current) return;
-            function connectOutput() {
-                const bus = ctx.createGain();
-                bus.connect(audio.dryBus);
-                bus.connect(audio.delayL);
-                return bus;
-            }
-            current.output = connectOutput();
-            const beginning = ctx.currentTime + .04;
+            current.output = audio.createReplayOutput();
+            const beginning = audio.currentTime + .04;
             let soundIndex = 0, visualIndex = 0, tailEnd = beginning + take.duration / 1000;
             function tick() {
-                const now = ctx.currentTime;
+                const now = audio.currentTime;
                 while (soundIndex < take.notes.length && beginning + take.notes[soundIndex][0] / 1000 <= now + 1.2) {
                     const [ms, pitch] = take.notes[soundIndex++];
                     const at = beginning + ms / 1000;
                     if (at < now - 1.2) continue;
-                    const bar = barByPitch.get(pitch);
-                    audio.playNote(bar.note.freq, bar.pan, {time: Math.max(at, now), output: current.output});
+                    const note = NOTES_BY_PITCH.get(pitch);
+                    current.output.playNote(note.freq, note.pan, Math.max(at, now));
                     tailEnd = Math.max(tailEnd, at + 3);
                 }
                 while (visualIndex < take.notes.length && beginning + take.notes[visualIndex][0] / 1000 <= now) {
                     const [ms, pitch] = take.notes[visualIndex++];
-                    if (beginning + ms / 1000 >= now - .12) animateBar(barByPitch.get(pitch));
+                    if (beginning + ms / 1000 >= now - .12) animateNote(NOTES_BY_PITCH.get(pitch));
                 }
                 if (now >= tailEnd && soundIndex === take.notes.length) stopReplay();
                 else current.timer = setTimeout(tick, 30);
@@ -154,8 +138,8 @@ function initRecorder(audio, bars, animateBar) {
             current.instrumentChanged = () => {
                 clearTimeout(current.timer);
                 current.output.disconnect();
-                current.output = connectOutput();
-                const elapsed = (ctx.currentTime - beginning) * 1000;
+                current.output = audio.createReplayOutput();
+                const elapsed = (audio.currentTime - beginning) * 1000;
                 // Only requeue future strikes already scheduled with the old voice.
                 while (soundIndex > 0 && take.notes[soundIndex - 1][0] > elapsed) soundIndex--;
                 tick();
@@ -195,7 +179,7 @@ function initRecorder(audio, bars, animateBar) {
             listen.setAttribute('aria-label', 'השמעת ההקלטה מ־' + date.textContent);
             const remove = action('מחיקה', 'rec-delete', () => {
                 if (!unsaved.has(take.id)) {
-                    try { localStorage.removeItem(prefix + take.id); }
+                    try { localStorage.removeItem(TAKE_PREFIX + take.id); }
                     catch { announce('לא ניתן למחוק את ההקלטה מהאחסון.'); return; }
                 }
                 takes.delete(take.id);
@@ -225,19 +209,16 @@ function initRecorder(audio, bars, animateBar) {
         dialog.showModal();
     });
     dialog.querySelector('.rec-close').addEventListener('click', () => dialog.close());
-    document.addEventListener('xylophone:transport', event => {
-        if (event.detail?.source === 'holiday') { finishCapture(); stopReplay(); }
-    });
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden) { finishCapture(); stopReplay(); }
+        if (document.hidden) stopRecording();
     });
     window.addEventListener('pagehide', finishCapture);
     window.addEventListener('storage', event => {
         if (event.storageArea !== localStorage) return;
         if (event.key === null) {
             for (const id of takes.keys()) if (!unsaved.has(id)) takes.delete(id);
-        } else if (event.key.startsWith(prefix)) {
-            if (event.newValue === null) takes.delete(event.key.slice(prefix.length));
+        } else if (event.key.startsWith(TAKE_PREFIX)) {
+            if (event.newValue === null) takes.delete(event.key.slice(TAKE_PREFIX.length));
             else readTake(event.key, event.newValue);
         } else return;
         if (dialog.open) drawLibrary();

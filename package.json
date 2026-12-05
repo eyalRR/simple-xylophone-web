@@ -3,16 +3,24 @@
   "version": "1.0.0",
   "scripts": {
     "import:midi": "node scripts/import-midi.mjs",
-    "test": "node scripts/test-holidays.mjs"
+    "test": "node --test tests/unit/*.test.mjs",
+    "test:browser": "node --test tests/browser/studio.test.mjs",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/preview.mjs",
+    "dev": "npm run build && npm run preview",
+    "generate:landscapes": "node scripts/bake-landscapes.mjs"
   },
   "private": true,
   "dependencies": {
     "@hebcal/core": "6.17.1"
   },
   "devDependencies": {
-    "@tonejs/midi": "2.0.28"
+    "@tonejs/midi": "2.0.28",
+    "esbuild": "0.25.12",
+    "playwright-core": "1.65.2"
   },
   "engines": {
     "node": ">=22"
-  }
+  },
+  "type": "module"
 }

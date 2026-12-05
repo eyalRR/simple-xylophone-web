@@ -1,0 +1,97 @@
+import {W, H, settings, viewport, paintWorldPreview, wildlife} from './artwork.js';
+
+export function initWorlds(stage) {
+    let activeKey = 'bamboo', requestedKey = activeKey;
+    let landscape = stage.querySelector('picture');
+    let lastFrame = 0, elapsed = 0, animation;
+    const motion = document.createElement('canvas');
+    const quiet = matchMedia('(prefers-reduced-motion: reduce)');
+    function sizeCanvas(canvas) {
+        const ratio = Math.min(devicePixelRatio || 1, 1.5, 1900 / Math.max(stage.clientWidth,1));
+        canvas.width = Math.max(1,Math.round(stage.clientWidth * ratio));
+        canvas.height = Math.max(1,Math.round(stage.clientHeight * ratio));
+    }
+    function paintMotion() {
+        const ctx = motion.getContext('2d');
+        let view = viewport(motion);
+        if (landscape?.tagName === 'PICTURE' && matchMedia(narrowView).matches) {
+            const ratio = Math.max(motion.width / 640, motion.height / 1160);
+            const scale = ratio * (1160 / H);
+            const x = (motion.width - W * scale) / 2;
+            view = {scale, x, y:(motion.height-H*scale)/2, left:-x/scale, right:(motion.width-x)/scale};
+        }
+        ctx.clearRect(0, 0, motion.width, motion.height);
+        ctx.save();
+        ctx.setTransform(view.scale,0,0,view.scale,view.x,view.y);
+        wildlife(ctx,activeKey,elapsed,view.left,view.right);
+        ctx.restore();
+    }
+    function tick(time) {
+        if (time-lastFrame >= 48) {
+            elapsed += Math.min(.1,(time-lastFrame)/1000);
+            lastFrame=time;
+            paintMotion();
+        }
+        animation=requestAnimationFrame(tick);
+    }
+    function scheduleMotion() {
+        cancelAnimationFrame(animation);
+        lastFrame=performance.now();
+        if (!quiet.matches && !document.hidden && motion) animation=requestAnimationFrame(tick);
+        else if (motion) paintMotion();
+    }
+    const narrowView = '(max-aspect-ratio: 2/3)';
+    function makePicture(key) {
+        const picture = document.createElement('picture');
+        const source = document.createElement('source');
+        source.media = narrowView;
+        source.srcset = './assets/landscapes/' + key + '-tall.webp';
+        const img = document.createElement('img');
+        img.alt = '';
+        img.decoding = 'async';
+        img.src = './assets/landscapes/' + key + '-wide.webp';
+        picture.append(source,img);
+        return picture;
+    }
+
+    stage.append(motion);
+    const resize = new ResizeObserver(() => { sizeCanvas(motion); paintMotion(); });
+    resize.observe(stage);
+    sizeCanvas(motion);
+    paintMotion();
+    scheduleMotion();
+    document.addEventListener('visibilitychange', scheduleMotion);
+    quiet.addEventListener('change', scheduleMotion);
+
+    async function setWorld(key) {
+        if (!Object.hasOwn(settings, key) || requestedKey === key) return;
+        requestedKey = key;
+        let next = makePicture(key);
+        const img = next.querySelector('img');
+        // Decode before starting the dissolve so the old scene stays visible.
+        try {
+            await img.decode();
+        } catch {
+            if (requestedKey !== key) return;
+            next = document.createElement('canvas');
+            sizeCanvas(next); paintWorldPreview(next,key);
+        }
+        if (requestedKey !== key || key === activeKey) return;
+        const previous = landscape;
+        landscape = next;
+        activeKey = key;
+        stage.insertBefore(next,motion);
+        if (previous && !quiet.matches) {
+            next.classList.add('world-arrival');
+            const finish = () => {
+                previous.remove();
+                next.classList.remove('world-arrival');
+            };
+            next.addEventListener('animationend',finish,{once:true});
+            setTimeout(finish,1600);
+        } else previous?.remove();
+        paintMotion();
+    }
+
+    return {setWorld};
+}

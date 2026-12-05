@@ -1,7 +1,7 @@
 const FIELD_TRACKS = {bamboo:'stream', sunset:'waves', alpine:'wind', sakura:'birds'};
 
-function startNatureAudio(ctx, destination, world, onError) {
-    const player = new Audio('audio/' + FIELD_TRACKS[world] + '.mp3');
+export function startNatureAudio(ctx, destination, world, onError) {
+    const player = new Audio('./assets/audio/' + FIELD_TRACKS[world] + '.mp3');
     player.loop = true;
     const localFile = location.protocol === 'file:';
     const gain = ctx.createGain();
