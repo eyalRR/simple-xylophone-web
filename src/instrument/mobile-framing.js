@@ -1,4 +1,4 @@
-const PITCH_ANGLES = [44, 38, 32, 28, 24, 20];
+const PITCH_ANGLES = [58, 52, 46, 40, 36, 32, 28, 24, 20];
 const FRAME_X_LIMIT = .994;
 const FRAME_Y_LIMIT = .96;
 const KEY_X_LIMIT = .95;
@@ -69,11 +69,14 @@ function fitView(view, scaleX, scaleY) {
 
     const bounds = projectBounds(view.points, far, scaleX, scaleY);
     const keyCenter = (bounds.keyLeft + bounds.keyRight) / 2;
+    const verticalCenter = (bounds.top + bounds.bottom) / 2;
+    // Use some of the spare height to bring the back row closer to the player's thumbs.
+    const lowerOffset = Math.min(.16, (bounds.bottom + FRAME_Y_LIMIT - verticalCenter) * .75);
     return {
         distance: far,
         pitch: view.pitch,
         shiftX: Math.min(bounds.maxCenter, Math.max(bounds.minCenter, keyCenter)),
-        shiftY: (bounds.top + bounds.bottom) / 2,
+        shiftY: verticalCenter + lowerOffset,
         keyWidth: (bounds.keyRight - bounds.keyLeft) / 2,
     };
 }
