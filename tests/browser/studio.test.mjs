@@ -273,6 +273,7 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
     });
     try {
         const layouts = [
+            [sourceServer.url, {width: 844, height: 260}],
             [sourceServer.url, {width: 1280, height: 590}],
             [sourceServer.url, {width: 844, height: 390}],
             [sourceServer.url, {width: 844, height: 390}, 44],
@@ -301,57 +302,56 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
                     const canvas = document.querySelector('#canvas-container canvas');
                     const rect = canvas.getBoundingClientRect();
                     const chrome = document.querySelector('.studio-chrome').getBoundingClientRect();
-                    const hits = new Map();
+                    const bars = [];
                     scene.traverse(mesh => {
-                        if (Number.isInteger(mesh.userData.barIndex)) hits.set(mesh.userData.barIndex, mesh);
+                        if (mesh.userData.playableBar) bars.push(mesh);
                     });
-                    let maxProjection = 0;
-                    let leftKey = Infinity, rightKey = -Infinity;
-                    hits.get(7).parent.parent.traverse(mesh => {
-                        if (!mesh.isMesh || mesh.material.visible === false) return;
-                        mesh.geometry.computeBoundingBox();
-                        const {min, max} = mesh.geometry.boundingBox;
-                        for (const x of [min.x, max.x]) {
-                            for (const y of [min.y, max.y]) {
-                                for (const z of [min.z, max.z]) {
-                                    const point = mesh.localToWorld(new THREE.Vector3(x, y, z)).project(camera);
-                                    maxProjection = Math.max(maxProjection, Math.abs(point.x), Math.abs(point.y));
-                                    if (mesh.userData.playableBar) {
-                                        leftKey = Math.min(leftKey, point.x);
-                                        rightKey = Math.max(rightKey, point.x);
-                                    }
-                                }
-                            }
+                    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+                    const project = point => ({
+                        x: rect.left + (point.x + 1) * rect.width / 2,
+                        y: rect.top + (1 - point.y) * rect.height / 2,
+                    });
+                    const vertex = new THREE.Vector3();
+                    const points = bars.map(mesh => {
+                        const vertices = mesh.geometry.getAttribute('position');
+                        for (let i = 0; i < vertices.count; i++) {
+                            vertex.fromBufferAttribute(vertices, i);
+                            const {x, y} = project(mesh.localToWorld(vertex).project(camera));
+                            left = Math.min(left, x);
+                            right = Math.max(right, x);
+                            top = Math.min(top, y);
+                            bottom = Math.max(bottom, y);
                         }
-                    });
-                    const points = [0, 7, 14].map(index => {
-                        const mesh = hits.get(index);
                         const {height, depth} = mesh.geometry.parameters;
-                        const point = mesh.localToWorld(new THREE.Vector3(0, height / 2, depth * .28)).project(camera);
-                        const x = rect.left + (point.x + 1) * rect.width / 2;
-                        const y = rect.top + (1 - point.y) * rect.height / 2;
+                        const {x, y} = project(mesh.localToWorld(vertex.set(0, height / 2, depth * .28)).project(camera));
                         return {x, y, reachable: document.elementFromPoint(x, y) === canvas};
                     });
-                    return {maxProjection, leftKey, rightKey, points,
-                        canvasTop: rect.top, canvasBottom: rect.bottom, controlsBottom: chrome.bottom};
+                    return {left, right, top, bottom, points, controlsBottom: chrome.bottom,
+                        viewportWidth: visualViewport.width, viewportHeight: visualViewport.height};
                 });
                 const name = viewport.width + '×' + viewport.height + (safeInset ? ' with safe insets' : '');
-                const widthRatio = (layout.rightKey - layout.leftKey) / 2;
-                t.diagnostic(name + ': playable width ' + (widthRatio * 100).toFixed(1) + '%');
-                assert(widthRatio >= .915 && layout.leftKey <= -.87 && layout.rightKey >= .87,
-                    'keys must reach both edges at ' + name);
-                assert(layout.maxProjection < 1, 'instrument clipped at ' + name);
-                assert(layout.canvasTop >= layout.controlsBottom && layout.canvasBottom <= viewport.height, name);
+                const playableWidth = layout.right - layout.left;
+                const safeWidth = layout.viewportWidth - 2 * safeInset;
+                t.diagnostic(name + ': ' + (playableWidth / layout.viewportWidth * 100).toFixed(1) +
+                    '% of the viewport, ' + (playableWidth / safeWidth * 100).toFixed(1) + '% of the safe width');
+                assert(playableWidth >= .949 * safeWidth, 'keys must reach 95% of safe screen width at ' + name);
+                assert(Math.abs(layout.left - (layout.viewportWidth - layout.right)) <= 4, 'uncentered keys at ' + name);
+                assert(layout.left >= safeInset && layout.right <= layout.viewportWidth - safeInset, 'clipped keys at ' + name);
+                assert(layout.top >= layout.controlsBottom && layout.bottom <= layout.viewportHeight, name);
+                assert.equal(layout.points.length, 25);
                 assert(layout.points.every(point => point.reachable), 'key covered at ' + name);
 
                 await page.locator('#record-toggle').tap();
-                for (const {x, y} of layout.points) await page.touchscreen.tap(x, y);
+                for (const index of [0, 7, 14, 15, 24]) {
+                    const {x, y} = layout.points[index];
+                    await page.touchscreen.tap(x, y);
+                }
                 await page.locator('#record-toggle').tap();
                 const captured = await page.evaluate(prefix => {
                     const key = Object.keys(localStorage).find(item => item.startsWith(prefix));
                     return JSON.parse(localStorage.getItem(key)).notes.map(note => note[1]);
                 }, prefix);
-                assert.deepEqual(captured, ['C4', 'C5', 'C6']);
+                assert.deepEqual(captured, ['C4', 'C5', 'C6', 'C#4', 'A#5']);
 
                 await page.locator('#world-picker').tap();
                 assert.equal(await page.locator('#world-dialog .env-btn:visible').count(), 4);
@@ -371,6 +371,61 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
     }
 });
 
+test('short landscape recovers 3D after resizing, rotating and toggling fullscreen', async () => {
+    const webgl = await chromium.launch({
+        channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
+        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    });
+    try {
+        await inStudio(ordinaryDay, async page => {
+            const stage = page.locator('#instrument-area');
+            const canvas = stage.locator('canvas');
+            const keys = stage.locator('.compact-bar');
+            await page.locator('.layout-diagnostics').filter({hasText: 'Compact'}).waitFor();
+            await canvas.waitFor({state: 'hidden'});
+            assert.equal(await keys.filter({visible: true}).count(), 25);
+            assert(await stage.evaluate(area => {
+                const controlsBottom = document.querySelector('.studio-chrome').getBoundingClientRect().bottom;
+                const bounds = [...area.querySelectorAll('.compact-bar')].map(key => key.getBoundingClientRect());
+                const left = Math.min(...bounds.map(rect => rect.left));
+                const right = Math.max(...bounds.map(rect => rect.right));
+                return right - left >= visualViewport.width * .95 && bounds.every(rect =>
+                    rect.top >= controlsBottom && rect.bottom <= visualViewport.height);
+            }));
+            await page.locator('#record-toggle').tap();
+            await stage.locator('.compact-bar[data-index="0"]').tap();
+            await stage.locator('.compact-bar[data-index="14"]').tap();
+            await page.locator('#record-toggle').tap();
+            assert.deepEqual(await page.evaluate(prefix => {
+                const key = Object.keys(localStorage).find(item => item.startsWith(prefix));
+                return JSON.parse(localStorage.getItem(key)).notes.map(note => note[1]);
+            }, prefix), ['C4', 'C6']);
+
+            await page.setViewportSize({width: 390, height: 844});
+            await canvas.waitFor({state: 'hidden'});
+            assert.equal(await keys.filter({visible: true}).count(), 25);
+            await page.setViewportSize({width: 844, height: 390});
+            await canvas.waitFor({state: 'visible'});
+            await page.locator('.layout-diagnostics').filter({hasText: '95.0% screen'}).waitFor();
+            assert.equal(await keys.filter({visible: true}).count(), 0);
+            const fullscreen = page.locator('#btn-fullscreen');
+            await fullscreen.tap();
+            await page.waitForFunction(() => document.fullscreenElement === document.documentElement);
+            await canvas.waitFor({state: 'visible'});
+            await fullscreen.tap();
+            await page.waitForFunction(() => document.fullscreenElement === null);
+            await page.locator('.layout-diagnostics').filter({hasText: '95.0% screen'}).waitFor();
+        }, {
+            url: sourceServer.url + '?layout=1',
+            viewport: {width: 844, height: 170},
+            browserInstance: webgl,
+            touch: true,
+        });
+    } finally {
+        await webgl.close();
+    }
+});
+
 async function observeThree(page) {
     await page.route('**/vendor/three-r128.min.js', async route => {
         const response = await route.fetch();
@@ -380,8 +435,8 @@ async function observeThree(page) {
                     super(...args);
                     const render = this.render;
                     this.render = (scene, camera) => {
+                        render.call(this, scene, camera);
                         window.testInstrument = {scene, camera};
-                        render(scene, camera);
                     };
                 }
             };

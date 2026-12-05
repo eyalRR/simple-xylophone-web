@@ -1,7 +1,7 @@
-import {createMobileFramer} from './mobile-framing.js';
+import {createMobileFramer, MIN_KEY_WIDTH} from './mobile-framing.js';
 import {NOTES} from './notes.js';
 
-export function createThreeView({THREE, container, instrument, labelMode, strike, unlockAudio}) {
+export function createThreeView({THREE, container, instrument, labelMode, strike, unlockAudio, reportLayout}) {
     function createWoodTexture(baseHex, grainHex) {
         const c = document.createElement('canvas');
         c.width = 256;
@@ -154,6 +154,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
 
     const camLookAt = new THREE.Vector3();
     const instrumentWidth = 16.4;
+    const shortStandScale = .44;
 
     function updateViewport() {
         const w = container.clientWidth;
@@ -170,11 +171,28 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
         let distance, pitch;
 
         if (contained) {
-            const fit = frameMobile(aspect, tangent);
+            let fit = frameMobile(aspect, tangent);
+            if (fit.keyWidth < MIN_KEY_WIDTH) {
+                fit = frameWithShortStand(aspect, tangent);
+                stand.scale.y = shortStandScale;
+            } else {
+                stand.scale.y = 1;
+            }
+            const compact = fit.keyWidth < MIN_KEY_WIDTH || h < 122;
+            container.parentElement.classList.toggle('compact-fit', compact);
+            reportLayout?.(compact ? undefined : fit.keyWidth * w, compact ? 'Compact' : '3D');
+            if (compact) return;
+            groundShadow.position.y = stand.position.y - (3.08 + stand.position.y) * stand.scale.y;
+            for (const contact of contactShadows) contact.position.y = groundShadow.position.y + .003;
             camLookAt.copy(fit.center);
             ({distance, pitch} = fit);
             camera.setViewOffset(w, h, w * fit.shiftX / 2, -h * fit.shiftY / 2, w, h);
         } else {
+            container.parentElement.classList.remove('compact-fit');
+            stand.scale.y = 1;
+            groundShadow.position.y = -3.08;
+            for (const contact of contactShadows) contact.position.y = -3.077;
+            reportLayout?.(undefined, 'Desktop 3D');
             const fillRatio = wide ? .77 : .94;
             distance = Math.max(10.5, instrumentWidth / (2 * fillRatio * tangent * aspect));
             pitch = THREE.MathUtils.degToRad(wide ? 44 : 52);
@@ -216,18 +234,21 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
     sharpRiser.position.set(-0.35, -0.22, -2.42);
     instrumentGroup.add(sharpRiser);
 
-    // Joinery of the garden instrument stand. Its feet rest in the near bank.
+    // The stand can get shorter on shallow screens while the playable bars keep their height.
+    const stand = new THREE.Group();
+    stand.position.y = -1.1;
+    instrumentGroup.add(stand);
     for (const x of [-6.5, 6.5]) {
         for (const z of [-2.55, 1.1]) {
             const foot = new THREE.Mesh(new THREE.BoxGeometry(.38, 2.28, .52), frameMat);
-            foot.position.set(x, -1.94, z);
+            foot.position.set(x, -1.94 - stand.position.y, z);
             foot.rotation.z = Math.sign(x) * .10;
-            instrumentGroup.add(foot);
+            stand.add(foot);
         }
     }
     const brace = new THREE.Mesh(new THREE.BoxGeometry(13.15,.25,.32), frameMat);
-    brace.position.set(0,-2.39,-2.55);
-    instrumentGroup.add(brace);
+    brace.position.set(0, -2.39 - stand.position.y, -2.55);
+    stand.add(brace);
     const shade = document.createElement('canvas');
     shade.width = 256; shade.height = 64;
     const pen = shade.getContext('2d');
@@ -245,11 +266,13 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
     groundShadow.position.set(-.23,-3.08,-.2);
     scene.add(groundShadow);
     const contactGeometry = new THREE.PlaneGeometry(1.86, 1.06);
+    const contactShadows = [];
     for (const x of [-6.5, 6.5]) {
         for (const z of [-2.55, 1.1]) {
             const contact = new THREE.Mesh(contactGeometry, groundShadow.material);
             contact.rotation.x = -Math.PI / 2;
             contact.position.set(x + Math.sign(x)*.11 - .16, -3.077, z - .13);
+            contactShadows.push(contact);
             scene.add(contact);
         }
     }
@@ -564,6 +587,9 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
     }
 
     const frameMobile = createMobileFramer(THREE, instrumentGroup);
+    stand.scale.y = shortStandScale;
+    const frameWithShortStand = createMobileFramer(THREE, instrumentGroup);
+    stand.scale.y = 1;
     new ResizeObserver(updateViewport).observe(container);
 
     return {animateNote, refreshBarMaterials, setTheme, updateViewport};

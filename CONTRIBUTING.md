@@ -14,6 +14,8 @@ Use `npm run dev` to build and serve the app. Use `npm run preview` to serve an 
 
 The browser suite serves the generated app at a subdirectory on a temporary local server. It also opens `dist/index.html` directly. Each calendar test gets a fresh browser context and sets its clock before navigation. To use an installed Google Chrome instead of the Playwright browser, set `PLAYWRIGHT_CHANNEL` to `chrome`.
 
+For phone layout checks, add `?layout=1` to the preview URL. In landscape the overlay reports the visible viewport, the stage, side insets, and playable width as a percentage of the viewport and safe area. Include the overlay in screenshots when reporting a layout issue.
+
 ## Content maintenance
 
 - Run `npm run import:midi -- path/to/melody.mid 0 0 120` to convert one MIDI track to the catalog format. The optional arguments are the zero-based track index, transposition in semitones, and BPM. The instrument supports C4 through C6. Review the excerpt and record the source, the contributor credits, and the distribution terms in [ATTRIBUTIONS.md](assets/ATTRIBUTIONS.md).
