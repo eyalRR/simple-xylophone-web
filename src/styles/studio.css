@@ -24,7 +24,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid #176866; outline-
 }
 .brand, .head-tools, .instrument-tools { display: flex; align-items: center; gap: 8px; }
 .brand { gap: 11px; }
+.brand-wordmark { display: grid; gap: 2px; }
 .brand h1 { margin: 0; font-weight: 750; font-size: clamp(19px, 2vw, 29px); letter-spacing: -.045em; line-height: 1; }
+.brand-version { display: flex; align-items: center; gap: 3px; color: #45624f; font-size: 10px; line-height: 1; font-weight: 600; white-space: nowrap; }
+.brand-version::before { content: ""; width: 10px; height: 2px; background: #bd8860; border-radius: 1px; }
 .brand-mark { width: 40px; height: 38px; display: flex; align-items: center; justify-content: center; gap: 3px; transform: rotate(-11deg); direction: ltr; }
 .brand-mark i { width: 6px; border-radius: 3px; background: #65927b; height: 31px; box-shadow: inset -1px -2px 1px #54564630; }
 .brand-mark i:nth-child(2) { height: 27px; background: #c88d65; } .brand-mark i:nth-child(3) { height: 22px; background: #d5b65f; } .brand-mark i:nth-child(4) { height: 17px; background: #91ac94; }
