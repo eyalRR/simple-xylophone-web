@@ -1,6 +1,6 @@
 # Architecture
 
-Simple Xylophone Web runs in the browser. The HTML shell and local assets work from a static host or directly from the packaged directory. `src/main.js` composes the instrument, audio, scenery, holiday player, and recorder. The build compiles the source modules to a classic script and packages it with CSS, assets, and pinned browser libraries.
+Simple Xylophone Web runs in the browser. The HTML shell and local assets work from a static host or directly from the packaged directory. `src/main.js` composes the instrument, audio, scenery, holiday player, and recorder. The repository root loads the source modules and stylesheets when served over HTTP. The build rewrites the entry point to load a classic script and bundled CSS so the packaged copy also opens directly from disk.
 
 ## Feature boundaries
 
