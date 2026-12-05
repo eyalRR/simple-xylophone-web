@@ -218,6 +218,11 @@ test('repository root loads the styled, playable app from a static subdirectory'
             else assert.equal(await page.locator('#holiday-player').isVisible(), false);
             assert.equal(await page.locator('#world-stage').evaluate(el => getComputedStyle(el).position), 'fixed');
             assert.equal(await page.locator('.compact-bar:visible').count(), 25);
+            if (viewport.width > viewport.height) {
+                const {width} = await page.locator('.compact-instrument').boundingBox();
+                const area = await page.locator('#instrument-area').boundingBox();
+                assert(width >= area.width * .98);
+            }
             await page.locator('.compact-bar').first().click();
             assert.equal(await page.evaluate(() => window.testStrikes.length), 1);
         }, {url: sourceServer.url, viewport, setup: trackAudio});
@@ -261,7 +266,7 @@ test('desktop WebGL renders and updates the instrument', async () => {
     }
 });
 
-test('short touch screens fit the 3D instrument away from scenery and recording controls', async () => {
+test('mobile keys use nearly the full safe width and stay clear of the controls', async t => {
     const webgl = await chromium.launch({
         channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
         args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
@@ -270,12 +275,22 @@ test('short touch screens fit the 3D instrument away from scenery and recording 
         const layouts = [
             [sourceServer.url, {width: 1280, height: 590}],
             [sourceServer.url, {width: 844, height: 390}],
+            [sourceServer.url, {width: 844, height: 390}, 44],
             [server.url, {width: 667, height: 330}],
         ];
-        for (const [url, viewport] of layouts) {
+        for (const [url, viewport, safeInset = 0] of layouts) {
             await inStudio('2026-12-06', async page => {
                 await page.locator('#holiday-dialog [value=cancel]').tap();
                 await page.waitForFunction(() => window.testInstrument);
+                if (safeInset) {
+                    await page.addStyleTag({content: '#instrument-area { margin-inline: ' + safeInset + 'px; }'});
+                    await page.waitForFunction(inset => {
+                        const canvas = document.querySelector('#canvas-container canvas');
+                        const rect = canvas.getBoundingClientRect();
+                        return rect.left === inset &&
+                            Math.abs(window.testInstrument.camera.aspect - rect.width / rect.height) < .005;
+                    }, safeInset);
+                }
                 assert.equal(await page.locator('.env-btn:visible').count(), 0);
                 assert.equal(await page.locator('#world-picker').isVisible(), true);
                 assert.equal(await page.locator('#record-label').isVisible(), false);
@@ -290,16 +305,25 @@ test('short touch screens fit the 3D instrument away from scenery and recording 
                     scene.traverse(mesh => {
                         if (Number.isInteger(mesh.userData.barIndex)) hits.set(mesh.userData.barIndex, mesh);
                     });
-                    const bounds = new THREE.Box3().setFromObject(hits.get(7).parent.parent);
                     let maxProjection = 0;
-                    for (const x of [bounds.min.x, bounds.max.x]) {
-                        for (const y of [bounds.min.y, bounds.max.y]) {
-                            for (const z of [bounds.min.z, bounds.max.z]) {
-                                const point = new THREE.Vector3(x, y, z).project(camera);
-                                maxProjection = Math.max(maxProjection, Math.abs(point.x), Math.abs(point.y));
+                    let leftKey = Infinity, rightKey = -Infinity;
+                    hits.get(7).parent.parent.traverse(mesh => {
+                        if (!mesh.isMesh || mesh.material.visible === false) return;
+                        mesh.geometry.computeBoundingBox();
+                        const {min, max} = mesh.geometry.boundingBox;
+                        for (const x of [min.x, max.x]) {
+                            for (const y of [min.y, max.y]) {
+                                for (const z of [min.z, max.z]) {
+                                    const point = mesh.localToWorld(new THREE.Vector3(x, y, z)).project(camera);
+                                    maxProjection = Math.max(maxProjection, Math.abs(point.x), Math.abs(point.y));
+                                    if (mesh.userData.playableBar) {
+                                        leftKey = Math.min(leftKey, point.x);
+                                        rightKey = Math.max(rightKey, point.x);
+                                    }
+                                }
                             }
                         }
-                    }
+                    });
                     const points = [0, 7, 14].map(index => {
                         const mesh = hits.get(index);
                         const {height, depth} = mesh.geometry.parameters;
@@ -308,9 +332,14 @@ test('short touch screens fit the 3D instrument away from scenery and recording 
                         const y = rect.top + (1 - point.y) * rect.height / 2;
                         return {x, y, reachable: document.elementFromPoint(x, y) === canvas};
                     });
-                    return {maxProjection, points, canvasTop: rect.top, canvasBottom: rect.bottom, controlsBottom: chrome.bottom};
+                    return {maxProjection, leftKey, rightKey, points,
+                        canvasTop: rect.top, canvasBottom: rect.bottom, controlsBottom: chrome.bottom};
                 });
-                const name = viewport.width + '×' + viewport.height;
+                const name = viewport.width + '×' + viewport.height + (safeInset ? ' with safe insets' : '');
+                const widthRatio = (layout.rightKey - layout.leftKey) / 2;
+                t.diagnostic(name + ': playable width ' + (widthRatio * 100).toFixed(1) + '%');
+                assert(widthRatio >= .915 && layout.leftKey <= -.87 && layout.rightKey >= .87,
+                    'keys must reach both edges at ' + name);
                 assert(layout.maxProjection < 1, 'instrument clipped at ' + name);
                 assert(layout.canvasTop >= layout.controlsBottom && layout.canvasBottom <= viewport.height, name);
                 assert(layout.points.every(point => point.reachable), 'key covered at ' + name);
