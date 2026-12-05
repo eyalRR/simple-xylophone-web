@@ -10,4 +10,3 @@ The nature recordings are shipped locally. They are the loop edits distributed b
 | Cherry garden | [Birds](https://freesound.org/people/kvgarlic/sounds/156826/) | kvgarlic, edited by Porrumentzio | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 The instrument voices use xylophone and glockenspiel strikes from [Versilian Studios Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e/Percussion). Recorded by Sam Gossner and Simon Dalzell, with sample cutting by Elan Hickler / Soundemote. [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Six medium strikes were trimmed, levelled, converted to mono at 24 kHz and packed as signed PCM in `mallets.js`. Playback transposes the nearest recorded pitch.
-

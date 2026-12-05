@@ -672,4 +672,3 @@ const narrowView = '(max-aspect-ratio: 2/3)';
         paintMotion();
     };
 })();
-

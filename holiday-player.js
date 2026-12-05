@@ -375,4 +375,3 @@ function drawHolidayArtwork(canvas, id) {
     }
     g.restore();
 }
-

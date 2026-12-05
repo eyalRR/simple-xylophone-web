@@ -27,4 +27,3 @@ function startNatureAudio(ctx, destination, world, onError) {
         }, localFile ? 0 : 550);
     };
 }
-
