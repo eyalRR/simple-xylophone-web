@@ -1,5 +1,3 @@
-'use strict';
-
 const HOLIDAY_NAMES = Object.freeze({
     'Rosh Hashana': 'ROSH_HASHANAH',
     Sukkot: 'SUKKOT',
@@ -20,7 +18,7 @@ const israelDateFormat = new Intl.DateTimeFormat('en-CA', {
 });
 let holidayCache;
 
-function findHoliday(date = new Date(), calendar = globalThis.hebcal) {
+export function findHoliday(date = new Date(), calendar = globalThis.hebcal) {
     const parts = Object.fromEntries(
         israelDateFormat.formatToParts(date).map(({type, value}) => [type, Number(value)])
     );
@@ -47,10 +45,4 @@ function findHoliday(date = new Date(), calendar = globalThis.hebcal) {
     }
     holidayCache = {key, calendar, result};
     return result;
-}
-
-function pickHolidaySong(holidayId, lastId, random = Math.random) {
-    const songs = HOLIDAY_SONGS[holidayId]?.songs ?? [];
-    const choices = songs.length > 1 ? songs.filter(song => song.id !== lastId) : songs;
-    return choices[Math.floor(random() * choices.length)] ?? null;
 }

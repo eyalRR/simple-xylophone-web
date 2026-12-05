@@ -1,7 +1,5 @@
-'use strict';
-
 // Notes: [pitch, startBeat, durationBeats, velocity]. One beat is a quarter note.
-const HOLIDAY_SONGS = {
+export const HOLIDAY_SONGS = {
     ROSH_HASHANAH: {
         label: "ראש השנה",
         songs: [
@@ -469,3 +467,9 @@ const HOLIDAY_SONGS = {
         ],
     },
 };
+
+export function pickHolidaySong(holidayId, lastId, random = Math.random) {
+    const songs = HOLIDAY_SONGS[holidayId]?.songs ?? [];
+    const choices = songs.length > 1 ? songs.filter(song => song.id !== lastId) : songs;
+    return choices[Math.floor(random() * choices.length)] ?? null;
+}

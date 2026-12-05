@@ -3,8 +3,12 @@
   "version": "1.0.0",
   "scripts": {
     "import:midi": "node scripts/import-midi.mjs",
-    "test": "node scripts/test-holidays.mjs",
-    "test:browser": "node --test tests/browser/studio.test.mjs"
+    "test": "node --test tests/unit/*.test.mjs",
+    "test:browser": "node --test tests/browser/studio.test.mjs",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/preview.mjs",
+    "dev": "npm run build && npm run preview",
+    "generate:landscapes": "node scripts/bake-landscapes.mjs"
   },
   "private": true,
   "dependencies": {
@@ -17,5 +21,6 @@
   },
   "engines": {
     "node": ">=22"
-  }
+  },
+  "type": "module"
 }

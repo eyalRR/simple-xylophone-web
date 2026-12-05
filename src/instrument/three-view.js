@@ -1,0 +1,570 @@
+import {NOTES} from './notes.js';
+
+export function createThreeView({THREE, container, instrument, labelMode, strike, unlockAudio}) {
+    function createWoodTexture(baseHex, grainHex) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, 256, 256);
+
+        ctx.strokeStyle = grainHex;
+        ctx.globalAlpha = 0.25;
+        for (let i = 0; i < 48; i++) {
+            ctx.lineWidth = 1 + Math.random() * 2.5;
+            ctx.beginPath();
+            const y = Math.random() * 256;
+            ctx.moveTo(0, y);
+            ctx.bezierCurveTo(85, y + (Math.random() - 0.5) * 14, 170, y + (Math.random() - 0.5) * 14, 256, y);
+            ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.repeat.set(3, 1);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+    }
+
+    function createBarTopTexture(note, instrument, labelMode) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        if (instrument === 'metallophone') {
+            const grad = ctx.createLinearGradient(0, 0, 256, 512);
+            if (note.isSharp) {
+                // Sleek matte obsidian / gunmetal
+                grad.addColorStop(0, '#363b47');
+                grad.addColorStop(0.5, '#1e222b');
+                grad.addColorStop(1, '#2b303c');
+            } else {
+                // Brushed silver / champagne anodized aluminum
+                grad.addColorStop(0, '#f4efe6');
+                grad.addColorStop(0.5, '#dfd4be');
+                grad.addColorStop(1, '#cbbda2');
+            }
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 256, 512);
+
+            // Subtle brushed metal lines
+            ctx.strokeStyle = note.isSharp ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.28)';
+            ctx.lineWidth = 1.5;
+            for (let y = 0; y < 512; y += 6) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(256, y);
+                ctx.stroke();
+            }
+        } else {
+            const grad = ctx.createLinearGradient(0, 0, 256, 512);
+            if (note.isSharp) {
+                // Deep ebony wood
+                grad.addColorStop(0, '#2c1e1a');
+                grad.addColorStop(0.5, '#1b110f');
+                grad.addColorStop(1, '#261815');
+            } else {
+                // Warm grained rosewood / padauk
+                const tones = ['#cf8a77','#dba078','#dbb778','#c1c687','#94b49a','#84acaa','#93abbd'];
+                const paint = new THREE.Color(tones[note.posIndex % tones.length]);
+                grad.addColorStop(0, '#' + paint.clone().lerp(new THREE.Color('#fff2ce'), .23).getHexString());
+                grad.addColorStop(.5, '#' + paint.getHexString());
+                grad.addColorStop(1, '#' + paint.multiplyScalar(.87).getHexString());
+            }
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 256, 512);
+
+            // Wood grain streaks
+            ctx.strokeStyle = note.isSharp ? 'rgba(255,220,190,0.06)' : 'rgba(80,55,35,0.105)';
+            for (let i = 0; i < 32; i++) {
+                ctx.lineWidth = 1.5 + Math.random() * 2;
+                ctx.beginPath();
+                const x = Math.random() * 256;
+                ctx.moveTo(x, 0);
+                ctx.quadraticCurveTo(x + (Math.random() - 0.5) * 18, 256, x, 512);
+                ctx.stroke();
+            }
+        }
+
+        // Crisp border bevel
+        ctx.strokeStyle = note.isSharp ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(4, 4, 248, 504);
+
+        // Note Label
+        if (labelMode !== 'off') {
+            const text = (labelMode === 'he' ? note.he : note.en).replace('#','♯');
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = note.isSharp ? 'bold 78px Arial' : 'bold 112px Arial';
+            ctx.fillStyle = (!note.isSharp)
+                ? '#28342c'
+                : 'rgba(255, 248, 236, 0.94)';
+            ctx.fillText(text, 128, 265);
+            ctx.font = 'bold 48px Arial';
+            ctx.fillText(note.key.toUpperCase(), 128, 355);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.anisotropy = 4;
+        return tex;
+    }
+
+    if (!THREE) return null;
+
+    let renderer;
+    try {
+        renderer = new THREE.WebGLRenderer({antialias: true, alpha: true, powerPreference: 'default'});
+    } catch {
+        return null;
+    }
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 140);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = .85;
+    renderer.setClearColor(0x000000, 0);
+    renderer.domElement.addEventListener('webglcontextlost', event => {
+        event.preventDefault();
+        document.body.classList.add('compact-only');
+    });
+    renderer.domElement.addEventListener('webglcontextrestored', () => {
+        document.body.classList.remove('compact-only');
+        updateViewport();
+    });
+    container.appendChild(renderer.domElement);
+
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(0xdff5e8, 0x26332c, .83);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff1d0, 1.16);
+    keyLight.position.set(8, 16, 10);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x88d4ff, 0.55);
+    rimLight.position.set(-10, 8, -12);
+    scene.add(rimLight);
+
+    // Responsive Landscape-First Camera Framing
+    const camBasePos = new THREE.Vector3(0, 9, 10);
+    const camLookAt = new THREE.Vector3(0, -0.2, -1.0);
+    const INSTRUMENT_WIDTH = 16.4;
+
+    function updateViewport() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        if (w <= 0 || h <= 0) return;
+
+        const aspect = w / h;
+        camera.aspect = aspect;
+
+        // Compute camera distance so all 25 keys fill ~92% of width in landscape
+        const fovDeg = aspect >= 1.15 ? 40 : 48;
+        camera.fov = fovDeg;
+        const vFov = THREE.MathUtils.degToRad(fovDeg);
+        const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+
+        const fillRatio = aspect >= 1.15 ? 0.77 : 0.94;
+        const halfSpan = (INSTRUMENT_WIDTH * 0.5) / fillRatio;
+        const dist = Math.max(10.5, halfSpan / Math.tan(hFov / 2));
+
+        // ~42 deg pitch in landscape so both instrument & animated nature background shine
+        const pitchRad = THREE.MathUtils.degToRad(aspect >= 1.15 ? 44 : 52);
+        const lookZ = aspect >= 1.15 ? -1.4 : -0.9;
+        const lookY = aspect >= 1.15 ? -0.1 : 0.15;
+
+        camLookAt.set(0, lookY, lookZ);
+        camBasePos.set(
+            0,
+            lookY + Math.sin(pitchRad) * dist,
+            lookZ + Math.cos(pitchRad) * dist
+        );
+
+        camera.position.copy(camBasePos);
+        camera.lookAt(camLookAt);
+        camera.setViewOffset(w, h, 0, -h * 0.085, w, h);
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        requestInstrumentFrame();
+    }
+
+    // 5. 3D CHROMATIC INSTRUMENT (25 BARS + TRAPEZOID WOODEN FRAME + MALLET)
+    const instrumentGroup = new THREE.Group();
+    scene.add(instrumentGroup);
+
+    const frameWoodTex = createWoodTexture('#a47955', '#573c28');
+    const frameMat = new THREE.MeshStandardMaterial({ map: frameWoodTex, roughness: 0.62, metalness: 0.08 });
+    const rubberMat = new THREE.MeshStandardMaterial({ color: 0x1b191a, roughness: 0.92, metalness: 0.05 });
+    const pinMat = new THREE.MeshStandardMaterial({ color: 0xdab672, roughness: 0.28, metalness: 0.82 });
+
+    // Trapezoid Resonator Frame (angled front rail following tapered bar lengths)
+    const baseBack = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.72, 2.6), frameMat);
+    baseBack.position.set(0, -0.76, -2.35);
+    instrumentGroup.add(baseBack);
+
+    const baseMid = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.68, 3.1), frameMat);
+    baseMid.position.set(0, -0.78, 0.25);
+    baseMid.rotation.y = 0.045;
+    instrumentGroup.add(baseMid);
+
+    // Wooden riser ledge for the upper sharp bars
+    const sharpRiser = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.44, 2.2), frameMat);
+    sharpRiser.position.set(-0.35, -0.22, -2.42);
+    instrumentGroup.add(sharpRiser);
+
+    // Joinery of the garden instrument stand. Its feet rest in the near bank.
+    for (const x of [-6.5, 6.5]) {
+        for (const z of [-2.55, 1.1]) {
+            const foot = new THREE.Mesh(new THREE.BoxGeometry(.38, 2.28, .52), frameMat);
+            foot.position.set(x, -1.94, z);
+            foot.rotation.z = Math.sign(x) * .10;
+            instrumentGroup.add(foot);
+        }
+    }
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(13.15,.25,.32), frameMat);
+    brace.position.set(0,-2.39,-2.55);
+    instrumentGroup.add(brace);
+    const shade = document.createElement('canvas');
+    shade.width = 256; shade.height = 64;
+    const pen = shade.getContext('2d');
+    pen.scale(128,32);
+    const falloff = pen.createRadialGradient(1,1,.22,1,1,1);
+    falloff.addColorStop(0,'rgba(41,48,31,.52)');
+    falloff.addColorStop(.7,'rgba(43,47,32,.33)');
+    falloff.addColorStop(1,'rgba(41,47,30,0)');
+    pen.fillStyle = falloff;
+    pen.fillRect(0,0,2,2);
+    const groundShadow = new THREE.Mesh(new THREE.PlaneGeometry(20,6.2),new THREE.MeshBasicMaterial({
+        map:new THREE.CanvasTexture(shade), transparent:true, depthWrite:false, toneMapped:false
+    }));
+    groundShadow.rotation.x = -Math.PI/2;
+    groundShadow.position.set(-.23,-3.08,-.2);
+    scene.add(groundShadow);
+    const contactGeometry = new THREE.PlaneGeometry(1.86, 1.06);
+    for (const x of [-6.5, 6.5]) {
+        for (const z of [-2.55, 1.1]) {
+            const contact = new THREE.Mesh(contactGeometry, groundShadow.material);
+            contact.rotation.x = -Math.PI / 2;
+            contact.position.set(x + Math.sign(x)*.11 - .16, -3.077, z - .13);
+            scene.add(contact);
+        }
+    }
+    // Rubber cushion strips
+    const cushion1 = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.12, 0.22), rubberMat);
+    cushion1.position.set(0, -0.38, 1.15);
+    cushion1.rotation.y = 0.045;
+    instrumentGroup.add(cushion1);
+
+    const cushion2 = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.12, 0.22), rubberMat);
+    cushion2.position.set(0, -0.38, -0.85);
+    instrumentGroup.add(cushion2);
+
+    // The broad faces stay flat while the narrow bevel catches side light.
+    function barGeometry(width, height, length) {
+        const radius = height * .26;
+        const geometry = new THREE.BoxGeometry(width, height, length, 5, 5, 5);
+        const {position, normal, uv} = geometry.attributes;
+        const half = new THREE.Vector3(width/2, height/2, length/2);
+        const core = half.clone().subScalar(radius);
+        const point = new THREE.Vector3();
+        const inner = new THREE.Vector3();
+        const direction = new THREE.Vector3();
+        function faceCoordinate(value, extent) {
+            const step = Math.round((value/extent + 1) * 2.5);
+            return [-extent, -extent + radius*.45, -extent + radius,
+                    extent - radius, extent - radius*.45, extent][step];
+        }
+        for (let i=0; i<position.count; i++) {
+            point.set(faceCoordinate(position.getX(i),half.x),
+                      faceCoordinate(position.getY(i),half.y),
+                      faceCoordinate(position.getZ(i),half.z));
+            inner.set(THREE.MathUtils.clamp(point.x,-core.x,core.x),
+                      THREE.MathUtils.clamp(point.y,-core.y,core.y),
+                      THREE.MathUtils.clamp(point.z,-core.z,core.z));
+            direction.subVectors(point,inner).normalize();
+            point.copy(inner).addScaledVector(direction,radius);
+            if (normal.getY(i) > .9) uv.setXY(i,point.x/width+.5,.5-point.z/length);
+            position.setXYZ(i,point.x,point.y,point.z);
+            normal.setXYZ(i,direction.x,direction.y,direction.z);
+        }
+        return geometry;
+    }
+
+    // Build 25 Bars
+    const bars = [];
+    const sharpHitboxes = [];
+    const naturalHitboxes = [];
+    const barSpacing = 1.03;
+    const startX = -((15 - 1) * barSpacing) / 2;
+
+    NOTES.forEach((note, idx) => {
+        const x = startX + note.posIndex * barSpacing;
+        const t = note.posIndex / 14; // 0 (C4 left) -> 1 (C6 right)
+        const barLength = note.isSharp ? (2.68 - t * 0.82) : (4.22 - t * 1.44);
+        const barWidth = note.isSharp ? 0.74 : 0.89;
+        const barHeight = 0.22;
+
+        const baseY = note.isSharp ? 0.40 : -0.10;
+        const baseZ = note.isSharp ? (-2.25 + t * 0.26) : (0.38 - t * 0.34);
+
+        const group = new THREE.Group();
+        group.position.set(x, baseY, baseZ);
+
+        const topTex = createBarTopTexture(note, instrument, labelMode);
+        const sideMat = new THREE.MeshStandardMaterial({
+            color: note.isSharp ? 0x221512 : 0x87381f,
+            roughness: 0.72,
+            metalness: 0.05,
+            emissive: new THREE.Color(0x000000),
+            emissiveIntensity: 0
+        });
+        const topMat = new THREE.MeshStandardMaterial({
+            map: topTex,
+            roughness: 0.68,
+            metalness: 0.06,
+            emissive: new THREE.Color(0x000000),
+            emissiveIntensity: 0
+        });
+
+        const mats = [sideMat, sideMat, topMat, sideMat, sideMat, sideMat];
+        const mesh = new THREE.Mesh(barGeometry(barWidth, barHeight, barLength), mats);
+        group.add(mesh);
+
+        // Rubber grommets & brass mounting pins
+        const gromGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.04, 10);
+        const pinGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.07, 10);
+        [-0.31, 0.31].forEach((zRatio) => {
+            const grom = new THREE.Mesh(gromGeo, rubberMat);
+            grom.position.set(0, barHeight * 0.5 + 0.01, barLength * zRatio);
+            const pin = new THREE.Mesh(pinGeo, pinMat);
+            pin.position.set(0, barHeight * 0.5 + 0.03, barLength * zRatio);
+            group.add(grom, pin);
+        });
+
+        // Slightly generous invisible hitbox for effortless mobile tapping
+        const hitMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(barWidth * 1.12, barHeight * 2.6, barLength * 1.08),
+            new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitMesh.userData.barIndex = idx;
+        group.add(hitMesh);
+
+        instrumentGroup.add(group);
+        if (note.isSharp) {
+            sharpHitboxes.push(hitMesh);
+        } else {
+            naturalHitboxes.push(hitMesh);
+        }
+
+        bars.push({
+            note,
+            group,
+            topMat,
+            sideMat,
+            baseY,
+            baseZ,
+            barLength,
+            yOffset: 0,
+            velocity: 0,
+            glow: 0,
+            vibPhase: 0
+        });
+    });
+
+    function refreshBarMaterials(instrument, labelMode) {
+        requestInstrumentFrame();
+        const isMetal = instrument === 'metallophone';
+        bars.forEach((b) => {
+            if (b.topMat.map) b.topMat.map.dispose();
+            b.topMat.map = createBarTopTexture(b.note, instrument, labelMode);
+            b.topMat.needsUpdate = true;
+
+            if (isMetal) {
+                b.topMat.roughness = 0.28;
+                b.topMat.metalness = 0.64;
+                b.sideMat.roughness = 0.30;
+                b.sideMat.metalness = 0.68;
+                b.sideMat.color.setHex(b.note.isSharp ? 0x262a34 : 0xd8c3a0);
+            } else {
+                b.topMat.roughness = 0.68;
+                b.topMat.metalness = 0.06;
+                b.sideMat.roughness = 0.72;
+                b.sideMat.metalness = 0.05;
+                b.sideMat.color.setHex(b.note.isSharp ? 0x221512 : 0x87381f);
+            }
+        });
+    }
+
+    // Quick Animated 3D Mallet Tap Visual
+    const malletGroup = new THREE.Group();
+    const malletStick = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.045, 3.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0xe3c291, roughness: 0.55 })
+    );
+    malletStick.rotation.x = Math.PI * 0.5;
+    malletStick.position.z = 1.6;
+    const malletHead = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 14, 14),
+        new THREE.MeshStandardMaterial({ color: 0xfff3d6, roughness: 0.35, metalness: 0.15 })
+    );
+    malletGroup.add(malletStick, malletHead);
+    malletGroup.visible = false;
+    scene.add(malletGroup);
+
+    const malletAnim = { active: false, time: 0, target: new THREE.Vector3() };
+
+    function triggerMalletAt(pos) {
+        malletAnim.active = true;
+        malletAnim.time = 0;
+        malletAnim.target.copy(pos);
+        malletGroup.visible = true;
+        malletGroup.position.set(pos.x, pos.y + 0.9, pos.z + 0.45);
+    }
+
+    const ENV_THEMES = {
+        bamboo: { hemiSky: 0xdff7e6, hemiGnd: 0x20352a, keyCol: 0xfff0cc, rimCol: 0x7be0b0 },
+        sunset: { hemiSky: 0xffc699, hemiGnd: 0x2d1b33, keyCol: 0xffb36b, rimCol: 0xff7aa2 },
+        alpine: { hemiSky: 0x8fb8ff, hemiGnd: 0x111a33, keyCol: 0xcbe2ff, rimCol: 0x4ef0d0 },
+        sakura: { hemiSky: 0xffd6eb, hemiGnd: 0x29182e, keyCol: 0xffe4f0, rimCol: 0xff9ec7 }
+    };
+    function setTheme(envKey) {
+        const theme = ENV_THEMES[envKey] ?? ENV_THEMES.bamboo;
+        hemiLight.color.setHex(theme.hemiSky);
+        hemiLight.groundColor.setHex(theme.hemiGnd);
+        keyLight.color.setHex(theme.keyCol);
+        rimLight.color.setHex(theme.rimCol);
+        requestInstrumentFrame();
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    const activePointers = new Map(); // pointerId -> lastHitBarIndex
+
+    function hitTestBar(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(ndc, camera);
+
+        // Test sharp (upper) bars first for effortless mobile accuracy
+        const sharpHits = raycaster.intersectObjects(sharpHitboxes, false);
+        if (sharpHits.length > 0) return sharpHits[0].object.userData.barIndex;
+
+        const natHits = raycaster.intersectObjects(naturalHitboxes, false);
+        if (natHits.length > 0) return natHits[0].object.userData.barIndex;
+
+        return -1;
+    }
+    function animateNote(index) {
+        const b = bars[index];
+        requestInstrumentFrame();
+        b.velocity = -4.2;
+        b.glow = 1.0;
+        b.vibPhase = 1.0;
+
+        const worldPos = new THREE.Vector3();
+        b.group.getWorldPosition(worldPos);
+        triggerMalletAt(worldPos);
+    }
+
+    const domEl = renderer.domElement;
+
+    domEl.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        unlockAudio();
+        const idx = hitTestBar(e.clientX, e.clientY);
+        activePointers.set(e.pointerId, idx);
+        if (idx !== -1) strike(idx);
+    }, { passive: false });
+
+    domEl.addEventListener('pointermove', (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        e.preventDefault();
+        const idx = hitTestBar(e.clientX, e.clientY);
+        const prev = activePointers.get(e.pointerId);
+        if (idx !== prev) {
+            activePointers.set(e.pointerId, idx);
+            if (idx !== -1) strike(idx);
+        }
+    }, { passive: false });
+
+    function releasePointer(e) {
+        activePointers.delete(e.pointerId);
+    }
+    domEl.addEventListener('pointerup', releasePointer);
+    domEl.addEventListener('pointercancel', releasePointer);
+    domEl.addEventListener('pointerleave', releasePointer);
+    const clock = new THREE.Clock();
+
+    let instrumentFrame;
+    function requestInstrumentFrame() {
+        if (!instrumentFrame && container.offsetWidth) instrumentFrame = requestAnimationFrame(animate);
+    }
+    function animate() {
+        instrumentFrame = null;
+        const dt = Math.min(clock.getDelta(), 0.04);
+        const elapsed = clock.getElapsedTime();
+
+        // 1. Update Bars (Spring physics + vibration + emissive glow)
+        for (let i = 0; i < bars.length; i++) {
+            const b = bars[i];
+            if (Math.abs(b.yOffset) > 0.0005 || Math.abs(b.velocity) > 0.001) {
+                const springForce = -190 * b.yOffset;
+                const damping = -16 * b.velocity;
+                b.velocity += (springForce + damping) * dt;
+                b.yOffset += b.velocity * dt;
+                b.group.position.y = b.baseY + b.yOffset;
+            }
+            if (b.vibPhase > 0.01) {
+                b.vibPhase *= Math.exp(-6 * dt);
+                b.group.rotation.x = Math.sin(elapsed * 55) * 0.018 * b.vibPhase;
+            } else {
+                b.group.rotation.x = 0;
+            }
+            if (b.glow > 0.005) {
+                b.glow *= Math.exp(-4.5 * dt);
+                const emCol = new THREE.Color().setHSL(b.note.hue, 0.85, 0.55);
+                b.topMat.emissive.copy(emCol);
+                b.topMat.emissiveIntensity = b.glow * 0.7;
+                b.sideMat.emissive.copy(emCol);
+                b.sideMat.emissiveIntensity = b.glow * 0.45;
+            } else if (b.topMat.emissiveIntensity !== 0) {
+                b.topMat.emissiveIntensity = 0;
+                b.sideMat.emissiveIntensity = 0;
+            }
+        }
+
+        // 2. Quick 3D Mallet Tap Animation
+        if (malletAnim.active) {
+            malletAnim.time += dt;
+            const p = malletAnim.time / 0.18;
+            if (p >= 1) {
+                malletAnim.active = false;
+                malletGroup.visible = false;
+            } else {
+                const dip = Math.sin(p * Math.PI);
+                malletGroup.position.set(
+                    malletAnim.target.x,
+                    malletAnim.target.y + 0.22 + (1 - dip) * 0.85,
+                    malletAnim.target.z + 0.35
+                );
+                malletGroup.rotation.x = -0.35 + dip * 0.42;
+            }
+        }
+
+        if (container.offsetWidth) {
+            renderer.render(scene, camera);
+            if (malletAnim.active || bars.some(b => b.glow > .005 || b.vibPhase > .01 || Math.abs(b.velocity) > .001)) requestInstrumentFrame();
+        }
+    }
+
+    return {animateNote, refreshBarMaterials, setTheme, updateViewport};
+}

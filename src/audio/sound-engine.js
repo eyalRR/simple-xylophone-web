@@ -1,0 +1,189 @@
+import {MALLET_SAMPLES} from './mallet-samples.js';
+import {startNatureAudio} from './nature-audio.js';
+
+export class SoundEngine {
+    constructor() {
+        this.instrument = 'xylophone';
+        this.ctx = null;
+        this.compressor = null;
+        this.dryBus = null;
+        this.delayL = null;
+        this.delayR = null;
+        this.wetGain = null;
+        this.samples = [];
+        this.stopNature = null;
+    }
+
+    #ensureContext() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            this.ctx = new AudioCtx();
+
+            // Master DynamicsCompressorNode so chords & glissandos never clip
+            this.compressor = this.ctx.createDynamicsCompressor();
+            this.compressor.threshold.setValueAtTime(-12, this.ctx.currentTime);
+            this.compressor.knee.setValueAtTime(18, this.ctx.currentTime);
+            this.compressor.ratio.setValueAtTime(5, this.ctx.currentTime);
+            this.compressor.attack.setValueAtTime(0.003, this.ctx.currentTime);
+            this.compressor.release.setValueAtTime(0.18, this.ctx.currentTime);
+            this.compressor.connect(this.ctx.destination);
+
+            // Dry bus
+            this.dryBus = this.ctx.createGain();
+            this.dryBus.gain.setValueAtTime(0.88, this.ctx.currentTime);
+            this.dryBus.connect(this.compressor);
+
+            // Subtle stereo feedback delay / shimmer reverb bus
+            this.wetGain = this.ctx.createGain();
+            this.wetGain.gain.setValueAtTime(0.24, this.ctx.currentTime);
+            this.wetGain.connect(this.compressor);
+
+            this.delayL = this.ctx.createDelay(1.0);
+            this.delayR = this.ctx.createDelay(1.0);
+            this.delayL.delayTime.setValueAtTime(0.14, this.ctx.currentTime);
+            this.delayR.delayTime.setValueAtTime(0.21, this.ctx.currentTime);
+
+            const fbL = this.ctx.createGain();
+            const fbR = this.ctx.createGain();
+            fbL.gain.setValueAtTime(0.32, this.ctx.currentTime);
+            fbR.gain.setValueAtTime(0.32, this.ctx.currentTime);
+
+            const wetFilter = this.ctx.createBiquadFilter();
+            wetFilter.type = 'lowpass';
+            wetFilter.frequency.setValueAtTime(3400, this.ctx.currentTime);
+
+            this.delayL.connect(fbL);
+            fbL.connect(this.delayR);
+            this.delayR.connect(fbR);
+            fbR.connect(wetFilter);
+            wetFilter.connect(this.delayL);
+
+            this.delayL.connect(this.wetGain);
+            this.delayR.connect(this.wetGain);
+
+            this.samples = MALLET_SAMPLES.map(([kind, root, pcm]) => {
+                const bytes = atob(pcm);
+                const buffer = this.ctx.createBuffer(1, bytes.length / 2, 24000);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < data.length; i++) {
+                    const value = bytes.charCodeAt(i*2) | bytes.charCodeAt(i*2+1) << 8;
+                    data[i] = (value << 16 >> 16) / 32768;
+                }
+                return {instrument: kind === 'metal' ? 'metallophone' : 'xylophone', root, buffer};
+            });
+        }
+
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+    }
+
+    get currentTime() {
+        return this.ctx.currentTime;
+    }
+
+    async resume() {
+        const ctx = this.#ensureContext();
+        if (!ctx) throw new Error('Audio unavailable');
+        if (ctx.state !== 'running') await ctx.resume();
+    }
+
+    playNote(freq, pan = 0, scheduled = null) {
+        const ctx = this.#ensureContext();
+        if (!ctx) return;
+
+        const now = scheduled?.time ?? ctx.currentTime;
+        const strength = scheduled?.velocity ?? 1;
+        const voiceGain = ctx.createGain();
+
+        // Safe stereo panner with GainNode fallback
+        let outNode = voiceGain;
+        if (typeof ctx.createStereoPanner === 'function') {
+            const panner = ctx.createStereoPanner();
+            panner.pan.setValueAtTime(Math.max(-0.8, Math.min(0.8, pan)), now);
+            voiceGain.connect(panner);
+            outNode = panner;
+        }
+        if (scheduled) {
+            outNode.connect(scheduled.output);
+        } else {
+            outNode.connect(this.dryBus);
+            outNode.connect(this.delayL);
+        }
+
+        const instrument = scheduled?.instrument ?? this.instrument;
+        const choices = this.samples.filter(sample => sample.instrument === instrument);
+        const sample = choices.reduce((best, item) =>
+            Math.abs(Math.log2(item.root/freq)) < Math.abs(Math.log2(best.root/freq)) ? item : best);
+        const source = ctx.createBufferSource();
+        source.buffer = sample.buffer;
+        const rate = freq / sample.root;
+        source.playbackRate.value = rate;
+        const naturalLength = source.buffer.duration / rate;
+        const length = Math.min(naturalLength, scheduled?.duration ?? naturalLength, instrument === 'metallophone' ? 3 : 1.3);
+        voiceGain.gain.setValueAtTime(strength * .62, now);
+        voiceGain.gain.setValueAtTime(strength * .62, now + Math.max(0,length-.055));
+        voiceGain.gain.linearRampToValueAtTime(0,now+length);
+        source.connect(voiceGain);
+        source.start(now);
+        source.stop(now+length);
+    }
+
+    #createOutputBus() {
+        const output = this.ctx.createGain();
+        output.connect(this.dryBus);
+        output.connect(this.delayL);
+        return output;
+    }
+
+    createReplayOutput() {
+        const output = this.#createOutputBus();
+        return {
+            playNote: (freq, pan, time) => this.playNote(freq, pan, {time, output}),
+            disconnect: () => output.disconnect(),
+        };
+    }
+
+    createScoreOutput() {
+        const output = this.#createOutputBus();
+        const voices = new Map();
+        for (const instrument of ['xylophone', 'metallophone']) {
+            const lane = this.ctx.createGain();
+            lane.gain.value = Number(instrument === this.instrument);
+            lane.connect(output);
+            voices.set(instrument, lane);
+        }
+        this.scoreVoices = voices;
+        return {
+            playNote: (freq, pan, timing) => {
+                for (const [instrument, lane] of voices) {
+                    this.playNote(freq, pan, {...timing, instrument, output: lane});
+                }
+            },
+            disconnect: () => {
+                output.disconnect();
+                if (this.scoreVoices === voices) this.scoreVoices = null;
+            },
+        };
+    }
+
+    setInstrument(instrument) {
+        this.instrument = instrument;
+        if (!this.scoreVoices) return;
+        for (const [voice, lane] of this.scoreVoices) {
+            lane.gain.setTargetAtTime(Number(voice === instrument), this.currentTime, .008);
+        }
+    }
+
+    setAmbience(world, enabled, onError) {
+        this.stopNature?.();
+        this.stopNature = null;
+        if (!enabled) return;
+
+        const ctx = this.#ensureContext();
+        if (ctx) this.stopNature = startNatureAudio(ctx, this.compressor, world, onError);
+        else onError();
+    }
+}
