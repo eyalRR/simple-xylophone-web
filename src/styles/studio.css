@@ -47,22 +47,17 @@ button:focus-visible, input:focus-visible { outline: 3px solid #176866; outline-
 .env-btn.active::after { content:"✓"; position:absolute; top:3px; inset-inline-start:3px; color:#254636; background:#ffffee; border-radius:50%; width:15px; line-height:15px; font-size:11px; font-weight:800; }
 .play-hint { position:absolute; bottom:calc(max(15px, env(safe-area-inset-bottom)) + 92px); left:50%; transform:translateX(-50%); font-size:13px; font-weight:600; background:#fffcedde; padding:5px 13px; color:#354f3e; border-radius:20px; pointer-events:none; z-index:4; white-space:nowrap; }
 @media (max-width: 930px) and (orientation:landscape) {
-    .studio-worlds { bottom:8px; } .env-btn { width:74px;height:45px; }
     .play-hint { display:none; } .studio-head { padding-block:6px; }
 }
 @media (orientation:portrait) {
     .studio-head { padding:8px 10px; gap:3px; } .brand { gap:4px; } .brand-mark { transform:rotate(-11deg) scale(.84); width:31px; }
     .head-tools, .instrument-tools { gap:1px; } .instrument-tools { padding-inline-end:3px; }
     .tool { gap:3px; padding:3px 5px; min-width:33px; font-size:12px; }
-    .studio-worlds { width:min(94vw,430px); gap:4px; bottom:max(10px,env(safe-area-inset-bottom)); border-radius:16px; padding:5px; }
-    .env-btn { flex:1; height:54px; width:auto; border-radius:11px; }
     .play-hint { display:none; }
 }
 @media (max-width:390px) { .tool #labels-text { display:none; } }
 @media (max-height:450px) and (orientation:landscape) {
     .studio-head { padding-block:3px; } .brand-mark { height:32px; } .tool { min-height:30px; }
-    .studio-worlds { padding:3px; gap:3px; bottom:4px; border-radius:12px; } .env-btn { width:67px; height:36px; border-radius:8px; }
-    .env-btn span { font-size:11px; padding-bottom:2px; }
 }
 
 .compact-instrument { display:none; }
@@ -93,16 +88,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #176866; outline-
     .compact-instrument { display:grid; position:fixed; top:52%; left:50%; transform:translate(-50%,-50%); width:min(95vw,620px); z-index:2; gap:12px; direction:ltr; touch-action:none; }
     body .recorder-tools { bottom:calc(max(10px, env(safe-area-inset-bottom)) + 75px); left:50%; transform:translateX(-50%); }
 }
-@media (min-aspect-ratio:1/1) and (max-width:760px) {
-    body .recorder-tools { bottom: auto; top:57px; }
-}
-@media (max-height:450px) and (orientation:landscape) { body .recorder-tools { bottom:auto; top:47px; left:6px; } }
-
-
 
 .compact-rack:last-child { width:87.75%; justify-self:center; }
 .compact-rack:last-child .compact-bar { left:calc(1% + var(--lane)*14%); width:13.25%; }
 .compact-rack:last-child .compact-bar.sharp { width:10.5%; margin-left:1.42%; }
-@media (min-width:761px) and (max-width:960px) and (orientation:landscape) {
-    body .recorder-tools { bottom:auto; top:68px; }
-}

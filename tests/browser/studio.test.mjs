@@ -30,8 +30,8 @@ after(async () => {
     await sourceServer?.close();
 });
 
-async function inStudio(day, check, {url = server.url, zone = 'Asia/Jerusalem', viewport = {width: 390, height: 844}, setup, browserInstance = browser} = {}) {
-    const context = await browserInstance.newContext({timezoneId: zone, viewport});
+async function inStudio(day, check, {url = server.url, zone = 'Asia/Jerusalem', viewport = {width: 390, height: 844}, setup, browserInstance = browser, touch = false} = {}) {
+    const context = await browserInstance.newContext({timezoneId: zone, viewport, hasTouch: touch, isMobile: touch});
     try {
         const page = await context.newPage();
         page.setDefaultTimeout(12_000);
@@ -189,7 +189,10 @@ test('packaged launch paths load local nature audio', async () => {
             assert.equal(await page.locator('.compact-bar:visible').count(), 25);
             await page.locator('#btn-ambience').click();
             for (const [world, track] of Object.entries({bamboo: 'stream', sunset: 'waves', alpine: 'wind', sakura: 'birds'})) {
-                if (world !== 'bamboo') await page.locator('[data-env=' + world + ']').click();
+                if (world !== 'bamboo') {
+                    await page.locator('#world-picker').click();
+                    await page.locator('#world-dialog [data-env=' + world + ']').click();
+                }
                 await page.waitForFunction(track => window.testMedia.some(element =>
                     element.currentSrc.endsWith('/' + track + '.mp3') && !element.paused && element.currentTime > .05), track);
             }
@@ -245,6 +248,8 @@ test('desktop WebGL renders and updates the instrument', async () => {
                 assert.equal(await page.locator('.compact-bar:visible').count(), 0);
                 await page.locator('#btn-instrument').click();
                 assert.equal(await page.locator('#inst-label').textContent(), 'מטלופון');
+                assert.equal(await page.locator('#world-picker').isVisible(), false);
+                assert.equal(await page.locator('.studio-chrome .env-btn:visible').count(), 4);
                 await page.locator('[data-env=sunset]').click();
                 await page.locator('#world-stage img[src$="sunset-wide.webp"]').waitFor({state: 'visible'});
                 await page.keyboard.press('a');
@@ -255,3 +260,103 @@ test('desktop WebGL renders and updates the instrument', async () => {
         await webgl.close();
     }
 });
+
+test('short touch screens fit the 3D instrument away from scenery and recording controls', async () => {
+    const webgl = await chromium.launch({
+        channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
+        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    });
+    try {
+        const layouts = [
+            [sourceServer.url, {width: 1280, height: 590}],
+            [sourceServer.url, {width: 844, height: 390}],
+            [server.url, {width: 667, height: 330}],
+        ];
+        for (const [url, viewport] of layouts) {
+            await inStudio('2026-12-06', async page => {
+                await page.locator('#holiday-dialog [value=cancel]').tap();
+                await page.waitForFunction(() => window.testInstrument);
+                assert.equal(await page.locator('.env-btn:visible').count(), 0);
+                assert.equal(await page.locator('#world-picker').isVisible(), true);
+                assert.equal(await page.locator('#record-label').isVisible(), false);
+                assert.equal(await page.locator('.rec-library-label').isVisible(), false);
+
+                const layout = await page.evaluate(() => {
+                    const {scene, camera} = window.testInstrument;
+                    const canvas = document.querySelector('#canvas-container canvas');
+                    const rect = canvas.getBoundingClientRect();
+                    const chrome = document.querySelector('.studio-chrome').getBoundingClientRect();
+                    const hits = new Map();
+                    scene.traverse(mesh => {
+                        if (Number.isInteger(mesh.userData.barIndex)) hits.set(mesh.userData.barIndex, mesh);
+                    });
+                    const bounds = new THREE.Box3().setFromObject(hits.get(7).parent.parent);
+                    let maxProjection = 0;
+                    for (const x of [bounds.min.x, bounds.max.x]) {
+                        for (const y of [bounds.min.y, bounds.max.y]) {
+                            for (const z of [bounds.min.z, bounds.max.z]) {
+                                const point = new THREE.Vector3(x, y, z).project(camera);
+                                maxProjection = Math.max(maxProjection, Math.abs(point.x), Math.abs(point.y));
+                            }
+                        }
+                    }
+                    const points = [0, 7, 14].map(index => {
+                        const mesh = hits.get(index);
+                        const {height, depth} = mesh.geometry.parameters;
+                        const point = mesh.localToWorld(new THREE.Vector3(0, height / 2, depth * .28)).project(camera);
+                        const x = rect.left + (point.x + 1) * rect.width / 2;
+                        const y = rect.top + (1 - point.y) * rect.height / 2;
+                        return {x, y, reachable: document.elementFromPoint(x, y) === canvas};
+                    });
+                    return {maxProjection, points, canvasTop: rect.top, canvasBottom: rect.bottom, controlsBottom: chrome.bottom};
+                });
+                const name = viewport.width + '×' + viewport.height;
+                assert(layout.maxProjection < 1, 'instrument clipped at ' + name);
+                assert(layout.canvasTop >= layout.controlsBottom && layout.canvasBottom <= viewport.height, name);
+                assert(layout.points.every(point => point.reachable), 'key covered at ' + name);
+
+                await page.locator('#record-toggle').tap();
+                for (const {x, y} of layout.points) await page.touchscreen.tap(x, y);
+                await page.locator('#record-toggle').tap();
+                const captured = await page.evaluate(prefix => {
+                    const key = Object.keys(localStorage).find(item => item.startsWith(prefix));
+                    return JSON.parse(localStorage.getItem(key)).notes.map(note => note[1]);
+                }, prefix);
+                assert.deepEqual(captured, ['C4', 'C5', 'C6']);
+
+                await page.locator('#world-picker').tap();
+                assert.equal(await page.locator('#world-dialog .env-btn:visible').count(), 4);
+                await page.locator('#world-dialog [data-env=alpine]').tap();
+                await page.locator('#world-dialog').waitFor({state: 'hidden'});
+                await page.locator('#world-stage img[src$="alpine-wide.webp"]').waitFor({state: 'visible'});
+                assert.equal(await page.locator('.env-btn:visible').count(), 0);
+                assert.match(await page.locator('#world-picker').getAttribute('aria-label'), /אגם ירח/);
+                const library = page.locator('#record-library');
+                assert.equal(await library.getAttribute('aria-label'), 'ההקלטות שלי');
+                await library.tap();
+                assert.equal(await page.locator('#record-dialog .rec-play').count(), 1);
+            }, {url, viewport, browserInstance: webgl, touch: true, setup: observeThree});
+        }
+    } finally {
+        await webgl.close();
+    }
+});
+
+async function observeThree(page) {
+    await page.route('**/vendor/three-r128.min.js', async route => {
+        const response = await route.fetch();
+        const hook = () => {
+            THREE.WebGLRenderer = class extends THREE.WebGLRenderer {
+                constructor(...args) {
+                    super(...args);
+                    const render = this.render;
+                    this.render = (scene, camera) => {
+                        window.testInstrument = {scene, camera};
+                        render(scene, camera);
+                    };
+                }
+            };
+        };
+        await route.fulfill({response, body: (await response.text()) + '\n;(' + hook.toString() + ')();'});
+    });
+}
