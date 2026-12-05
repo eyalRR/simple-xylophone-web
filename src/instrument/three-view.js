@@ -123,9 +123,8 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
     }
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 140);
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 140);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = .85;
@@ -152,47 +151,53 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
     rimLight.position.set(-10, 8, -12);
     scene.add(rimLight);
 
-    // Responsive Landscape-First Camera Framing
-    const camBasePos = new THREE.Vector3(0, 9, 10);
-    const camLookAt = new THREE.Vector3(0, -0.2, -1.0);
-    const INSTRUMENT_WIDTH = 16.4;
+    const camLookAt = new THREE.Vector3();
+    const instrumentWidth = 16.4;
 
     function updateViewport() {
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        if (w <= 0 || h <= 0) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (!w || !h) return;
 
         const aspect = w / h;
+        const contained = getComputedStyle(container).getPropertyValue('--contain-instrument').trim() === '1';
+        const wide = aspect >= 1.15;
+        const fov = wide ? 40 : 48;
+        const tangent = Math.tan(THREE.MathUtils.degToRad(fov) / 2);
+        const pitch = THREE.MathUtils.degToRad(wide ? 44 : 52);
+        const sin = Math.sin(pitch);
+        const cos = Math.cos(pitch);
         camera.aspect = aspect;
+        camera.fov = fov;
+        let distance;
 
-        // Compute camera distance so all 25 keys fill ~92% of width in landscape
-        const fovDeg = aspect >= 1.15 ? 40 : 48;
-        camera.fov = fovDeg;
-        const vFov = THREE.MathUtils.degToRad(fovDeg);
-        const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+        if (contained) {
+            camLookAt.copy(instrumentCenter);
+            const {x, y, z} = instrumentHalfSize;
+            const widthDistance = x / (tangent * aspect * .96);
+            distance = 0;
+            // Fit the stand and the bars at both the near and far edges of the tilted view.
+            for (const height of [-y, y]) {
+                for (const depth of [-z, z]) {
+                    const towardCamera = height * sin + depth * cos;
+                    const visibleHeight = Math.abs(height * cos - depth * sin);
+                    distance = Math.max(distance, towardCamera + Math.max(widthDistance, visibleHeight / (tangent * .90)));
+                }
+            }
+            camera.clearViewOffset();
+        } else {
+            const fillRatio = wide ? .77 : .94;
+            distance = Math.max(10.5, instrumentWidth / (2 * fillRatio * tangent * aspect));
+            camLookAt.set(0, wide ? -.1 : .15, wide ? -1.4 : -.9);
+            camera.setViewOffset(w, h, 0, -h * .085, w, h);
+        }
 
-        const fillRatio = aspect >= 1.15 ? 0.77 : 0.94;
-        const halfSpan = (INSTRUMENT_WIDTH * 0.5) / fillRatio;
-        const dist = Math.max(10.5, halfSpan / Math.tan(hFov / 2));
-
-        // ~42 deg pitch in landscape so both instrument & animated nature background shine
-        const pitchRad = THREE.MathUtils.degToRad(aspect >= 1.15 ? 44 : 52);
-        const lookZ = aspect >= 1.15 ? -1.4 : -0.9;
-        const lookY = aspect >= 1.15 ? -0.1 : 0.15;
-
-        camLookAt.set(0, lookY, lookZ);
-        camBasePos.set(
-            0,
-            lookY + Math.sin(pitchRad) * dist,
-            lookZ + Math.cos(pitchRad) * dist
-        );
-
-        camera.position.copy(camBasePos);
+        camera.position.set(camLookAt.x, camLookAt.y + sin * distance, camLookAt.z + cos * distance);
         camera.lookAt(camLookAt);
-        camera.setViewOffset(w, h, 0, -h * 0.085, w, h);
         camera.updateProjectionMatrix();
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.setSize(w, h);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
+        renderer.setSize(w, h, false);
         requestInstrumentFrame();
     }
 
@@ -565,6 +570,11 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
             if (malletAnim.active || bars.some(b => b.glow > .005 || b.vibPhase > .01 || Math.abs(b.velocity) > .001)) requestInstrumentFrame();
         }
     }
+
+    const instrumentBounds = new THREE.Box3().setFromObject(instrumentGroup);
+    const instrumentCenter = instrumentBounds.getCenter(new THREE.Vector3());
+    const instrumentHalfSize = instrumentBounds.getSize(new THREE.Vector3()).multiplyScalar(.5);
+    new ResizeObserver(updateViewport).observe(container);
 
     return {animateNote, refreshBarMaterials, setTheme, updateViewport};
 }

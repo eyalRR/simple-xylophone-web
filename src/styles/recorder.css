@@ -19,10 +19,7 @@
 .rec-indicator { width: 10px; height: 10px; background: #a95637; border-radius: 50%; }
 .recorder-action[data-mode="capturing"] .rec-indicator, .recorder-action[data-mode="playing"] .rec-indicator {border-radius: 2px;}
 #record-time {font-variant-numeric: tabular-nums; font-size: .76rem;}
-.rec-shelf-icon {display:flex; align-items:center; justify-content:center; gap:2px; width:15px; height:15px; transform: rotate(-7deg);}
-.rec-shelf-icon i {display:block; width: 2px; height:7px; border-radius:3px; background: #536d5b;}
-.rec-shelf-icon i:nth-child(2) { height:14px; }
-.rec-shelf-icon i:nth-child(3) { height:10px; }
+.rec-shelf-icon { color: #536d5b; }
 #record-status { position:absolute; bottom: calc(100% + 6px); left:0; margin: 0; width:max-content; max-width: min(80vw, 295px); padding: 6px 12px; border-radius: 10px; background:#fffaef; color: #374b3d; font-size:.8rem;}
 #record-status:empty, #record-library-status:empty, .recorder-tools [hidden], #record-dialog [hidden] { display: none; }
 #record-dialog {
@@ -49,7 +46,5 @@
 #record-dialog .rec-play:hover {background:#304e40;}
 #record-dialog .rec-delete {background:transparent; color:#83503d; text-decoration:underline; text-underline-offset:3px;}
 @media (max-width:600px), (max-height:550px) {
-    .recorder-tools {bottom:max(7px, env(safe-area-inset-bottom)); left:max(7px, env(safe-area-inset-left)); padding:2px;}
-    .recorder-tools button {min-height:34px; padding:6px 9px; font-size:.76rem;}
     #record-dialog {max-height:calc(100dvh - 12px); padding:16px;}
 }

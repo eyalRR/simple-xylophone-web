@@ -33,6 +33,7 @@ export function initRecorder({audio, transport, animateNote}) {
 
     function announce(message, persistent = false) {
         clearTimeout(statusTimer);
+        status.toggleAttribute('data-persistent', persistent);
         status.textContent = message;
         libraryStatus.textContent = message;
         if (!persistent) statusTimer = setTimeout(() => { status.textContent = ''; }, 4000);

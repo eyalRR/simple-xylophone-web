@@ -17,25 +17,62 @@
             <img src="./assets/landscapes/bamboo-wide.webp" alt="" fetchpriority="high">
         </picture>
     </div>
-    <main id="canvas-container" aria-label="קסילופון לנגינה במגע ובעזרת המקלדת"></main>
-    <header class="studio-head">
-        <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h1>צלילי טבע</h1></div>
-        <div id="holiday-player" role="group" aria-label="נגן שיר החג" hidden>
-            <button type="button" id="holiday-play" aria-label="נגן שיר חג"><span aria-hidden="true"></span></button>
-            <button type="button" id="holiday-picker" aria-haspopup="dialog" aria-controls="holiday-dialog" title="בחירת שיר לחג">
-                <span class="picker-caption">שיר החג</span>
-                <span id="holiday-status"></span><i aria-hidden="true"></i>
-            </button>
-        </div>
-        <div class="head-tools">
-            <div class="instrument-tools">
-                <button id="btn-instrument" class="tool instrument" title="החלפת כלי נגינה"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 2-1 4 11-2 1zm5-2 2-1 4 11-2 1zm5-1 2-1 4 10-2 1zm5-1 2-1 3 8-2 1z"/></svg><span id="inst-label">קסילופון</span></button>
-                <button id="btn-labels" class="tool" title="החלפת סימון התווים" aria-label="החלפת סימון התווים"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l10-2v11M9 9l10-2"/><ellipse cx="6" cy="18" rx="3" ry="2.2"/><ellipse cx="16" cy="16" rx="3" ry="2.2"/></svg><span id="labels-text">דו־רה־מי</span></button>
+    <header class="studio-chrome">
+        <div class="studio-head">
+            <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h1>צלילי טבע</h1></div>
+            <div id="holiday-player" role="group" aria-label="נגן שיר החג" hidden>
+                <button type="button" id="holiday-play" aria-label="נגן שיר חג"><span aria-hidden="true"></span></button>
+                <button type="button" id="holiday-picker" aria-haspopup="dialog" aria-controls="holiday-dialog" title="בחירת שיר לחג">
+                    <span class="picker-caption">שיר החג</span>
+                    <span id="holiday-status"></span><i aria-hidden="true"></i>
+                </button>
             </div>
-            <button id="btn-ambience" class="tool" title="צלילי טבע" aria-label="צלילי טבע" aria-pressed="false"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19c5-11 9-4 15-14M8 15c-4-7 3-11 12-11 0 10-5 15-12 11Z"/></svg></button>
-            <button id="btn-fullscreen" class="tool" title="מסך מלא" aria-label="מסך מלא"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+            <div class="head-tools">
+                <div class="instrument-tools">
+                    <button id="btn-instrument" class="tool instrument" title="החלפת כלי נגינה"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 2-1 4 11-2 1zm5-2 2-1 4 11-2 1zm5-1 2-1 4 10-2 1zm5-1 2-1 3 8-2 1z"/></svg><span id="inst-label">קסילופון</span></button>
+                    <button id="btn-labels" class="tool" title="החלפת סימון התווים" aria-label="החלפת סימון התווים"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l10-2v11M9 9l10-2"/><ellipse cx="6" cy="18" rx="3" ry="2.2"/><ellipse cx="16" cy="16" rx="3" ry="2.2"/></svg><span id="labels-text">דו־רה־מי</span></button>
+                </div>
+                <button id="btn-ambience" class="tool" title="צלילי טבע" aria-label="צלילי טבע" aria-pressed="false"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19c5-11 9-4 15-14M8 15c-4-7 3-11 12-11 0 10-5 15-12 11Z"/></svg></button>
+                <button id="btn-fullscreen" class="tool" title="מסך מלא" aria-label="מסך מלא"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+            </div>
+        </div>
+        <div class="studio-actions">
+            <div id="world-controls">
+                <button id="world-picker" type="button" aria-haspopup="dialog" aria-controls="world-dialog" aria-label="בחירת נוף">
+                    <img src="./assets/landscapes/bamboo-small.webp" width="38" height="30" alt="">
+                    <span>נופים</span>
+                    <svg class="world-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+                </button>
+                <nav class="studio-worlds" aria-label="בחירת נוף">
+                    <button type="button" data-env="bamboo" class="env-btn" aria-pressed="false"><img src="./assets/landscapes/bamboo-small.webp" alt="" width="256" height="160"><span>עמק הבמבוק</span></button>
+                    <button type="button" data-env="sunset" class="env-btn" aria-pressed="false"><img src="./assets/landscapes/sunset-small.webp" alt="" width="256" height="160"><span>חוף השקיעה</span></button>
+                    <button type="button" data-env="alpine" class="env-btn" aria-pressed="false"><img src="./assets/landscapes/alpine-small.webp" alt="" width="256" height="160"><span>אגם ירח</span></button>
+                    <button type="button" data-env="sakura" class="env-btn" aria-pressed="false"><img src="./assets/landscapes/sakura-small.webp" alt="" width="256" height="160"><span>גן הדובדבן</span></button>
+                </nav>
+            </div>
+            <div class="recorder-tools" role="group" aria-label="הקלטת הנגינה">
+                <button id="record-toggle" type="button" class="recorder-action" aria-label="התחלת הקלטה">
+                    <span class="rec-indicator" aria-hidden="true"></span><span id="record-label">הקלטה</span><bdi id="record-time" hidden></bdi>
+                </button>
+                <button id="record-library" type="button" class="recorder-library-button" aria-label="ההקלטות שלי" title="ההקלטות שלי" aria-haspopup="dialog" aria-controls="record-dialog">
+                    <svg class="studio-icon rec-shelf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/><path d="M9 13v3m3-5v5m3-3v3"/></svg><span class="rec-library-label">ההקלטות שלי</span>
+                </button>
+                <p id="record-status" role="status"></p>
+            </div>
         </div>
     </header>
+    <main id="instrument-area" aria-label="קסילופון לנגינה במגע ובעזרת המקלדת">
+        <div id="canvas-container"></div>
+    </main>
+    <dialog id="world-dialog" aria-labelledby="world-title">
+        <div class="world-dialog-head">
+            <h2 id="world-title">בחירת נוף</h2>
+            <form method="dialog">
+                <button class="world-close" aria-label="סגירת בחירת נוף">×</button>
+            </form>
+        </div>
+        <div class="world-dialog-options"></div>
+    </dialog>
     <dialog id="holiday-dialog" dir="rtl" aria-labelledby="holiday-title" aria-describedby="holiday-intro">
     <form method="dialog">
         <canvas id="holiday-art" width="840" height="248" aria-hidden="true"></canvas>
@@ -51,20 +88,7 @@
     </form>
 </dialog>
 <div id="holiday-countdown" dir="ltr" role="status" aria-live="polite" aria-atomic="true" hidden><span></span></div>
-    <nav class="studio-worlds" aria-label="בחירת עולם"><button type="button" data-env="bamboo" class="env-btn" aria-pressed="false"><img src="./assets/landscapes/bamboo-small.webp" alt="" width="256" height="160"><span>עמק הבמבוק</span></button>
-<button type="button" data-env="sunset" class="env-btn" aria-pressed="false"><img src="./assets/landscapes/sunset-small.webp" alt="" width="256" height="160"><span>חוף השקיעה</span></button>
-<button type="button" data-env="alpine" class="env-btn" aria-pressed="false"><img src="./assets/landscapes/alpine-small.webp" alt="" width="256" height="160"><span>אגם ירח</span></button>
-<button type="button" data-env="sakura" class="env-btn" aria-pressed="false"><img src="./assets/landscapes/sakura-small.webp" alt="" width="256" height="160"><span>גן הדובדבן</span></button></nav>
     <div class="play-hint">אפשר לנגן על הקלידים במגע או במקלדת</div>
-    <div class="recorder-tools" role="group" aria-label="הקלטת הנגינה">
-    <button id="record-toggle" type="button" class="recorder-action" aria-label="התחלת הקלטה">
-        <span class="rec-indicator" aria-hidden="true"></span><span id="record-label">הקלטה</span><bdi id="record-time" hidden></bdi>
-    </button>
-    <button id="record-library" type="button" class="recorder-library-button" aria-haspopup="dialog" aria-controls="record-dialog">
-        <span class="rec-shelf-icon" aria-hidden="true"><i></i><i></i><i></i></span><span>ההקלטות שלי</span>
-    </button>
-    <p id="record-status" role="status"></p>
-</div>
 <dialog id="record-dialog" aria-labelledby="record-title" aria-describedby="record-description" dir="rtl">
     <header class="rec-sheet-header">
         <div><h2 id="record-title">ההקלטות שלי</h2><p id="record-description">הנגינה שלכם, שמורה בדפדפן הזה.</p></div>

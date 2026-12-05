@@ -5,12 +5,13 @@ import {initInstrument} from './instrument/index.js';
 import {initRecorder} from './recordings/recorder.js';
 import {createTransport} from './transport.js';
 import {initWorlds} from './worlds/index.js';
+import {initWorldPicker} from './worlds/picker.js';
 
 const audio = new SoundEngine();
 const transport = createTransport();
 const worlds = initWorlds(document.getElementById('world-stage'));
 const ambienceButton = document.getElementById('btn-ambience');
-const worldButtons = document.querySelectorAll('.env-btn');
+const worldPicker = initWorldPicker(applyWorld);
 let instrumentId = 'xylophone';
 let labelMode = 'he';
 let worldKey = 'bamboo';
@@ -39,11 +40,7 @@ function applyWorld(key) {
     worldKey = key;
     void worlds.setWorld(key);
     instrument.setWorld(key);
-    for (const button of worldButtons) {
-        const selected = button.dataset.env === key;
-        button.classList.toggle('active', selected);
-        button.setAttribute('aria-pressed', String(selected));
-    }
+    worldPicker.update(key);
     setAmbience(ambienceEnabled);
 }
 
@@ -54,10 +51,6 @@ document.getElementById('btn-instrument').addEventListener('click', () => {
     document.getElementById('inst-label').textContent = instrumentId === 'metallophone' ? 'מטלופון' : 'קסילופון';
     instrument.update(instrumentId, labelMode);
 });
-
-for (const button of worldButtons) {
-    button.addEventListener('click', () => applyWorld(button.dataset.env));
-}
 
 document.getElementById('btn-labels').addEventListener('click', () => {
     const order = ['he', 'en', 'off'];
