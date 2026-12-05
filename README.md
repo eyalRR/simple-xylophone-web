@@ -1,22 +1,65 @@
-# Simple Xylophone Web
+<div align="center" dir="rtl">
+  <h1>צלילי טבע</h1>
+  <p><strong>קסילופון ומטלופון בדפדפן, עם שירי חג וארבעה נופים לנגינה.</strong></p>
+  <p><a href="#הפעלה">הפעלה</a> · <a href="#סיור-באפליקציה">סיור באפליקציה</a> · <a href="CONTRIBUTING.md">מדריך פיתוח</a></p>
+  <img src="docs/media/studio.webp" alt="קסילופון תלת־ממדי מול בריכת מים בעמק הבמבוק" width="1080">
+</div>
 
-צלילי טבע הוא קסילופון בדפדפן לנגינה חופשית, לימוד מנגינות והקלטת ביצועים. אפשר לנגן במגע או במקלדת, לעבור בין קסילופון למטלופון ולבחור אחד מארבעה נופים.
+<div dir="rtl">
 
 ## הפעלה
 
-נדרשת Node.js 22 ומעלה כדי לבנות את האתר.
+<p>נדרשת <span dir="ltr">Node.js 22</span> ומעלה.</p>
+
+<div dir="ltr">
 
 ```sh
 npm ci
 npm run dev
 ```
 
-התצוגה המקומית זמינה ב־[http://127.0.0.1:8765/](http://127.0.0.1:8765/). לשימוש ללא שרת, הריצו `npm run build` ופתחו את `dist/index.html` ישירות. אפשר גם להגיש את כל תיקיית `dist/` מאתר סטטי. חבילת האתר כוללת את הקוד ואת נכסי הקול והנוף.
+</div>
 
-## נגינה והקלטות
+<p>פתחו את <a href="http://127.0.0.1:8765/">התצוגה המקומית</a>. לפתיחה ישירות מהדיסק, הריצו <code dir="ltr">npm run build</code> ופתחו את <code dir="ltr">dist/index.html</code>. אפשר גם להגיש את תיקיית <code dir="ltr">dist/</code> כאתר סטטי.</p>
 
-- האפליקציה בודקת את התאריך האזרחי בירושלים. בחג נתמך או עד יומיים לפניו היא מציעה שתי מלודיות של אותו החג. אפשר להמשיך לנגינה חופשית או לחזור לרשימה בלחיצה על שם השיר. ביום רגיל הכלי נפתח ישירות.
-- שיר מתחיל אחרי ספירה של שלוש שניות. כפתור ההשמעה משהה וממשיך מאותה נקודה. אפשר להחליף כלי גם באמצע שיר או השמעה חוזרת.
-- לחצו על **הקלטה** ונגנו. **סיום ושמירה** מוסיף את הביצוע אל **ההקלטות שלי**. ההקלטות נשמרות בדפדפן לפי כתובת האתר. כתובת HTTP קבועה מאפשרת לגשת אליהן בביקור הבא. תמיכת הדפדפן באחסון עשויה להשתנות בפתיחה ישירה של קובץ.
+## סיור באפליקציה
 
-[פיתוח ובדיקות](CONTRIBUTING.md) · [ארכיטקטורה](docs/ARCHITECTURE.md) · [מקורות ורישיונות](assets/ATTRIBUTIONS.md)
+<p>נגנו במגע או במקלדת, והחליפו בין קסילופון למטלופון גם באמצע שיר. לחצו על נוף כדי לראות אותו בגודל מלא.</p>
+
+<p align="center" dir="rtl">
+  <a href="assets/landscapes/bamboo-wide.webp"><img src="assets/landscapes/bamboo-small.webp" alt="עמק הבמבוק" width="155"></a>
+  <a href="assets/landscapes/sunset-wide.webp"><img src="assets/landscapes/sunset-small.webp" alt="חוף השקיעה" width="155"></a>
+  <a href="assets/landscapes/alpine-wide.webp"><img src="assets/landscapes/alpine-small.webp" alt="אגם ירח" width="155"></a>
+  <a href="assets/landscapes/sakura-wide.webp"><img src="assets/landscapes/sakura-small.webp" alt="גן הדובדבן" width="155"></a>
+</p>
+
+<details>
+<summary><strong>לצפייה במעבר בין נופים</strong></summary>
+
+<p align="center"><img src="docs/media/world-switch.webp" alt="הנוף מתחלף מעמק הבמבוק לחוף השקיעה והכלי מתחלף מקסילופון למטלופון" width="816"></p>
+
+</details>
+
+<details>
+<summary><strong>חלון שירי החג והספירה לאחור</strong></summary>
+
+<p>בחג נתמך וביומיים שלפניו, לפי התאריך בירושלים, מוצעות שתי מלודיות של אותו החג. לחיצה על שם השיר פותחת שוב את הרשימה. ההשמעה מתחילה בספירה של שלוש שניות, ואפשר להשהות ולהמשיך מאותה נקודה. ביום רגיל עוברים ישר לנגינה חופשית.</p>
+
+<p align="center"><img src="docs/media/holiday.webp" alt="חלון שירי חנוכה עם שתי מלודיות לבחירה ואפשרות לנגינה חופשית" width="850"></p>
+
+</details>
+
+<details>
+<summary><strong>נגינה והקלטה בטלפון</strong></summary>
+
+<p>במסך אנכי הקלידים מסודרים בשתי שורות. לחצו על <strong>הקלטה</strong>, נגנו ובחרו <strong>סיום ושמירה</strong>. כדי להשמיע ביצוע שוב, פתחו את <strong>ההקלטות שלי</strong> באותו דפדפן ובאותה כתובת אתר. התמיכה באחסון בפתיחה ישירה של קובץ תלויה בדפדפן.</p>
+
+<p align="center"><img src="docs/media/mobile.webp" alt="מטלופון בטלפון עם שתי שורות קלידים וכפתורי הקלטה בגן הדובדבן" width="300"></p>
+
+</details>
+
+## לפרטים נוספים
+
+<p><a href="CONTRIBUTING.md">פיתוח ובדיקות</a> · <a href="docs/ARCHITECTURE.md">ארכיטקטורה</a> · <a href="assets/ATTRIBUTIONS.md">מקורות ורישיונות</a></p>
+
+</div>
