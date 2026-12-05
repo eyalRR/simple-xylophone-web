@@ -164,7 +164,8 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
         const aspect = w / h;
         const contained = getComputedStyle(container).getPropertyValue('--contain-instrument').trim() === '1';
         const wide = aspect >= 1.15;
-        const fov = wide ? 40 : 48;
+        // A longer lens preserves more of the size of the far row.
+        const fov = contained ? 28 : (wide ? 40 : 48);
         const tangent = Math.tan(THREE.MathUtils.degToRad(fov) / 2);
         camera.aspect = aspect;
         camera.fov = fov;

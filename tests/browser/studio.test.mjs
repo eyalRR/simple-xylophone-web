@@ -312,7 +312,7 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
                         y: rect.top + (1 - point.y) * rect.height / 2,
                     });
                     const vertex = new THREE.Vector3();
-                    const points = bars.map(mesh => {
+                    const points = bars.map((mesh, index) => {
                         const vertices = mesh.geometry.getAttribute('position');
                         for (let i = 0; i < vertices.count; i++) {
                             vertex.fromBufferAttribute(vertices, i);
@@ -324,10 +324,14 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
                         }
                         const {height, depth} = mesh.geometry.parameters;
                         const {x, y} = project(mesh.localToWorld(vertex.set(0, height / 2, depth * .28)).project(camera));
-                        return {x, y, reachable: document.elementFromPoint(x, y) === canvas};
+                        const reachable = document.elementFromPoint(x, y) === canvas;
+                        if (index < 15) return {x, y, reachable};
+                        const rear = project(mesh.localToWorld(vertex.set(0, height / 2, depth * -.44)).project(camera));
+                        const front = project(mesh.localToWorld(vertex.set(0, height / 2, depth * .44)).project(camera));
+                        return {x, y, reachable, surfaceHeight: front.y - rear.y};
                     });
                     return {left, right, top, bottom, points, controlsBottom: chrome.bottom,
-                        viewportWidth: visualViewport.width, viewportHeight: visualViewport.height};
+                        stageHeight: rect.height, viewportWidth: visualViewport.width, viewportHeight: visualViewport.height};
                 });
                 const name = viewport.width + '×' + viewport.height + (safeInset ? ' with safe insets' : '');
                 const playableWidth = layout.right - layout.left;
@@ -341,9 +345,14 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
                 assert.equal(layout.points.length, 25);
                 assert(layout.points.every(point => point.reachable), 'key covered at ' + name);
 
+                const sharps = layout.points.slice(15);
+                const shortestSharp = Math.min(...sharps.map(point => point.surfaceHeight));
+                t.diagnostic(name + ': shortest sharp surface ' + shortestSharp.toFixed(1) + ' px');
+                assert(shortestSharp >= Math.min(layout.stageHeight * .14, safeWidth * .065),
+                    'shortest sharp is too small at ' + name);
+
                 await page.locator('#record-toggle').tap();
-                for (const index of [0, 7, 14, 15, 24]) {
-                    const {x, y} = layout.points[index];
+                for (const {x, y} of [layout.points[0], layout.points[7], layout.points[14], ...sharps]) {
                     await page.touchscreen.tap(x, y);
                 }
                 await page.locator('#record-toggle').tap();
@@ -351,7 +360,8 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
                     const key = Object.keys(localStorage).find(item => item.startsWith(prefix));
                     return JSON.parse(localStorage.getItem(key)).notes.map(note => note[1]);
                 }, prefix);
-                assert.deepEqual(captured, ['C4', 'C5', 'C6', 'C#4', 'A#5']);
+                assert.deepEqual(captured,
+                    ['C4', 'C5', 'C6', 'C#4', 'D#4', 'F#4', 'G#4', 'A#4', 'C#5', 'D#5', 'F#5', 'G#5', 'A#5']);
 
                 await page.locator('#world-picker').tap();
                 assert.equal(await page.locator('#world-dialog .env-btn:visible').count(), 4);
