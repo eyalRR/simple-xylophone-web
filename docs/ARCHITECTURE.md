@@ -1,0 +1,27 @@
+# Architecture
+
+Simple Xylophone Web runs in the browser. The HTML shell and local assets work from a static host or directly from the packaged directory. `src/main.js` composes the instrument, audio, scenery, holiday player, and recorder. The build compiles the source modules to a classic script and packages it with CSS, assets, and pinned browser libraries.
+
+## Feature boundaries
+
+| Module | Responsibility |
+|---|---|
+| `src/instrument` | One C4–C6 note map defines pitch, keyboard position, labels, and stereo position. Physical key codes work with either layout. Pointer and keyboard input use the same note callback. The compact DOM keyboard stays available in portrait and when Three.js or WebGL is unavailable. |
+| `src/audio` | Owns the Web Audio context, mallet samples, instrument choice, ambience, and output connections. The context starts on user interaction. Playback features use the engine clock and their session's output. |
+| `src/holidays` | Resolves the nearest supported event in Israel from the Jerusalem civil date through two days ahead. The current event determines the available songs. The picker and score scheduler handle countdown, pause, and resume. |
+| `src/recordings` | Captures manual strikes, validates and saves takes, lists recordings, and schedules their replay. |
+| `src/worlds` | Switches prepared landscape images, paints a fallback if a replacement image cannot load, and animates water and wildlife. Motion follows document visibility and the browser's reduced-motion preference. |
+
+## Audio and transport
+
+A manual strike plays the selected sample and updates the view. During a recording it also appends the pitch and timestamp to the current take.
+
+Holiday playback and recording share the explicit transport coordinator. Claiming the transport stops the previous owner. Holiday playback queues both sample voices behind separate gain lanes so switching instruments takes effect during playback. Recording replay replaces its output and reschedules queued future notes with the selected voice. Both features schedule audio ahead of visual feedback using the audio clock.
+
+## Local storage and catalog
+
+- `xylophone:take:v1:<id>` stores one JSON object with `id`, `created`, `duration`, and `notes`. Each note is `[elapsedMilliseconds, pitch, recordedInstrument]`. Replay follows the current instrument selection. Keep the key and data format readable across releases.
+- `xylophone:last-holiday-song:<holidayId>` stores the last played song ID to vary future suggestions.
+- A holiday score uses BPM and note tuples `[pitch, startBeat, durationBeats, velocity]`. One beat represents a quarter note. The catalog groups scores by stable holiday ID.
+
+The date lookup and take decoder can be tested directly. The browser suite verifies how the packaged HTML, feature controllers, and audio graph work together.
