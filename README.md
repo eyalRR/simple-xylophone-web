@@ -20,7 +20,7 @@ npm run dev
 
 </div>
 
-<p>פתחו את <a href="http://127.0.0.1:8765/">התצוגה המקומית</a>. לפתיחה ישירות מהדיסק, הריצו <code dir="ltr">npm run build</code> ופתחו את <code dir="ltr">dist/index.html</code>. אפשר גם להגיש את תיקיית <code dir="ltr">dist/</code> כאתר סטטי.</p>
+<p>פתחו את <a href="http://127.0.0.1:8765/">התצוגה המקומית</a>. לפתיחה ישירות מהדיסק, הריצו <code dir="ltr">npm run build</code> ופתחו את <code dir="ltr">dist/index.html</code>. אפשר להגיש את שורש המאגר דרך שרת HTTP סטטי ולהשתמש ב־<code dir="ltr">dist/</code> כחבילת הפצה.</p>
 
 ## סיור באפליקציה
 

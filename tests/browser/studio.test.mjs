@@ -14,10 +14,11 @@ const dateCases = [
 ];
 const ordinaryDay = '2027-04-19';
 const prefix = 'xylophone:take:v1:';
-let browser, server;
+let browser, server, sourceServer;
 
 before(async () => {
     server = await serve('dist', {prefix: '/xylophone/'});
+    sourceServer = await serve('.', {prefix: '/xylophone/'});
     browser = await chromium.launch({
         channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
         args: ['--disable-webgl'],
@@ -26,6 +27,7 @@ before(async () => {
 after(async () => {
     await browser?.close();
     await server?.close();
+    await sourceServer?.close();
 });
 
 async function inStudio(day, check, {url = server.url, zone = 'Asia/Jerusalem', viewport = {width: 390, height: 844}, setup, browserInstance = browser} = {}) {
@@ -203,6 +205,22 @@ test('packaged launch paths load local nature audio', async () => {
     }
 });
 
+test('repository root loads the styled, playable app from a static subdirectory', async () => {
+    for (const [viewport, day] of [
+        [{width: 390, height: 844}, '2026-12-06'],
+        [{width: 844, height: 390}, ordinaryDay],
+    ]) {
+        await inStudio(day, async page => {
+            if (day !== ordinaryDay) await page.locator('#holiday-dialog [value=cancel]').click();
+            else assert.equal(await page.locator('#holiday-player').isVisible(), false);
+            assert.equal(await page.locator('#world-stage').evaluate(el => getComputedStyle(el).position), 'fixed');
+            assert.equal(await page.locator('.compact-bar:visible').count(), 25);
+            await page.locator('.compact-bar').first().click();
+            assert.equal(await page.evaluate(() => window.testStrikes.length), 1);
+        }, {url: sourceServer.url, viewport, setup: trackAudio});
+    }
+});
+
 test('a missing Three.js script keeps touch play and the holiday welcome available', () =>
     inStudio('2026-12-06', async page => {
         assert.equal(await page.locator('#holiday-dialog').isVisible(), true);
@@ -221,16 +239,18 @@ test('desktop WebGL renders and updates the instrument', async () => {
         args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
     });
     try {
-        await inStudio(ordinaryDay, async page => {
-            await page.locator('#canvas-container canvas').waitFor({state: 'visible'});
-            assert.equal(await page.locator('.compact-bar:visible').count(), 0);
-            await page.locator('#btn-instrument').click();
-            assert.equal(await page.locator('#inst-label').textContent(), 'מטלופון');
-            await page.locator('[data-env=sunset]').click();
-            await page.locator('#world-stage img[src$="sunset-wide.webp"]').waitFor({state: 'visible'});
-            await page.keyboard.press('a');
-            assert.equal(await page.evaluate(() => window.testStrikes.length), 1);
-        }, {setup: trackAudio, viewport: {width: 1280, height: 800}, browserInstance: webgl});
+        for (const url of [server.url, sourceServer.url]) {
+            await inStudio(ordinaryDay, async page => {
+                await page.locator('#canvas-container canvas').waitFor({state: 'visible'});
+                assert.equal(await page.locator('.compact-bar:visible').count(), 0);
+                await page.locator('#btn-instrument').click();
+                assert.equal(await page.locator('#inst-label').textContent(), 'מטלופון');
+                await page.locator('[data-env=sunset]').click();
+                await page.locator('#world-stage img[src$="sunset-wide.webp"]').waitFor({state: 'visible'});
+                await page.keyboard.press('a');
+                assert.equal(await page.evaluate(() => window.testStrikes.length), 1);
+            }, {url, setup: trackAudio, viewport: {width: 1280, height: 800}, browserInstance: webgl});
+        }
     } finally {
         await webgl.close();
     }
