@@ -21,6 +21,13 @@
     <main id="canvas-container" aria-label="קסילופון לנגינה במגע ובעזרת המקלדת"></main>
     <header class="studio-head">
         <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h1>צלילי טבע</h1></div>
+        <div id="holiday-player" role="group" aria-label="נגן שיר החג" hidden>
+            <button type="button" id="holiday-play" aria-label="נגן שיר חג"><span aria-hidden="true"></span></button>
+            <button type="button" id="holiday-picker" aria-haspopup="dialog" aria-controls="holiday-dialog" title="בחירת שיר לחג">
+                <span class="picker-caption">שיר החג</span>
+                <span id="holiday-status"></span><i aria-hidden="true"></i>
+            </button>
+        </div>
         <div class="head-tools">
             <div class="instrument-tools">
                 <button id="btn-instrument" class="tool instrument" title="החלפת כלי נגינה"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 2-1 4 11-2 1zm5-2 2-1 4 11-2 1zm5-1 2-1 4 10-2 1zm5-1 2-1 3 8-2 1z"/></svg><span id="inst-label">קסילופון</span></button>
@@ -30,10 +37,6 @@
             <button id="btn-fullscreen" class="tool" title="מסך מלא" aria-label="מסך מלא"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
         </div>
     </header>
-    <div id="holiday-player" dir="rtl" hidden>
-    <button type="button" id="holiday-play" aria-label="נגן שיר חג"><span aria-hidden="true"></span></button>
-    <button type="button" id="holiday-picker" aria-haspopup="dialog" aria-controls="holiday-dialog" title="החלפת שיר חג"><span id="holiday-status"></span> ▾</button>
-</div>
     <dialog id="holiday-dialog" dir="rtl" aria-labelledby="holiday-title" aria-describedby="holiday-intro">
     <form method="dialog">
         <canvas id="holiday-art" width="840" height="248" aria-hidden="true"></canvas>
@@ -68,7 +71,6 @@
         <div><h2 id="record-title">ההקלטות שלי</h2><p id="record-description">הנגינה שלכם, שמורה בדפדפן הזה.</p></div>
         <button type="button" class="rec-close" aria-label="סגירת ההקלטות">×</button>
     </header>
-    <label for="replay-voice">כלי להשמעה</label> <select id="replay-voice"><option value="xylophone">קסילופון</option><option value="metallophone">מטלופון</option></select>
     <p id="record-empty">כאן יופיעו המנגינות שתקליטו.</p>
     <ul id="record-list"></ul>
     <p id="record-library-status" role="status"></p>
@@ -894,30 +896,34 @@ const compact = document.createElement('div');
         domEl.addEventListener('pointerleave', releasePointer);
 
         // Desktop Keyboard Support
-        const keyMap = new Map();
-        NOTES.forEach((n, idx) => keyMap.set(n.key, idx));
+        const keyMap = new Map(NOTES.map((note, index) => [note.key, index]));
+        const physicalKeys = new Map();
+        for (const [key, index] of keyMap) {
+            const code = { "'": 'Quote', ';': 'Semicolon' }[key] ??
+                (/^[0-9]$/.test(key) ? 'Digit' + key : 'Key' + key.toUpperCase());
+            physicalKeys.set(code, index);
+        }
 
         window.addEventListener('keydown', (e) => {
-            if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || e.target.matches?.('input, textarea, select, [contenteditable=true]')) return;
-            const k = e.key.toLowerCase();
-            if (keyMap.has(k)) {
-                audio.ensureContext();
-                strikeBar(keyMap.get(k));
-            }
+            if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey ||
+                document.querySelector('dialog[open]') || e.target.isContentEditable ||
+                e.target.matches?.('input, textarea, select')) return;
+            const index = physicalKeys.get(e.code) ?? keyMap.get(e.key.toLowerCase());
+            if (index === undefined) return;
+            e.preventDefault();
+            strikeBar(index);
         });
 
         // =========================================================================
         // 9. UI CONTROLS & SAFE FULLSCREEN / ORIENTATION LOCK
         // =========================================================================
-        const replayVoice = document.getElementById('replay-voice');
         function selectInstrument(instrument) {
             STATE.instrument = instrument;
-            replayVoice.value = instrument;
             audio.switchScoreInstrument();
+            recorder?.instrumentChanged();
             document.getElementById('inst-label').textContent = instrument === 'metallophone' ? 'מטלופון' : 'קסילופון';
             refreshBarMaterials();
         }
-        replayVoice.addEventListener('change', () => selectInstrument(replayVoice.value));
         document.getElementById('btn-instrument').addEventListener('click', () => {
             selectInstrument(STATE.instrument === 'metallophone' ? 'xylophone' : 'metallophone');
         });

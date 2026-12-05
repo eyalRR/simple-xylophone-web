@@ -125,7 +125,13 @@ function initRecorder(audio, bars, animateBar) {
             if (!ctx) throw new Error('Audio unavailable');
             if (ctx.state !== 'running') await ctx.resume();
             if (replay !== current) return;
-            current.output = audio.createScoreOutput();
+            function connectOutput() {
+                const bus = ctx.createGain();
+                bus.connect(audio.dryBus);
+                bus.connect(audio.delayL);
+                return bus;
+            }
+            current.output = connectOutput();
             const beginning = ctx.currentTime + .04;
             let soundIndex = 0, visualIndex = 0, tailEnd = beginning + take.duration / 1000;
             function tick() {
@@ -135,7 +141,7 @@ function initRecorder(audio, bars, animateBar) {
                     const at = beginning + ms / 1000;
                     if (at < now - 1.2) continue;
                     const bar = barByPitch.get(pitch);
-                    audio.playScoreNote(bar.note.freq, bar.pan, {time: Math.max(at, now)});
+                    audio.playNote(bar.note.freq, bar.pan, {time: Math.max(at, now), output: current.output});
                     tailEnd = Math.max(tailEnd, at + 3);
                 }
                 while (visualIndex < take.notes.length && beginning + take.notes[visualIndex][0] / 1000 <= now) {
@@ -145,6 +151,15 @@ function initRecorder(audio, bars, animateBar) {
                 if (now >= tailEnd && soundIndex === take.notes.length) stopReplay();
                 else current.timer = setTimeout(tick, 30);
             }
+            current.instrumentChanged = () => {
+                clearTimeout(current.timer);
+                current.output.disconnect();
+                current.output = connectOutput();
+                const elapsed = (ctx.currentTime - beginning) * 1000;
+                // Only requeue future strikes already scheduled with the old voice.
+                while (soundIndex > 0 && take.notes[soundIndex - 1][0] > elapsed) soundIndex--;
+                tick();
+            };
             tick();
         } catch {
             if (replay === current) {
@@ -229,5 +244,5 @@ function initRecorder(audio, bars, animateBar) {
     });
 
     drawControls();
-    return {capture};
+    return {capture, instrumentChanged: () => replay?.instrumentChanged?.()};
 }
