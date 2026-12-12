@@ -423,3 +423,4 @@ export function initCalm({ instrument, transport, worlds, setAmbience, getWorld,
     exitButton.addEventListener('click', exit);
     document.getElementById('calm-sound').addEventListener('click', () => setAmbience(!hasSound()));
     return {listen};
+}
