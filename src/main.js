@@ -22,6 +22,7 @@ const instrument = initInstrument({
     instrument: instrumentId,
     labelMode,
     onStrike(note) {
+        holiday.cancelAutoplay();
         recorder.capture(note.id, instrumentId);
         audio.playNote(note.freq, note.pan);
         instrument.animateNote(note);
@@ -75,4 +76,4 @@ window.addEventListener('orientationchange', () => {
 
 applyWorld(worldKey);
 instrument.resize();
-initHolidayPlayer({audio, transport, animateNote: instrument.animateNote});
+const holiday = initHolidayPlayer({audio, transport, animateNote: instrument.animateNote});
