@@ -5,8 +5,10 @@ import {initInstrument} from './instrument/index.js';
 import {initRecorder} from './recordings/recorder.js';
 import {createTransport} from './transport.js';
 import {initWorlds} from './worlds/index.js';
+import {initGlass} from './glass.js';
 import {initWorldPicker} from './worlds/picker.js';
 
+initGlass();
 const audio = new SoundEngine();
 const transport = createTransport();
 const worlds = initWorlds(document.getElementById('world-stage'));

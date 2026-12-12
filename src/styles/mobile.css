@@ -93,17 +93,18 @@
         gap: 7px;
         min-height: 44px;
         padding: 5px 5px 5px 10px;
-        border-radius: 16px;
-        box-shadow: 0 2px 7px #203d372b;
+        border-radius: 23px;
         font-size: .875rem;
         font-weight: 700;
         touch-action: manipulation;
     }
     #world-picker img {
+        width: clamp(38px, 11vw, 48px);
+        height: 32px;
         display: block;
         object-fit: cover;
         border: 1px solid #53694b38;
-        border-radius: 10px;
+        border-radius: 15px;
     }
     .world-chevron {
         width: 14px; height: 14px;
@@ -124,7 +125,7 @@
         min-width: 44px;
         min-height: 44px;
         padding: 0 7px;
-        border-radius: 13px;
+        border-radius: 22px;
         gap: 5px;
     }
     .recorder-tools .rec-indicator { width: 13px; height: 13px; }
@@ -184,9 +185,6 @@
         min-width: 0;
         padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
             4px max(8px, env(safe-area-inset-left));
-        background: var(--glass-sheen), var(--studio-glass-fill); border-bottom: 1px solid var(--studio-glass-border);
-    -webkit-backdrop-filter: var(--studio-glass-blur); backdrop-filter: var(--studio-glass-blur);
-        box-shadow: 0 4px 18px #133c3224;
     }
     .studio-head { flex: 1; min-width: 0; padding: 0; gap: 5px; background: transparent; box-shadow: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
     .studio-head .brand, .studio-head .head-tools, .studio-head .instrument-tools { gap: 4px; }

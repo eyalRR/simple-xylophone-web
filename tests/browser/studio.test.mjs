@@ -241,6 +241,27 @@ test('a missing Three.js script keeps touch play and the holiday welcome availab
         await page.route('**/vendor/three-r128.min.js', route => route.abort());
     }}));
 
+test('glass leaves the landscape image and button content opaque', () =>
+    inStudio(ordinaryDay, async page => {
+        const button = page.locator('#world-picker');
+        const image = button.locator('img');
+        await image.evaluate(img => img.decode());
+        const {x, y, width, height} = await image.boundingBox();
+        const clip = {x: Math.round(x + width / 2) - 12, y: Math.round(y + height / 2) - 8, width: 24, height: 16};
+        const snapshot = () => page.screenshot({clip});
+        const original = await snapshot();
+        assert(await button.evaluate(element => {
+            const layer = getComputedStyle(element, '::before');
+            return layer.zIndex === '-1' && layer.backdropFilter.includes('blur') &&
+                [element, ...element.children].every(child => {
+                    const style = getComputedStyle(child);
+                    return style.filter === 'none' && style.opacity === '1';
+                });
+        }));
+        await page.addStyleTag({content: '#world-picker::before { display: none }'});
+        assert((await snapshot()).equals(original), 'glass must not modify the thumbnail pixels');
+    }));
+
 test('desktop WebGL renders and updates the instrument', async () => {
     const webgl = await chromium.launch({
         channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
