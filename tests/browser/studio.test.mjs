@@ -159,6 +159,42 @@ test('recording and holiday playback hand off the transport in both directions',
         assert.equal(await page.locator('#record-toggle').getAttribute('data-mode'), 'capturing');
     }));
 
+test('calm shortcut, sound restoration and recording guard', () =>
+    inStudio(ordinaryDay, async page => {
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#calm-exit').waitFor({state: 'visible'});
+        await page.locator('#calm-sound').click();
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('#btn-ambience').getAttribute('aria-pressed'), 'false');
+        await page.locator('#record-toggle').click();
+        for (const key of 'agda') await page.keyboard.press(key);
+        assert.equal(await page.locator('#calm').isVisible(), false);
+        assert.equal(await page.locator('#calm-enter, #calm details').count(), 0);
+        assert.equal(await page.locator('#calm-sound svg').count(), 1);
+    }));
+
+test('bamboo valley loads over HTTP and from the offline package', async () => {
+    const webgl = await chromium.launch({
+        channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
+        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    });
+    try {
+        for (const url of [server.url, pathToFileURL(resolve('dist/index.html')).href]) {
+            await inStudio(ordinaryDay, async page => {
+                for (const key of 'agda') await page.keyboard.press(key);
+                await page.locator('#valley canvas').waitFor({state: 'visible'});
+                const stop = page.locator('.calm-stops button').last();
+                await stop.click();
+                assert.equal(await stop.getAttribute('aria-pressed'), 'true');
+                await page.locator('#calm-exit').click();
+                assert.equal(await page.locator('#valley canvas').count(), 0);
+            }, {url, browserInstance: webgl});
+        }
+    } finally {
+        await webgl.close();
+    }
+});
+
 test('old recording uses selected timbre and switches on future strikes', () =>
     inStudio(ordinaryDay, async page => {
         await page.keyboard.press('a');

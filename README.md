@@ -34,6 +34,11 @@ npm run dev
 </p>
 
 <details>
+<summary><strong>מצב רוגע ועמק הבמבוק</strong></summary>
+<p>נגנו דו, סול, מי, דו באוקטבה הנמוכה בתוך חמש שניות (<bdi>A G D A</bdi>). בעמק הבמבוק אפשר לגרור את התצוגה, להשתמש בחצים ולעבור בין שלוש נקודות תצפית. העלה מפעיל ומכבה את צלילי הטבע. לחצו על הקסילופון הקטן או על Escape כדי לחזור לנגן.</p>
+</details>
+
+<details>
 <summary><strong>לצפייה במעבר בין נופים</strong></summary>
 
 <p align="center"><img src="docs/media/world-switch.webp" alt="הנוף מתחלף מעמק הבמבוק לחוף השקיעה והכלי מתחלף מקסילופון למטלופון" width="816"></p>

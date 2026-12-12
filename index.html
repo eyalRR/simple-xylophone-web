@@ -70,6 +70,20 @@
     <main id="instrument-area" aria-label="קסילופון לנגינה במגע ובעזרת המקלדת">
         <div id="canvas-container"></div>
     </main>
+    <section id="calm" hidden aria-label="מצב רוגע">
+        <div id="valley" hidden></div>
+        <div class="calm-tools">
+            <button id="calm-exit" type="button" aria-label="חזרה לנגינה" title="חזרה לנגינה">
+                <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            </button>
+            <button id="calm-sound" type="button" aria-pressed="false" aria-label="צלילי טבע" title="צלילי טבע"></button>
+        </div>
+        <div class="calm-stops" hidden role="group" aria-label="נקודות תצפית">
+            <button type="button" aria-pressed="true">בין הקנים</button>
+            <button type="button" aria-pressed="false">על הגדה</button>
+            <button type="button" aria-pressed="false">מול האגם</button>
+        </div>
+    </section>
     <dialog id="world-dialog" aria-labelledby="world-title">
         <div class="world-dialog-head">
             <h2 id="world-title">בחירת נוף</h2>

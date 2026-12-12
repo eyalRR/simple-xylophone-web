@@ -503,7 +503,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
         unlockAudio();
         const idx = hitTestBar(e.clientX, e.clientY);
         activePointers.set(e.pointerId, idx);
-        if (idx !== -1) strike(idx);
+        if (idx !== -1) strike(idx, activePointers.size === 1);
     }, { passive: false });
 
     domEl.addEventListener('pointermove', (e) => {
@@ -513,7 +513,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
         const prev = activePointers.get(e.pointerId);
         if (idx !== prev) {
             activePointers.set(e.pointerId, idx);
-            if (idx !== -1) strike(idx);
+            if (idx !== -1) strike(idx, false);
         }
     }, { passive: false });
 
@@ -593,5 +593,14 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
     stand.scale.y = 1;
     new ResizeObserver(updateViewport).observe(container);
 
-    return {animateNote, refreshBarMaterials, setTheme, updateViewport};
+    function liftBars(phase) {
+        for (const bar of bars) {
+            const rise = Math.max(0, phase * 1.6 - bar.note.posIndex * .04);
+            bar.group.position.y = bar.baseY + bar.yOffset + rise * rise * 2;
+            bar.group.rotation.z = rise * .24;
+        }
+        requestInstrumentFrame();
+    }
+
+    return {liftBars, animateNote, refreshBarMaterials, setTheme, updateViewport};
 }
