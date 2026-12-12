@@ -1,6 +1,43 @@
 :root {
+  --glass-sheen: linear-gradient(155deg, #ffffff54, #ffffff0a 52%, #e1fff025);
+  --studio-glass-fill: rgb(250 255 249 / 38%);
+  --studio-glass-border: rgb(255 255 255 / 72%);
+  --studio-glass-blur: blur(14px) saturate(145%);
+  --studio-glass-hover: rgb(255 255 249 / 62%);
+  --studio-glass-active: rgb(220 247 223 / 60%);
+}
+#world-picker,
+.studio-chrome .studio-worlds,
+.recorder-tools button {
+  background: var(--glass-sheen), var(--studio-glass-fill);
+  border: 1px solid var(--studio-glass-border);
+  -webkit-backdrop-filter: var(--studio-glass-blur);
+  backdrop-filter: var(--studio-glass-blur);
+}
+#world-picker:focus-visible,
+.recorder-tools button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -4px;
+}
+@media (hover: hover) {
+  #world-picker:hover,
+  .recorder-tools button:hover {
+    background-color: var(--studio-glass-hover);
+  }
+  .studio-chrome .env-btn:not(.active):hover {
+    border-color: #6e8d76;
+  }
+}
+#world-picker:active,
+.recorder-tools button:active {
+  background-color: var(--studio-glass-active);
+}
+.studio-chrome .env-btn:active {
+  filter: brightness(0.9);
+}
+:root {
     color-scheme: light;
-    --ink: #24493d;
+    --ink: #102f26;
     --paper: #fffdf2;
     --edge: #50664b42;
     font-family: "Segoe UI", Arial, sans-serif;
@@ -19,14 +56,15 @@ button:focus-visible, input:focus-visible { outline: 3px solid #176866; outline-
     position: fixed; top: 0; inset-inline: 0; z-index: 12;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding: max(12px, env(safe-area-inset-top)) clamp(18px, 3vw, 52px) 12px;
-    background: #fffdf3f2; border-bottom: 1px solid var(--edge);
-    box-shadow: 0 3px 11px #4b593411;
+    background: var(--glass-sheen), var(--studio-glass-fill); border-bottom: 1px solid var(--studio-glass-border);
+    -webkit-backdrop-filter: var(--studio-glass-blur); backdrop-filter: var(--studio-glass-blur);
+    box-shadow: inset 0 -1px 0 #ffffff44, 0 4px 18px #133c3224;
 }
 .brand, .head-tools, .instrument-tools { display: flex; align-items: center; gap: 8px; }
 .brand { gap: 11px; }
 .brand-wordmark { display: grid; gap: 2px; }
 .brand h1 { margin: 0; font-weight: 750; font-size: clamp(19px, 2vw, 29px); letter-spacing: -.045em; line-height: 1; }
-.brand-version { display: flex; align-items: center; gap: 3px; color: #45624f; font-size: 10px; line-height: 1; font-weight: 600; white-space: nowrap; }
+.brand-version { display: flex; align-items: center; gap: 3px; font-size: 10px; line-height: 1; font-weight: 600; white-space: nowrap; }
 .brand-version::before { content: ""; width: 10px; height: 2px; background: #bd8860; border-radius: 1px; }
 .brand-mark { width: 40px; height: 38px; display: flex; align-items: center; justify-content: center; gap: 3px; transform: rotate(-11deg); direction: ltr; }
 .brand-mark i { width: 6px; border-radius: 3px; background: #65927b; height: 31px; box-shadow: inset -1px -2px 1px #54564630; }
@@ -34,13 +72,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid #176866; outline-
 .head-tools { gap: 9px; }
 .instrument-tools { padding-inline-end: 12px; border-inline-end: 1px solid var(--edge); }
 .tool { border: 1px solid transparent; background: transparent; min-height: 38px; min-width: 38px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 4px 9px; font-size: 14px; font-weight: 650; }
-.tool:hover { background: #e0e9d4; } .tool[aria-pressed="true"] { background: #dde7d6; }
+.tool:hover { background-color: var(--studio-glass-hover); } .tool[aria-pressed="true"] { background: #24543f; color: white; }
 .studio-icon { width: 20px; height: 20px; display:block; flex: none; fill:none; stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round; }
-.tool.instrument { background: #edf0df; border-color:#62765330; }
+.tool.instrument { background: #ffffff45; border-color:#ffffff8c; }
 .studio-worlds {
     position:fixed; z-index:8; inset-inline-start:50%; transform:translateX(50%);
     bottom:max(15px, env(safe-area-inset-bottom)); display:flex; gap:6px;
-    padding:7px; border-radius:22px; background:#fffcf0ef; border:1px solid #fffcef;
+    padding:7px; border-radius:22px;
     box-shadow:0 8px 30px #24493d38, 0 2px 5px #24493d26;
 }
 .env-btn { overflow:hidden; position:relative; margin:0; width:clamp(84px,8vw,125px); height:65px; padding:0; border:2px solid transparent; border-radius:15px; background: #d3dece; box-shadow:inset 0 0 0 1px #54726326; }

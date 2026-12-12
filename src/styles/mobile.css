@@ -93,9 +93,7 @@
         gap: 7px;
         min-height: 44px;
         padding: 5px 5px 5px 10px;
-        border: 1px solid #53694b55;
         border-radius: 16px;
-        background: linear-gradient(#fffdf5, #f1eee0);
         box-shadow: 0 2px 7px #203d372b;
         font-size: .875rem;
         font-weight: 700;
@@ -186,11 +184,11 @@
         min-width: 0;
         padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
             4px max(8px, env(safe-area-inset-left));
-        background: #fffdf3f2;
-        border-bottom: 1px solid var(--edge);
-        box-shadow: 0 3px 11px #4b593411;
+        background: var(--glass-sheen), var(--studio-glass-fill); border-bottom: 1px solid var(--studio-glass-border);
+    -webkit-backdrop-filter: var(--studio-glass-blur); backdrop-filter: var(--studio-glass-blur);
+        box-shadow: 0 4px 18px #133c3224;
     }
-    .studio-head { flex: 1; min-width: 0; padding: 0; gap: 5px; background: transparent; box-shadow: none; border: 0; }
+    .studio-head { flex: 1; min-width: 0; padding: 0; gap: 5px; background: transparent; box-shadow: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
     .studio-head .brand, .studio-head .head-tools, .studio-head .instrument-tools { gap: 4px; }
     .studio-head .instrument-tools { padding-inline-end: 4px; }
     .studio-head .tool { padding-inline: 5px; }
