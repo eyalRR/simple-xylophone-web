@@ -86,7 +86,7 @@
         gap: 8px;
         padding: 5px max(10px, env(safe-area-inset-right)) 3px max(10px, env(safe-area-inset-left));
     }
-    .studio-chrome .studio-worlds, .play-hint { display: none; }
+    .studio-chrome .studio-worlds { display: none; }
     #world-picker {
         display: flex;
         align-items: center;

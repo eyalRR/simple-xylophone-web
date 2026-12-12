@@ -159,6 +159,23 @@ test('recording and holiday playback hand off the transport in both directions',
         assert.equal(await page.locator('#record-toggle').getAttribute('data-mode'), 'capturing');
     }));
 
+test('the landscape picker shows the melody without an entry button', async () => {
+    for (const viewport of [{width: 390, height: 844}, {width: 1280, height: 800}]) {
+        await inStudio(ordinaryDay, async page => {
+            const mobile = viewport.width < 760;
+            if (mobile) await page.locator('#world-picker').click();
+            const hint = page.locator('.studio-worlds #calm-hint');
+            assert(await hint.isVisible());
+            assert.equal(await hint.locator('strong').textContent(), 'דו · סול · מי · דו');
+            const keys = await hint.locator('kbd').textContent();
+            assert.equal(await page.locator('.studio-worlds button').count(), 4);
+            if (mobile) await page.keyboard.press('Escape');
+            for (const key of keys.split(' ')) await page.keyboard.press(key.toLowerCase());
+            assert(await page.locator('#calm-exit').isVisible());
+        }, {viewport});
+    }
+});
+
 test('calm shortcut, sound restoration and recording guard', () =>
     inStudio(ordinaryDay, async page => {
         for (const key of 'agda') await page.keyboard.press(key);

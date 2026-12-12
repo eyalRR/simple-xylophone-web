@@ -49,11 +49,16 @@
                     <span>נופים</span>
                     <svg class="world-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
                 </button>
-                <nav class="studio-worlds" aria-label="בחירת נוף">
+                <nav class="studio-worlds" aria-label="בחירת נוף" aria-describedby="calm-hint">
                     <button type="button" data-env="bamboo" class="env-btn" aria-pressed="false"><img src="./assets/landscapes/bamboo-small.webp" alt="" width="256" height="160"><span>עמק הבמבוק</span></button>
                     <button type="button" data-env="sunset" class="env-btn" aria-pressed="false"><img src="./assets/landscapes/sunset-small.webp" alt="" width="256" height="160"><span>חוף השקיעה</span></button>
                     <button type="button" data-env="alpine" class="env-btn" aria-pressed="false"><img src="./assets/landscapes/alpine-small.webp" alt="" width="256" height="160"><span>אגם ירח</span></button>
                     <button type="button" data-env="sakura" class="env-btn" aria-pressed="false"><img src="./assets/landscapes/sakura-small.webp" alt="" width="256" height="160"><span>גן הדובדבן</span></button>
+                    <p id="calm-hint">
+                        <span>למצב רוגע נגנו באוקטבה הנמוכה</span>
+                        <strong>דו · סול · מי · דו</strong>
+                        <kbd dir="ltr">A G D A</kbd>
+                    </p>
                 </nav>
             </div>
             <div class="recorder-tools" role="group" aria-label="הקלטת הנגינה">
@@ -108,7 +113,6 @@
     </form>
 </dialog>
 <div id="holiday-countdown" dir="ltr" role="status" aria-live="polite" aria-atomic="true" hidden><span></span></div>
-    <div class="play-hint">אפשר לנגן על הקלידים במגע או במקלדת</div>
 <dialog id="record-dialog" aria-labelledby="record-title" aria-describedby="record-description" dir="rtl">
     <header class="rec-sheet-header">
         <div><h2 id="record-title">ההקלטות שלי</h2><p id="record-description">הנגינה שלכם, שמורה בדפדפן הזה.</p></div>
