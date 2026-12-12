@@ -1,3 +1,4 @@
+import {initCalm} from './worlds/calm.js';
 import {SoundEngine} from './audio/sound-engine.js';
 import {toggleFullscreenLandscape} from './fullscreen.js';
 import {initHolidayPlayer} from './holidays/player.js';
@@ -21,10 +22,13 @@ const instrument = initInstrument({
     container: document.getElementById('canvas-container'),
     instrument: instrumentId,
     labelMode,
-    onStrike(note) {
+    onStrike(note, separate) {
+        if (calm.active) return;
+        holiday.cancelAutoplay();
         recorder.capture(note.id, instrumentId);
         audio.playNote(note.freq, note.pan);
         instrument.animateNote(note);
+        calm.listen(note.id, separate);
     },
     unlockAudio: () => { void audio.resume().catch(() => {}); },
 });
@@ -32,6 +36,7 @@ const recorder = initRecorder({audio, transport, animateNote: instrument.animate
 
 function setAmbience(enabled) {
     ambienceEnabled = enabled;
+    document.getElementById('calm-sound').setAttribute('aria-pressed', String(enabled));
     ambienceButton.setAttribute('aria-pressed', String(enabled));
     audio.setAmbience(worldKey, enabled, () => setAmbience(false));
 }
@@ -75,4 +80,5 @@ window.addEventListener('orientationchange', () => {
 
 applyWorld(worldKey);
 instrument.resize();
-initHolidayPlayer({audio, transport, animateNote: instrument.animateNote});
+const holiday = initHolidayPlayer({audio, transport, animateNote: instrument.animateNote});
+const calm = initCalm({instrument, transport, worlds, setAmbience, getWorld: () => worldKey, hasSound: () => ambienceEnabled});

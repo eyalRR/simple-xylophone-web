@@ -7,6 +7,7 @@ export function createTransport() {
             active = {owner, stop};
             if (previous && previous.owner !== owner) previous.stop();
         },
+        stop() { active?.stop(); },
         release(owner) {
             if (active?.owner === owner) active = null;
         },

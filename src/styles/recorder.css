@@ -1,25 +1,34 @@
 .recorder-tools {
     position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); left: max(18px, env(safe-area-inset-left));
     z-index: 20; display: flex; align-items: center; direction: rtl; gap: 3px; padding: 4px;
-    color: #283f36; background: #fffaf0f5; border: 1px solid #9c9c866b; border-radius: 28px;
-    box-shadow: 0 3px 12px #223d3021; font-family: inherit; font-size: 14px; line-height: 1.3; font-weight: 600;
+    color: #283f36; font-family: inherit; font-size: 14px; line-height: 1.3; font-weight: 600;
 }
 .recorder-tools button, #record-dialog button {
     appearance: none; color: inherit; font-family: inherit; cursor: pointer; touch-action: manipulation;
 }
 .recorder-tools button {
     display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-    border: 0; background: transparent; padding: 8px 13px; border-radius: 22px;
+    box-shadow: 0 2px 7px #203d372b; padding: 8px 13px; border-radius: 22px;
     font-size: .83rem; font-weight: 650; min-height: 38px; white-space: nowrap;
 }
-.recorder-tools .recorder-action { background: #fae4d3; color: #753917; }
-.recorder-tools .recorder-action:hover { background: #f5d6be; }
-.recorder-tools .recorder-library-button:hover, #record-dialog button:hover { background: #eceddf; }
-.recorder-tools button:focus-visible, #record-dialog button:focus-visible {outline: 3px solid #558875; outline-offset: 2px;}
-.rec-indicator { width: 10px; height: 10px; background: #a95637; border-radius: 50%; }
+.recorder-tools .recorder-action { color: #753917; }
+.recorder-tools .recorder-action[data-mode="capturing"] {
+  background-color: #ffe0cdd6;
+  border-color: #a95637;
+}
+@media (hover: hover) {
+  .recorder-tools .recorder-action[data-mode="capturing"]:hover {
+    background-color: #ffe0cdf0;
+  }
+}
+.recorder-tools .recorder-action[data-mode="capturing"]:active {
+  background-color: #f7c7a8eb;
+}
+#record-dialog button:hover { background: #eceddf; }
+#record-dialog button:focus-visible {outline: 3px solid #558875; outline-offset: 2px;}
+.rec-indicator { width: 10px; height: 10px; background: #8f442a; border-radius: 50%; }
 .recorder-action[data-mode="capturing"] .rec-indicator, .recorder-action[data-mode="playing"] .rec-indicator {border-radius: 2px;}
 #record-time {font-variant-numeric: tabular-nums; font-size: .76rem;}
-.rec-shelf-icon { color: #536d5b; }
 #record-status { position:absolute; bottom: calc(100% + 6px); left:0; margin: 0; width:max-content; max-width: min(80vw, 295px); padding: 6px 12px; border-radius: 10px; background:#fffaef; color: #374b3d; font-size:.8rem;}
 #record-status:empty, #record-library-status:empty, .recorder-tools [hidden], #record-dialog [hidden] { display: none; }
 #record-dialog {

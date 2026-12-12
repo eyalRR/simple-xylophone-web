@@ -54,6 +54,10 @@
                     <button type="button" data-env="sunset" class="env-btn" aria-pressed="false"><img src="./assets/landscapes/sunset-small.webp" alt="" width="256" height="160"><span>חוף השקיעה</span></button>
                     <button type="button" data-env="alpine" class="env-btn" aria-pressed="false"><img src="./assets/landscapes/alpine-small.webp" alt="" width="256" height="160"><span>אגם ירח</span></button>
                     <button type="button" data-env="sakura" class="env-btn" aria-pressed="false"><img src="./assets/landscapes/sakura-small.webp" alt="" width="256" height="160"><span>גן הדובדבן</span></button>
+                    <button id="calm-enter" type="button">
+                        <strong>כניסה לנוף</strong>
+                        <small>דו · סול · מי · דו</small>
+                    </button>
                 </nav>
             </div>
             <div class="recorder-tools" role="group" aria-label="הקלטת הנגינה">
@@ -70,6 +74,28 @@
     <main id="instrument-area" aria-label="קסילופון לנגינה במגע ובעזרת המקלדת">
         <div id="canvas-container"></div>
     </main>
+    <section id="calm" hidden aria-label="מצב רוגע">
+        <div id="valley" hidden></div>
+        <div class="calm-tools">
+            <button id="calm-exit" type="button" aria-label="חזרה לנגינה" title="חזרה לנגינה">
+                <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            </button>
+            <button id="calm-sound" type="button" aria-pressed="false">צלילי טבע</button>
+            <details>
+                <summary aria-label="הגדרות כניסה" title="הגדרות כניסה">⚙</summary>
+                <div class="calm-options">
+                    <label><input type="checkbox" id="calm-code" checked> כניסה בנגינת דו · סול · מי · דו באוקטבה הנמוכה</label>
+                    <label hidden><input type="checkbox" id="calm-shake"> כניסה בניעור הטלפון</label>
+                    <small role="status"></small>
+                </div>
+            </details>
+        </div>
+        <div class="calm-stops" hidden role="group" aria-label="נקודות תצפית">
+            <button type="button" aria-pressed="true">בין הקנים</button>
+            <button type="button" aria-pressed="false">על הגדה</button>
+            <button type="button" aria-pressed="false">מול האגם</button>
+        </div>
+    </section>
     <dialog id="world-dialog" aria-labelledby="world-title">
         <div class="world-dialog-head">
             <h2 id="world-title">בחירת נוף</h2>
