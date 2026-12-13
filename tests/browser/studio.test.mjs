@@ -299,7 +299,27 @@ test('desktop WebGL renders and updates the instrument', async () => {
             await inStudio(ordinaryDay, async page => {
                 await page.locator('#canvas-container canvas').waitFor({state: 'visible'});
                 assert.equal(await page.locator('.compact-bar:visible').count(), 0);
+                await page.waitForFunction(() => window.testInstrument);
+                const surfaces = () => page.evaluate(() => {
+                    const {scene} = window.testInstrument;
+                    const result = {bars: [], shadows: false};
+                    scene.traverse(node => {
+                        if (node.isDirectionalLight && node.castShadow && node.shadow.map) result.shadows = true;
+                        if (!node.userData.playableBar || !node.castShadow || !node.receiveShadow) return;
+                        const surface = node.material.find(material => material.map);
+                        const ctx = surface.map.image.getContext('2d', {willReadFrequently:true});
+                        // Sample an unprinted corner so changing the note legend cannot change the grain.
+                        result.bars.push(Array.from(ctx.getImageData(23, 42, 3, 2).data));
+                    });
+                    return result;
+                });
+                const initial = await surfaces();
+                assert(initial.shadows);
+                assert.equal(initial.bars.length, 25);
+                await page.locator('#btn-labels').click();
+                assert.deepEqual(await surfaces(), initial);
                 await page.locator('#btn-instrument').click();
+                assert.notDeepEqual((await surfaces()).bars, initial.bars);
                 assert.equal(await page.locator('#inst-label').textContent(), 'מטלופון');
                 assert.equal(await page.locator('#world-picker').isVisible(), false);
                 assert.equal(await page.locator('.studio-chrome .env-btn:visible').count(), 4);
@@ -307,7 +327,8 @@ test('desktop WebGL renders and updates the instrument', async () => {
                 await page.locator('#world-stage img[src$="sunset-wide.webp"]').waitFor({state: 'visible'});
                 await page.keyboard.press('a');
                 assert.equal(await page.evaluate(() => window.testStrikes.length), 1);
-            }, {url, setup: trackAudio, viewport: {width: 1280, height: 800}, browserInstance: webgl});
+            }, {url, setup: async page => { await trackAudio(page); await observeThree(page); },
+                viewport: {width: 1280, height: 800}, browserInstance: webgl});
         }
     } finally {
         await webgl.close();
