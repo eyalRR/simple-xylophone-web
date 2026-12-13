@@ -30,11 +30,17 @@ after(async () => {
     await sourceServer?.close();
 });
 
-async function inStudio(day, check, {url = server.url, zone = 'Asia/Jerusalem', viewport = {width: 390, height: 844}, setup, browserInstance = browser, touch = false} = {}) {
+// CI rasterizes WebGL on shared CPU runners. Allow Playwright's usual 30s
+// for frame-dependent actions there, leaving normal browser checks at 12s.
+function softwareView(browserInstance) {
+    return {browserInstance, timeout: process.env.CI ? 30_000 : 12_000};
+}
+
+async function inStudio(day, check, {url = server.url, zone = 'Asia/Jerusalem', viewport = {width: 390, height: 844}, setup, browserInstance = browser, touch = false, timeout = 12_000} = {}) {
     const context = await browserInstance.newContext({timezoneId: zone, viewport, hasTouch: touch, isMobile: touch});
     try {
         const page = await context.newPage();
-        page.setDefaultTimeout(12_000);
+        page.setDefaultTimeout(timeout);
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         page.on('response', response => { if (response.status() >= 400) errors.push(response.url()); });
@@ -328,7 +334,7 @@ test('desktop WebGL renders and updates the instrument', async () => {
                 await page.keyboard.press('a');
                 assert.equal(await page.evaluate(() => window.testStrikes.length), 1);
             }, {url, setup: async page => { await trackAudio(page); await observeThree(page); },
-                viewport: {width: 1280, height: 800}, browserInstance: webgl});
+                viewport: {width: 1280, height: 800}, ...softwareView(webgl)});
         }
     } finally {
         await webgl.close();
@@ -453,7 +459,7 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
                 assert.equal(await library.getAttribute('aria-label'), 'ההקלטות שלי');
                 await library.tap();
                 assert.equal(await page.locator('#record-dialog .rec-play').count(), 1);
-            }, {url, viewport, browserInstance: webgl, touch: true, setup: observeThree});
+            }, {url, viewport, ...softwareView(webgl), touch: true, setup: observeThree});
         }
     } finally {
         await webgl.close();
@@ -508,7 +514,7 @@ test('portrait 3D plays both octaves and reverses the shutters across a rotation
             assert.equal(await page.locator('#instrument-area').isVisible(), false);
             await page.keyboard.press('Escape');
             assert.equal(await page.locator('#instrument-area').isVisible(), true);
-        }, {browserInstance: webgl, touch: true, setup: observeThree});
+        }, {...softwareView(webgl), touch: true, setup: observeThree});
     } finally {
         await webgl.close();
     }
@@ -561,7 +567,7 @@ test('short landscape recovers 3D after resizing, rotating and toggling fullscre
         }, {
             url: sourceServer.url + '?layout=1',
             viewport: {width: 844, height: 170},
-            browserInstance: webgl,
+            ...softwareView(webgl),
             touch: true,
         });
     } finally {
