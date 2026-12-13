@@ -46,7 +46,7 @@ export function createCompactView(container, strike) {
         compact.dataset.material=instrument;
         for (const note of NOTES) {
             const button = compactButtons.get(note.id);
-            if (button) button.textContent = labelMode === 'off' ? '' : (labelMode === 'he' ? note.he : note.en).replace('#','♯');
+            if (button) button.textContent = labelMode === 'off' ? '' : (labelMode === 'he' ? note.he : note.id).replace('#','♯');
         }
     }
     function flash(id) {
