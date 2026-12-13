@@ -190,27 +190,19 @@ test('calm shortcut, sound restoration and recording guard', () =>
         assert.equal(await page.locator('#calm-sound svg').count(), 1);
     }));
 
-test('bamboo valley loads over HTTP and from the offline package', async () => {
-    const webgl = await chromium.launch({
-        channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
-        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-    });
-    try {
-        for (const url of [server.url, pathToFileURL(resolve('dist/index.html')).href]) {
-            await inStudio(ordinaryDay, async page => {
-                for (const key of 'agda') await page.keyboard.press(key);
-                await page.locator('#valley canvas').waitFor({state: 'visible'});
-                const stop = page.locator('.calm-stops button').last();
-                await stop.click();
-                assert.equal(await stop.getAttribute('aria-pressed'), 'true');
-                await page.locator('#calm-exit').click();
-                assert.equal(await page.locator('#valley canvas').count(), 0);
-            }, {url, browserInstance: webgl});
-        }
-    } finally {
-        await webgl.close();
-    }
-});
+test('calm mode keeps the selected landscape in the offline package', () =>
+    inStudio(ordinaryDay, async page => {
+        await page.locator('#world-picker').click();
+        await page.locator('#world-dialog [data-env=sunset]').click();
+        const backdrop = page.locator('#world-stage img[src*="sunset-"]');
+        await backdrop.waitFor({state: 'visible'});
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#instrument-area').waitFor({state: 'hidden'});
+        assert(await backdrop.isVisible());
+        assert.equal(await page.locator('#calm canvas, .calm-stops').count(), 0);
+        await page.locator('#calm-exit').click();
+        assert(await page.locator('#instrument-area').isVisible());
+    }, {url: pathToFileURL(resolve('dist/index.html')).href}));
 
 test('old recording uses selected timbre and switches on future strikes', () =>
     inStudio(ordinaryDay, async page => {

@@ -34,11 +34,10 @@ export function initWorlds(stage) {
         }
         animation=requestAnimationFrame(tick);
     }
-    let paused = false;
     function scheduleMotion() {
         cancelAnimationFrame(animation);
         lastFrame=performance.now();
-        if (!paused && !quiet.matches && !document.hidden && motion) animation=requestAnimationFrame(tick);
+        if (!quiet.matches && !document.hidden && motion) animation=requestAnimationFrame(tick);
         else if (motion) paintMotion();
     }
     const narrowView = '(max-aspect-ratio: 2/3)';
@@ -94,5 +93,5 @@ export function initWorlds(stage) {
         paintMotion();
     }
 
-    return {setWorld, pauseMotion(value) { paused = value; scheduleMotion(); }};
+    return {setWorld};
 }

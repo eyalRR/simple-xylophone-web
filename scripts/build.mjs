@@ -23,15 +23,6 @@ try {
     for (const path of ['assets', 'vendor']) {
         await cp(join(root, path), join(staging, path), {recursive: true});
     }
-    // Direct file launches cannot fetch the GLB through the browser loader.
-    const lakeTextures = {};
-    for (const name of ['bamboo-lake.webp', 'bamboo-grove.webp', 'bamboo-bank.glb']) {
-        const data = await readFile(join(root, 'assets/landscapes', name));
-        const model = name.endsWith('.glb');
-        lakeTextures[model ? 'bank' : name.split('.')[0]] =
-            'data:' + (model ? 'model/gltf-binary' : 'image/webp') + ';base64,' + data.toString('base64');
-    }
-    await writeFile(join(staging, 'lake-textures.js'), 'window.lakeTextures = ' + JSON.stringify(lakeTextures) + ';');
     await rm(output, {recursive: true, force: true});
     await rename(staging, output);
 } finally {

@@ -1,11 +1,5 @@
 # Asset attribution
 
-## Calm mode
-
-The bamboo lake and transparent grove textures were generated for this project with OpenAI image generation. The lake uses the existing bamboo landscape as a visual reference.
-
-The bamboo bank mesh was modeled in Blender for this project. The GLTFLoader is from Three.js r128, covered by the [Three.js MIT license](../vendor/three-LICENSE).
-
 ## Audio recordings
 
 The nature recordings are shipped locally. They are the loop edits distributed by [Blanket](https://github.com/rafaelmardojai/blanket/blob/0555c2f8df2c3e250279703e79cecf9c349fd7db/SOUNDS_LICENSING.md), levelled and transcoded to MP3 for this app.

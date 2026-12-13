@@ -32,7 +32,7 @@ const instrument = initInstrument({
 });
 const recorder = initRecorder({audio, transport, animateNote: instrument.animateNote});
 
-const calm = initCalm({instrument, transport, worlds, setAmbience, getWorld: () => worldKey, hasSound: () => ambienceEnabled});
+const calm = initCalm({instrument, transport, setAmbience, hasSound: () => ambienceEnabled});
 document.getElementById('calm-sound').append(ambienceButton.querySelector('svg').cloneNode(true));
 
 function setAmbience(enabled) {

@@ -21,10 +21,6 @@ For phone layout checks, add `?layout=1` to the preview URL. In landscape the ov
 - Run `npm run import:midi -- path/to/melody.mid 0 0 120` to convert one MIDI track to the catalog format. The optional arguments are the zero-based track index, transposition in semitones, and BPM. The instrument supports C4 through C6. Review the excerpt and record the source, the contributor credits, and the distribution terms in [ATTRIBUTIONS.md](assets/ATTRIBUTIONS.md).
 - Run `npm run generate:landscapes` after changing the landscape painters. The generator renders wide, tall, and thumbnail WebPs into `assets/landscapes/`. To inspect a generation before replacing the assets, pass a separate directory with `npm run generate:landscapes -- path/to/output`. Check both landscape and portrait framing.
 
-## Bamboo valley
-
-Keep the Blender project and reference image locally in `design/`. The browser loads the exported GLB (with named West and East nodes) and two WebP textures from `assets/landscapes/`. The build generates a matching offline copy in `dist/lake-textures.js`. Blender is only needed to edit or re-export the model.
-
 ## Release checklist
 
 1. Run the build and both test suites. Open the generated app over HTTP and directly from disk.

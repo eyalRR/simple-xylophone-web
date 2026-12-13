@@ -1,5 +1,4 @@
-.calm-tools,
-.calm-stops {
+.calm-tools {
   background: var(--studio-glass-fill, #f4fff0a6);
   border: 1px solid var(--studio-glass-border, #ffffffb8);
   -webkit-backdrop-filter: var(--studio-glass-blur, blur(14px));
@@ -7,8 +6,7 @@
   border-radius: 16px;
   color: var(--ink);
 }
-#calm,
-#valley {
+#calm {
   position: fixed;
   inset: 0;
 }
@@ -16,19 +14,7 @@
   z-index: 40;
   touch-action: none;
 }
-#valley {
-  cursor: grab;
-}
-#valley:active {
-  cursor: grabbing;
-}
-#valley canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.calm-tools,
-.calm-stops {
+.calm-tools {
   display: flex;
   align-items: center;
   gap: 3px;
@@ -40,12 +26,6 @@
   top: max(12px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
   z-index: 1;
-}
-.calm-stops {
-  bottom: max(12px, env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translate(-50%);
-  white-space: nowrap;
 }
 #calm button {
   display: grid;
@@ -80,17 +60,6 @@
 .relaxing #instrument-area.departed {
   display: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-  #valley {
-    animation: reveal-valley 1.2s ease-out;
-  }
-  @keyframes reveal-valley {
-    0% {
-      opacity: 0;
-    }
-  }
-}
-
 #calm-hint {
   display: flex;
   align-items: center;
