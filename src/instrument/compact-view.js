@@ -1,3 +1,4 @@
+import {barPose, casingPose, ease} from './fold.js';
 import {NOTES} from './notes.js';
 
 export function createCompactView(container, strike) {
@@ -54,6 +55,23 @@ export function createCompactView(container, strike) {
         if (button && compact.offsetWidth) button.animate([{filter:'brightness(1.35)',transform:'translateY(2px)'},{filter:'brightness(1)',transform:'translateY(0)'}],{duration:220});
     }
 
+    function setFold(time) {
+        if (!compact.offsetWidth && time) return;
+        const {separate, travel} = casingPose(time);
+        const cover = ease(time, 2.55, 3.45);
+        for (const [index, rack] of [...compact.children].entries()) {
+            const direction = index ? 1 : -1;
+            rack.style.transform = time ? 'translateY(' + direction * (separate * 4 + travel * 104) + 'dvh)' : '';
+            rack.style.setProperty('--cover', String(cover));
+        }
+        for (const note of NOTES) {
+            const {roll, highlight} = barPose(note, time);
+            const button = compactButtons.get(note.id);
+            button.style.transform = time ? 'perspective(260px) rotateY(' + roll * 85 + 'deg)' : '';
+            button.style.filter = highlight ? 'brightness(' + (1 + highlight * .45) + ')' : '';
+        }
+    }
+
     mount();
-    return {update, flash};
+    return {update, flash, setFold};
 }

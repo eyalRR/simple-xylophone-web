@@ -85,8 +85,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #176866; outline-
 .compact-bar.sharp { z-index:1; width:9.2%; margin-left:1.25%; background:linear-gradient(95deg,#625647,#49463c); color:#fff5df; font-weight:650; font-size:clamp(12px,3.5vw,15px); }
 .compact-instrument[data-material="metallophone"] .compact-bar:not(.sharp) {background:linear-gradient(115deg,#e8e5d5,#c6c7bb,#f0ecda);}
 @media (orientation:portrait) {
-    #canvas-container { display:none; }
-    .compact-instrument { display:grid; position:fixed; top:52%; left:50%; transform:translate(-50%,-50%); width:min(95vw,620px); z-index:2; gap:12px; direction:ltr; touch-action:none; }
+    .compact-only .compact-instrument { display:grid; position:fixed; top:52%; left:50%; transform:translate(-50%,-50%); width:min(95vw,620px); z-index:2; gap:12px; direction:ltr; touch-action:none; }
     body .recorder-tools { bottom:calc(max(10px, env(safe-area-inset-bottom)) + 75px); left:50%; transform:translateX(-50%); }
 }
 

@@ -436,6 +436,60 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
     }
 });
 
+test('portrait 3D plays both octaves and reverses the shutters across a rotation', async () => {
+    const webgl = await chromium.launch({
+        channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
+        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    });
+    try {
+        await inStudio(ordinaryDay, async page => {
+            await page.waitForFunction(() => window.testInstrument?.camera.isOrthographicCamera);
+            const keys = await page.evaluate(() => {
+                const {scene, camera} = window.testInstrument;
+                const rect = document.querySelector('#canvas-container canvas').getBoundingClientRect();
+                const points = [];
+                scene.traverse(bar => {
+                    if (!bar.userData.playableBar) return;
+                    const v = new THREE.Vector3(0, .11, bar.geometry.parameters.depth * .23);
+                    bar.localToWorld(v).project(camera);
+                    points.push({id: bar.parent.name, x: rect.left + rect.width * (1 + v.x) / 2,
+                        y: rect.top + rect.height * (1 - v.y) / 2});
+                });
+                return points;
+            });
+            assert.equal(keys.length, 25);
+            assert(keys[0].y > keys[7].y);
+            assert(keys[14].x - keys[7].x > 390 * .82);
+            await page.locator('#record-toggle').tap();
+            for (const key of keys) await page.touchscreen.tap(key.x, key.y);
+            await page.locator('#record-toggle').tap();
+            assert.deepEqual(await page.evaluate(prefix => {
+                const key = Object.keys(localStorage).find(item => item.startsWith(prefix));
+                return JSON.parse(localStorage.getItem(key)).notes.map(note => note[1]);
+            }, prefix), keys.map(key => key.id));
+
+            for (const key of 'agda') await page.keyboard.press(key);
+            await page.waitForFunction(() =>
+                Math.abs(window.testInstrument.scene.getObjectByName('C#4').rotation.z) > .8);
+            assert.equal(await page.locator('#instrument-area').evaluate(el => getComputedStyle(el).opacity), '1');
+            await page.setViewportSize({width: 844, height: 390});
+            await page.keyboard.press('Escape');
+            await page.waitForFunction(() => {
+                const {scene, camera} = window.testInstrument;
+                return camera.isPerspectiveCamera && !document.getElementById('instrument-area').inert &&
+                    scene.getObjectByName('C#4').rotation.z === 0;
+            });
+            await page.emulateMedia({reducedMotion: 'reduce'});
+            for (const key of 'agda') await page.keyboard.press(key);
+            assert.equal(await page.locator('#instrument-area').isVisible(), false);
+            await page.keyboard.press('Escape');
+            assert.equal(await page.locator('#instrument-area').isVisible(), true);
+        }, {browserInstance: webgl, touch: true, setup: observeThree});
+    } finally {
+        await webgl.close();
+    }
+});
+
 test('short landscape recovers 3D after resizing, rotating and toggling fullscreen', async () => {
     const webgl = await chromium.launch({
         channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
@@ -467,8 +521,8 @@ test('short landscape recovers 3D after resizing, rotating and toggling fullscre
             }, prefix), ['C4', 'C6']);
 
             await page.setViewportSize({width: 390, height: 844});
-            await canvas.waitFor({state: 'hidden'});
-            assert.equal(await keys.filter({visible: true}).count(), 25);
+            await canvas.waitFor({state: 'visible'});
+            assert.equal(await keys.filter({visible: true}).count(), 0);
             await page.setViewportSize({width: 844, height: 390});
             await canvas.waitFor({state: 'visible'});
             await page.locator('.layout-diagnostics').filter({hasText: '95.0% screen'}).waitFor();

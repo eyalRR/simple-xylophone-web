@@ -19,7 +19,10 @@ export function initInstrument({container, instrument, labelMode, onStrike, onGe
     bindKeyboard(strike);
 
     return {
-        liftBars: phase => three?.liftBars(phase),
+        setFold(time) {
+            three?.setFold(time);
+            compact.setFold(time);
+        },
         animateNote(note) {
             compact.flash(note.id);
             three?.animateNote(note.index);
