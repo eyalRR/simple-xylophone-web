@@ -167,7 +167,10 @@ test('the landscape picker shows the melody without an entry button', async () =
             const hint = page.locator('.studio-worlds #calm-hint');
             assert(await hint.isVisible());
             assert.equal(await hint.locator('strong').textContent(), 'דו · סול · מי · דו');
+            assert.equal(await hint.locator('bdi').textContent(), 'C4 G4 E4 C4');
+            assert.match(await hint.locator('.computer-keys').textContent(), /במקלדת המחשב/);
             const keys = await hint.locator('kbd').textContent();
+            assert.equal(keys, 'A G D A');
             assert.equal(await page.locator('.studio-worlds button').count(), 4);
             if (mobile) await page.keyboard.press('Escape');
             for (const key of keys.split(' ')) await page.keyboard.press(key.toLowerCase());

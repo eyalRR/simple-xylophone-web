@@ -98,7 +98,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
 
         // Note Label
         if (labelMode !== 'off') {
-            const text = (labelMode === 'he' ? note.he : note.en).replace('#','♯');
+            const text = (labelMode === 'he' ? note.he : note.id).replace('#','♯');
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.font = note.isSharp ? 'bold 78px Arial' : 'bold 112px Arial';
@@ -106,8 +106,10 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
                 ? '#28342c'
                 : 'rgba(255, 248, 236, 0.94)';
             ctx.fillText(text, 128, 265);
-            ctx.font = 'bold 48px Arial';
-            ctx.fillText(note.key.toUpperCase(), 128, 355);
+            if (labelMode === 'he') {
+                ctx.font = 'bold 48px Arial';
+                ctx.fillText(note.id.replace('#', '♯'), 128, 355);
+            }
         }
 
         const tex = new THREE.CanvasTexture(c);
