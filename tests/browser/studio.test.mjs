@@ -248,7 +248,17 @@ test('glass leaves the landscape image and button content opaque', () =>
         await image.evaluate(img => img.decode());
         const {x, y, width, height} = await image.boundingBox();
         const clip = {x: Math.round(x + width / 2) - 12, y: Math.round(y + height / 2) - 8, width: 24, height: 16};
-        const snapshot = () => page.screenshot({clip});
+        async function snapshot() {
+            const png = await page.screenshot({clip});
+            return page.evaluate(async encoded => {
+                const image = new Image();
+                image.src = 'data:image/png;base64,' + encoded;
+                await image.decode();
+                const context = document.createElement('canvas').getContext('2d');
+                context.drawImage(image, 0, 0);
+                return Array.from(context.getImageData(0, 0, image.width, image.height).data);
+            }, png.toString('base64'));
+        }
         const original = await snapshot();
         assert(await button.evaluate(element => {
             const layer = getComputedStyle(element, '::before');
@@ -259,7 +269,11 @@ test('glass leaves the landscape image and button content opaque', () =>
                 });
         }));
         await page.addStyleTag({content: '#world-picker::before { display: none }'});
-        assert((await snapshot()).equals(original), 'glass must not modify the thumbnail pixels');
+        // Chrome can round a channel one level differently even after restoring the same layer.
+        const plain = await snapshot();
+        assert.equal(plain.length, original.length);
+        assert(plain.every((value, i) => Math.abs(value - original[i]) <= 1),
+            'glass must preserve thumbnail colors within one 8-bit rounding step');
     }));
 
 test('desktop WebGL renders and updates the instrument', async () => {
