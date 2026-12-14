@@ -63,6 +63,7 @@ document.getElementById('btn-labels').addEventListener('click', () => {
     const order = ['he', 'en', 'off'];
     const labels = {he: 'דו-רה-מי', en: 'C-D-E', off: 'נקי'};
     labelMode = order[(order.indexOf(labelMode) + 1) % order.length];
+    document.getElementById('calm-hint').classList.toggle('pitch-names', labelMode === 'en');
     document.getElementById('labels-text').textContent = labels[labelMode];
     instrument.update(instrumentId, labelMode);
 });

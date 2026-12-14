@@ -61,57 +61,121 @@
   display: none;
 }
 #calm-hint {
-  display: flex;
+  display: grid;
+  grid-template-columns: 43px auto;
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px 9px;
+  gap: 1px 7px;
+  width: fit-content;
+  max-width: 100%;
   margin: 0;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--ink);
+  padding: 3px 9px;
+  border: 1px solid #ecd69999;
+  border-radius: 17px;
+  color: #f5dfac;
+  background:
+    radial-gradient(circle at 85% 38%, #e7bfff3d, transparent 14%),
+    radial-gradient(ellipse 32% 108% at 94% 92%, #458e9e91, transparent),
+    radial-gradient(ellipse 60% 160% at 18% 0, #68629755, transparent),
+    linear-gradient(115deg, #1b203bf2, #102937ed);
+  box-shadow: inset 0 1px 0 #fff9d324, 0 3px 10px #10183133;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font: 500 12px/1.35 "Segoe UI", Arial, sans-serif;
   text-align: center;
 }
+.constellation {
+  grid-row: 1 / span 2;
+  width: 43px;
+  pointer-events: none;
+  color: #f3d18c;
+}
+.constellation .orbit, .constellation .star-trail {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: .85;
+  opacity: .72;
+}
+.constellation .orbit { opacity: .36; stroke-width: .65; }
+.stars path { fill: currentColor; }
+.stars .lit {
+  fill: #fffceb;
+  stroke: #ffe6a1;
+  stroke-width: 1.6;
+  filter: drop-shadow(0 0 3px #ffc65e);
+}
+#calm-hint strong { font-size: 13px; color: #fffae9; white-space: nowrap; }
 #calm-hint bdi, #calm-hint kbd {
-  font: 650 13px/1.4 ui-monospace, monospace;
+  display: inline-block;
+  font: 600 11px/1.35 ui-monospace, monospace;
+  margin-inline-end: 4px;
   white-space: nowrap;
 }
-#calm-hint .computer-keys {
-  flex-basis: 100%;
-  font-size: 12px;
-}
+#calm-hint bdi { color: #fffae9; font-size: 12px; }
+#calm-hint:not(.pitch-names) bdi, #calm-hint.pitch-names strong { display: none; }
+#calm-hint .computer-keys { color: #d8dfec; }
 #calm-hint kbd {
-  display: inline-block;
-  padding: 1px 6px;
-  margin-inline-end: 4px;
-  border: 1px solid var(--edge);
+  padding: 0 5px;
+  border: 1px solid #b5cfe76b;
   border-radius: 5px;
-  background: #fff9;
-  font-size: 12px;
+  background: #0a132946;
+  color: white;
 }
 .studio-chrome #calm-hint {
   position: absolute;
   bottom: calc(100% + 9px);
   left: 50%;
   transform: translateX(-50%);
-  width: 326px;
-  padding: 5px 13px;
-  border-radius: 18px;
-  background: #fffff1c9;
+  width: 222px;
   pointer-events: none;
 }
-/* Keep the sky free by sharing the bottom row with the landscape picker. */
 @media (min-width: 940px) {
   .studio-chrome #calm-hint {
-    left: calc(100% + 16px);
+    left: calc(100% + 14px);
     bottom: 50%;
     transform: translateY(50%);
-    width: min(326px, 25vw);
   }
 }
-#world-dialog #calm-hint {
-  grid-column: 1 / -1;
-  margin-top: 4px;
+#world-dialog #calm-hint { width: 222px; grid-column: 1 / -1; justify-self: center; margin-top: 3px; }
+#world-picker .constellation { display: none; }
+#calm-hint .hint-touch {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+@media (pointer: coarse) {
+  #world-dialog #calm-hint .computer-keys { display: none; }
+  #world-dialog #calm-hint .hint-touch {
+    position: static;
+    clip-path: none;
+    width: auto;
+    height: auto;
+    color: #d8dfec;
+  }
+}
+/* Reuse the label's space while playing on a phone. Keep the image uncovered. */
+#world-picker { position: relative; }
+#world-picker.tracing :is(span, .world-chevron) { visibility: hidden; }
+#world-picker.tracing .constellation {
+  display: block;
+  position: absolute;
+  left: 7px;
+  width: 53px;
+  padding: 0 5px;
+  background: #182942;
+  border-radius: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stars path { transition: fill .16s, stroke-width .16s; }
+  .relaxing #calm-hint.complete, .relaxing #world-picker.tracing .constellation {
+    visibility: visible;
+    animation: trace-complete .42s ease-out forwards;
+  }
+  @keyframes trace-complete {
+    0%, 40% { opacity: 1; }
+    100% { opacity: 0; }
+  }
 }
 
 .compact-rack::after {

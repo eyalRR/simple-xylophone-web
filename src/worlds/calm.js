@@ -13,8 +13,24 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio }
         previousSound,
         frame,
         phase = 0;
+    const hint = document.getElementById('calm-hint');
+    const picker = document.getElementById('world-picker');
+    const chart = hint.querySelector('.constellation');
+    const compactChart = chart.cloneNode(true);
+    picker.append(compactChart);
+    const charts = [chart, compactChart].map(svg => svg.querySelectorAll('.stars path'));
+    let timeout;
+    function showProgress(count) {
+        picker.classList.toggle('tracing', count > 0);
+        hint.classList.toggle('complete', count === melody.length);
+        for (const stars of charts) {
+            stars.forEach((star, i) => star.classList.toggle('lit', i < count));
+        }
+    }
     function reset() {
+        clearTimeout(timeout);
         progress = 0;
+        showProgress(0);
     }
     function canEnter() {
         return (
@@ -27,15 +43,14 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio }
     function listen(note, separate) {
         if (!separate || !canEnter()) return reset();
         let now = performance.now();
-        if (now - started > 5e3 || melody[progress] !== note) {
-            reset();
-        }
+        if (progress && (now - started > 5000 || melody[progress] !== note)) reset();
+        if (melody[progress] !== note) return;
         if (!progress) {
             started = now;
+            timeout = setTimeout(reset, 5000);
         }
-        if (melody[progress] === note) {
-            progress++;
-        }
+        progress++;
+        showProgress(progress);
         if (progress === melody.length) {
             enter();
         }
@@ -69,7 +84,9 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio }
     }
     function enter() {
         if (root.hidden && record.dataset.mode !== 'capturing') {
-            reset();
+            clearTimeout(timeout);
+            progress = 0;
+            timeout = setTimeout(reset, 450);
             returnFocus = document.activeElement;
             previousSound = hasSound();
             transport.stop();
@@ -84,6 +101,7 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio }
     }
     function exit() {
         if (!root.hidden) {
+            reset();
             if (previousSound !== hasSound()) {
                 setAmbience(previousSound);
             }
