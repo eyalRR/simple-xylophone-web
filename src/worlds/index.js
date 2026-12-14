@@ -3,6 +3,7 @@ import {W, H, settings, viewport, paintWorldPreview, wildlife} from './artwork.j
 export function initWorlds(stage) {
     let activeKey = 'bamboo', requestedKey = activeKey;
     let landscape = stage.querySelector('picture');
+    let flightBand;
     let lastFrame = 0, elapsed = 0, animation;
     const motion = document.createElement('canvas');
     const quiet = matchMedia('(prefers-reduced-motion: reduce)');
@@ -23,7 +24,10 @@ export function initWorlds(stage) {
         ctx.clearRect(0, 0, motion.width, motion.height);
         ctx.save();
         ctx.setTransform(view.scale,0,0,view.scale,view.x,view.y);
-        wildlife(ctx,activeKey,elapsed,view.left,view.right);
+        // Convert CSS pixel limits to the landscape painter's coordinates.
+        const sceneY = y => (y * motion.height / stage.clientHeight - view.y) / view.scale;
+        const band = flightBand && {top: sceneY(flightBand.top), bottom: sceneY(flightBand.bottom)};
+        wildlife(ctx,activeKey,elapsed,view.left,view.right,band);
         ctx.restore();
     }
     function tick(time) {
@@ -93,5 +97,10 @@ export function initWorlds(stage) {
         paintMotion();
     }
 
-    return {setWorld};
+    function setFlightBand(band) {
+        flightBand = band;
+        paintMotion();
+    }
+
+    return {setWorld, setFlightBand};
 }

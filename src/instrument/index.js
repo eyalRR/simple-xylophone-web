@@ -4,7 +4,7 @@ import {createLayoutDiagnostics} from './layout-diagnostics.js';
 import {NOTES} from './notes.js';
 import {createThreeView} from './three-view.js';
 
-export function initInstrument({container, instrument, labelMode, onStrike, onGesture, unlockAudio}) {
+export function initInstrument({container, setFlightBand, instrument, labelMode, onStrike, onGesture, unlockAudio}) {
     function strike(index, separate = true) {
         if (container.parentElement.inert) return;
         onStrike(NOTES[index]);
@@ -13,7 +13,7 @@ export function initInstrument({container, instrument, labelMode, onStrike, onGe
 
     const compact = createCompactView(container, strike);
     const reportLayout = createLayoutDiagnostics(container.parentElement);
-    const three = createThreeView({THREE: globalThis.THREE, container, instrument, labelMode, strike, unlockAudio, reportLayout});
+    const three = createThreeView({THREE: globalThis.THREE, container, setFlightBand, instrument, labelMode, strike, unlockAudio, reportLayout});
     document.body.classList.toggle('compact-only', !three);
     compact.update(instrument, labelMode);
     bindKeyboard(strike);

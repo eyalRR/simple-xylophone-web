@@ -4,7 +4,7 @@ import {createFrame} from './frame.js';
 import {createMobileFramer, MIN_KEY_WIDTH} from './mobile-framing.js';
 import {NOTES} from './notes.js';
 
-export function createThreeView({THREE, container, instrument, labelMode, strike, unlockAudio, reportLayout}) {
+export function createThreeView({THREE, container, setFlightBand, instrument, labelMode, strike, unlockAudio, reportLayout}) {
     if (!THREE) return null;
 
     let renderer;
@@ -107,7 +107,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
             const compact = fit.keyWidth < MIN_KEY_WIDTH || h < 122;
             container.parentElement.classList.toggle('compact-fit', compact);
             reportLayout?.(compact ? undefined : fit.keyWidth * w, compact ? 'Compact' : '3D');
-            if (compact) return;
+            if (compact) { setFlightBand(null); return; }
             camLookAt.copy(fit.center);
             ({distance, pitch} = fit);
             camera.setViewOffset(w, h, w * fit.shiftX / 2, -h * fit.shiftY / 2, w, h);
@@ -120,8 +120,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
                 4.15 / (tangent * Math.max(.52, 1 - 280 / h)));
             pitch = THREE.MathUtils.degToRad(wide ? 44 : 52);
             camLookAt.set(0, wide ? -.1 : .15, wide ? -1.4 : -.9);
-            // Reserve space for the melody hint above the scenery picker.
-            camera.setViewOffset(w, h, 0, 57, w, h);
+            camera.clearViewOffset();
         }
 
         if (!portrait) travelExtent = (distance + 6) * tangent * aspect + 3;
@@ -129,6 +128,22 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
             camLookAt.z + Math.cos(pitch) * distance);
         camera.lookAt(camLookAt);
         camera.updateProjectionMatrix();
+        if (portrait || contained) {
+            setFlightBand(null);
+        } else {
+            camera.updateMatrixWorld();
+            const {top, bottom} = projectRestingFrame(camera, h);
+            const picker = document.querySelector('.studio-chrome .studio-worlds');
+            const hint = document.getElementById('calm-hint');
+            const dockTop = Math.min(picker?.getBoundingClientRect().top ?? h, hint.getBoundingClientRect().top);
+            // Restore the old low composition, stopping before the actual dock.
+            const shift = Math.min(.085 * h, dockTop - 12 - bottom);
+            camera.setViewOffset(w, h, 0, -shift, w, h);
+            setFlightBand({
+                top: document.querySelector('.studio-head').getBoundingClientRect().bottom + 8,
+                bottom: top + shift - 14,
+            });
+        }
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
         renderer.setSize(w, h, false);
@@ -437,6 +452,29 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
             renderer.render(scene, camera);
             if (malletAnim.active || bars.some(b => b.glow > .005 || b.vibPhase > .01 || Math.abs(b.velocity) > .001)) requestInstrumentFrame();
         }
+    }
+
+    // Snapshot the assembled instrument once. A resize during folding must
+    // not reframe the camera around moving parts or invisible touch targets.
+    const corners = [];
+    instrumentGroup.updateMatrixWorld(true);
+    instrumentGroup.traverse(mesh => {
+        if (!mesh.isMesh || mesh.material.visible === false || !mesh.visible) return;
+        mesh.geometry.computeBoundingBox();
+        const {min, max} = mesh.geometry.boundingBox;
+        for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) {
+            corners.push(new THREE.Vector3(x, y, z).applyMatrix4(mesh.matrixWorld));
+        }
+    });
+    function projectRestingFrame(camera, height) {
+        const point = new THREE.Vector3();
+        let top = Infinity, bottom = -Infinity;
+        for (const corner of corners) {
+            const y = (1 - point.copy(corner).project(camera).y) * height / 2;
+            top = Math.min(top, y);
+            bottom = Math.max(bottom, y);
+        }
+        return {top, bottom};
     }
 
     const frameMobile = createMobileFramer(THREE, instrumentGroup);

@@ -100,6 +100,15 @@
   background: #fffff1c9;
   pointer-events: none;
 }
+/* Keep the sky free by sharing the bottom row with the landscape picker. */
+@media (min-width: 940px) {
+  .studio-chrome #calm-hint {
+    left: calc(100% + 16px);
+    bottom: 50%;
+    transform: translateY(50%);
+    width: min(326px, 25vw);
+  }
+}
 #world-dialog #calm-hint {
   grid-column: 1 / -1;
   margin-top: 4px;
