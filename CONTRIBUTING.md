@@ -23,6 +23,8 @@ For phone layout checks, add `?layout=1` to the preview URL. In landscape the ov
 
 ## Release checklist
 
+For a release with new features, run `npm version minor --no-git-tag-version`. Use `patch` for fixes and `major` for a major redesign or a breaking change. The version script updates the label under the studio name. Commit `index.html`, `package.json` and `package-lock.json` together once per release.
+
 1. Run the build and both test suites. Open the generated app over HTTP and directly from disk.
 2. Review the changed images, sound, and song credits. Resolve any pending redistribution terms for the content included in the public release.
 3. Publish the contents of `dist/` at the existing hosted origin, keeping the `assets/` and `vendor/` paths intact. Check the deployed URL with an ordinary date and a supported holiday.
