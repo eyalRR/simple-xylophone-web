@@ -51,8 +51,9 @@ async function inStudio(day, check, {url = server.url, zone = 'Asia/Jerusalem', 
 for (const [day, title, label = 'היום'] of dateCases) {
     test('welcome on ' + day, () => inStudio(day, async page => {
         assert.equal(await page.locator('.compact-bar:visible').count(), 25);
-        assert.equal(await page.locator('#holiday-dialog').isVisible(), Boolean(title));
+        assert.equal(await page.locator('#holiday-dialog').isVisible(), false);
         assert.equal(await page.locator('#holiday-player').isVisible(), Boolean(title));
+        if (title) await page.locator('#holiday-picker').click();
         const choices = page.locator('#holiday-song-list label');
         assert.equal(await choices.count(), title ? 2 : 0);
         if (title) {
@@ -64,7 +65,7 @@ for (const [day, title, label = 'היום'] of dateCases) {
 
 test('welcome follows Jerusalem midnight in a different browser timezone', () =>
     inStudio('2027-04-19T21:30:00Z', async page => {
-        assert.equal(await page.locator('#holiday-dialog').isVisible(), true);
+        await page.locator('#holiday-picker').click();
         assert.match(await page.locator('#holiday-intro').textContent(), /^בעוד יומיים/);
     }, {zone: 'America/Los_Angeles'}));
 
@@ -83,7 +84,7 @@ async function trackAudio(page) {
             if (!buffers.has(this.buffer)) buffers.set(this.buffer, buffers.size);
             const nodes = [];
             for (let node = outputs.get(this); node && nodes.length < 4; node = outputs.get(node)) nodes.push(node);
-            window.testStrikes.push({buffer: buffers.get(this.buffer), nodes, at: args[0]});
+            window.testStrikes.push({buffer: buffers.get(this.buffer), nodes, at: args[0], context: this.context, time: performance.now()});
             return start.apply(this, args);
         };
     });
@@ -92,6 +93,7 @@ async function trackAudio(page) {
 test('holiday countdown, pause/resume, live timbre and same-holiday selection', () =>
     inStudio('2026-12-06', async page => {
         const picker = page.locator('#holiday-dialog');
+        await page.locator('#holiday-picker').click();
         await picker.locator('label').first().click();
         await picker.locator('[value=play]').click();
         const count = page.locator('#holiday-countdown');
@@ -144,7 +146,6 @@ test('physical keys play and record all pitches in English and Hebrew layouts', 
 
 test('recording and holiday playback hand off the transport in both directions', () =>
     inStudio('2026-12-06', async page => {
-        await page.locator('#holiday-dialog [value=cancel]').click();
         await page.locator('#record-toggle').click();
         await page.keyboard.press('a');
 
@@ -214,7 +215,7 @@ test('repository root loads the styled, playable app from a static subdirectory'
         [{width: 844, height: 390}, ordinaryDay],
     ]) {
         await inStudio(day, async page => {
-            if (day !== ordinaryDay) await page.locator('#holiday-dialog [value=cancel]').click();
+            if (day !== ordinaryDay) assert.equal(await page.locator('#holiday-dialog').isVisible(), false);
             else assert.equal(await page.locator('#holiday-player').isVisible(), false);
             assert.equal(await page.locator('#world-stage').evaluate(el => getComputedStyle(el).position), 'fixed');
             assert.equal(await page.locator('.compact-bar:visible').count(), 25);
@@ -231,7 +232,7 @@ test('repository root loads the styled, playable app from a static subdirectory'
 
 test('a missing Three.js script keeps touch play and the holiday welcome available', () =>
     inStudio('2026-12-06', async page => {
-        assert.equal(await page.locator('#holiday-dialog').isVisible(), true);
+        await page.locator('#holiday-picker').click();
         await page.locator('#holiday-dialog [value=cancel]').click();
         assert.equal(await page.locator('.compact-bar:visible').count(), 25);
         await page.locator('.compact-bar').first().click();
@@ -283,7 +284,7 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
         ];
         for (const [url, viewport, [safeLeft, safeRight] = [0, 0]] of layouts) {
             await inStudio('2026-12-06', async page => {
-                await page.locator('#holiday-dialog [value=cancel]').tap();
+                await page.locator('#holiday-play').tap();
                 await page.waitForFunction(() => window.testInstrument);
                 if (safeLeft || safeRight) {
                     await page.addStyleTag({content: `#instrument-area {
@@ -462,5 +463,42 @@ async function observeThree(page) {
             };
         };
         await route.fulfill({response, body: (await response.text()) + '\n;(' + hook.toString() + ')();'});
+    });
+}
+
+test('manual playing cancels the scheduled holiday song', () =>
+    inStudio('2026-12-06', async page => {
+        assert.equal(await page.locator('#holiday-play').getAttribute('data-state'), 'playing');
+        await page.keyboard.press('a');
+        assert.equal(await page.locator('#holiday-play').getAttribute('data-state'), 'idle');
+        await page.waitForTimeout(3400);
+        assert.equal(await page.evaluate(() => window.testStrikes.length), 1);
+    }, {setup: trackAudio}));
+
+for (const blocked of [false, true]) {
+    test('file holiday playback ' + (blocked ? 'waits for one tap when blocked' : 'starts automatically'), async () => {
+        const policy = blocked ? 'document-user-activation-required' : 'no-user-gesture-required';
+        const instance = await chromium.launch({
+            channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
+            args: ['--disable-webgl', '--autoplay-policy=' + policy],
+        });
+        try {
+            await inStudio('2026-12-12', async page => {
+                if (blocked) {
+                    // Avoid automation input while the browser decides whether to allow autoplay.
+                    await page.waitForTimeout(3800);
+                    assert.equal(await page.locator('#holiday-play').getAttribute('aria-label'), 'נגן עכשיו את שיר החג');
+                    assert.equal(await page.evaluate(() => window.testStrikes.length), 0);
+                    await page.locator('#holiday-play').click();
+                }
+                await page.waitForFunction(() => window.testStrikes.some(({context, at}) =>
+                    context.state === 'running' && context.currentTime >= at));
+                const first = await page.evaluate(() => window.testStrikes[0].time);
+                assert(first >= 2900);
+                assert.equal(await page.locator('#holiday-countdown').isVisible(), false);
+            }, {url: pathToFileURL(resolve('dist/index.html')).href, browserInstance: instance, setup: trackAudio});
+        } finally {
+            await instance.close();
+        }
     });
 }

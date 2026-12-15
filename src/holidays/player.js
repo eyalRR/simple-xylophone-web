@@ -15,6 +15,8 @@ export function initHolidayPlayer({audio, transport, animateNote}) {
     let holiday;
     let current;
     let running = false;
+    let pending = false;
+    let needsTap = false;
     let session = 0;
     let timer;
     let output;
@@ -41,8 +43,10 @@ export function initHolidayPlayer({audio, transport, animateNote}) {
 
     function renderTransport() {
         player.hidden = !holiday;
-        play.dataset.state = running ? 'playing' : 'idle';
-        play.setAttribute('aria-label', running ? 'השהיית השיר' : current ? 'המשך השיר' : 'נגן שיר חג');
+        play.dataset.state = pending || running ? 'playing' : 'idle';
+        play.setAttribute('aria-label', pending || running ? 'השהיית השיר' : current ? 'המשך השיר' : 'נגן שיר חג');
+        player.querySelector('.picker-caption').textContent = needsTap ? 'לחצו ▶ לנגינה' : 'שיר החג';
+        if (needsTap) play.setAttribute('aria-label', 'נגן עכשיו את שיר החג');
         play.title = play.getAttribute('aria-label');
         status.textContent = current?.song.title ?? (holiday ? (HOLIDAY_SONGS[holiday.id].songs.find(song => song.id === list.querySelector('input:checked')?.value)?.title ?? 'שירי ' + HOLIDAY_SONGS[holiday.id].label) : '');
     }
@@ -58,6 +62,7 @@ export function initHolidayPlayer({audio, transport, animateNote}) {
     function pause() {
         if (running && origin !== undefined) offset = Math.max(0, audio.currentTime - origin);
         session++;
+        pending = false;
         running = false;
         transport.release('holiday');
         origin = undefined;
@@ -70,21 +75,41 @@ export function initHolidayPlayer({audio, transport, animateNote}) {
 
     function reset() {
         pause();
+        needsTap = false;
         current = null;
         offset = 0;
         renderTransport();
     }
 
-    async function resume() {
+    function waitForTap() {
+        // The initial delay has already elapsed. Play immediately on the next explicit request.
+        needsTap = true;
+        pause();
+        offset = 3;
+    }
+
+    async function resume(automatic = false) {
         if (!current || running) return;
         const token = ++session;
         const {events, song} = current;
+        needsTap = false;
         running = true;
         transport.claim('holiday', pause);
         renderTransport();
         try {
-            await audio.resume();
+            if (automatic) {
+                // A blocked resume can stay pending until the next gesture. Never start a stale song.
+                const allowed = await Promise.race([
+                    audio.resume().then(() => true),
+                    new Promise(resolve => setTimeout(() => resolve(false), 300)),
+                ]);
+                if (token !== session) return;
+                if (!allowed) return waitForTap();
+                pending = false;
+                offset = 3;
+            } else await audio.resume();
         } catch {
+            if (automatic && token === session) return waitForTap();
             if (token === session) {
                 pause();
                 status.textContent = 'האודיו אינו זמין';
@@ -126,7 +151,7 @@ export function initHolidayPlayer({audio, transport, animateNote}) {
         tick();
     }
 
-    function start(song) {
+    function start(song, automatic = false) {
         reset();
         const beatLength = 60 / song.bpm;
         const events = song.notes.map(([pitch, beat, duration, velocity]) => ({
@@ -134,7 +159,13 @@ export function initHolidayPlayer({audio, transport, animateNote}) {
             duration: Math.max(0.05, duration * beatLength), velocity,
         }));
         current = {song, events, end: Math.max(...events.map(note => note.time + note.duration))};
-        void resume();
+        if (!automatic) return void resume();
+        pending = true;
+        transport.claim('holiday', pause);
+        renderTransport();
+        timer = setTimeout(() => {
+            if (!refreshCalendar() && !document.hidden) void resume(true);
+        }, 3000);
     }
 
     function openPicker() {
@@ -169,14 +200,13 @@ export function initHolidayPlayer({audio, transport, animateNote}) {
         list.querySelector('input:checked')?.focus({preventScroll: true});
     }
 
-    function refreshCalendar(showOnChange = false) {
+    function refreshCalendar() {
         const next = findHoliday();
         const changed = next?.id !== holiday?.id;
         holiday = next;
         if (changed) {
             reset();
             if (dialog.open) dialog.close();
-            if (showOnChange && !document.hidden) openPicker();
         }
         renderTransport();
         return changed;
@@ -185,7 +215,7 @@ export function initHolidayPlayer({audio, transport, animateNote}) {
     dialog.querySelector('form').addEventListener('submit', event => {
         if (event.submitter?.value !== 'play') return;
         event.preventDefault();
-        if (refreshCalendar(true) || !holiday) return;
+        if (refreshCalendar() || !holiday) return;
         const id = list.querySelector('input:checked')?.value;
         const song = HOLIDAY_SONGS[holiday.id].songs.find(item => item.id === id);
         if (song) {
@@ -194,14 +224,14 @@ export function initHolidayPlayer({audio, transport, animateNote}) {
         }
     });
     document.getElementById('holiday-picker').addEventListener('click', () => {
-        if (refreshCalendar(true) || !holiday) return;
+        if (refreshCalendar() || !holiday) return;
         reset();
         openPicker();
     });
     dialog.addEventListener('close', renderTransport);
     play.addEventListener('click', () => {
-        if (refreshCalendar(true)) return;
-        if (running) pause();
+        if (refreshCalendar()) return;
+        if (pending || running) pause();
         else if (current) void resume();
         else if (holiday) {
             const id = list.querySelector('input:checked')?.value;
@@ -210,10 +240,17 @@ export function initHolidayPlayer({audio, transport, animateNote}) {
         }
     });
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden && running) pause();
-        if (!document.hidden) refreshCalendar(true);
+        if (document.hidden && (pending || running)) pause();
+        if (!document.hidden) refreshCalendar();
     });
-    setInterval(() => { if (!document.hidden) refreshCalendar(true); }, 60_000);
+    setInterval(() => { if (!document.hidden) refreshCalendar(); }, 60_000);
     refreshCalendar();
-    openPicker();
+    function scheduleWelcome() {
+        if (document.hidden) return;
+        document.removeEventListener('visibilitychange', scheduleWelcome);
+        if (holiday) start(pickHolidaySong(holiday.id), true);
+    }
+    if (document.hidden) document.addEventListener('visibilitychange', scheduleWelcome);
+    else scheduleWelcome();
+    return {cancelAutoplay() { if (pending) pause(); }};
 }
