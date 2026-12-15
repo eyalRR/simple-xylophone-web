@@ -160,6 +160,54 @@ test('recording and holiday playback hand off the transport in both directions',
         assert.equal(await page.locator('#record-toggle').getAttribute('data-mode'), 'capturing');
     }));
 
+test('the landscape picker shows the melody without an entry button', async () => {
+    for (const viewport of [{width: 390, height: 844}, {width: 1280, height: 800}]) {
+        await inStudio(ordinaryDay, async page => {
+            const mobile = viewport.width < 760;
+            if (mobile) await page.locator('#world-picker').click();
+            const hint = page.locator('.studio-worlds #calm-hint');
+            assert(await hint.isVisible());
+            assert.equal(await hint.locator('strong').textContent(), 'דו · סול · מי · דו');
+            assert.equal(await hint.locator('bdi').textContent(), 'C4 G4 E4 C4');
+            assert.match(await hint.locator('.computer-keys').textContent(), /במקלדת המחשב/);
+            const keys = await hint.locator('kbd').textContent();
+            assert.equal(keys, 'A G D A');
+            assert.equal(await page.locator('.studio-worlds button').count(), 4);
+            if (mobile) await page.keyboard.press('Escape');
+            for (const key of keys.split(' ')) await page.keyboard.press(key.toLowerCase());
+            assert(await page.locator('#calm-exit').isVisible());
+        }, {viewport});
+    }
+});
+
+test('calm shortcut, sound restoration and recording guard', () =>
+    inStudio(ordinaryDay, async page => {
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#calm-exit').waitFor({state: 'visible'});
+        await page.locator('#calm-sound').click();
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('#btn-ambience').getAttribute('aria-pressed'), 'false');
+        await page.locator('#record-toggle').click();
+        for (const key of 'agda') await page.keyboard.press(key);
+        assert.equal(await page.locator('#calm').isVisible(), false);
+        assert.equal(await page.locator('#calm-enter, #calm details').count(), 0);
+        assert.equal(await page.locator('#calm-sound svg').count(), 1);
+    }));
+
+test('calm mode keeps the selected landscape in the offline package', () =>
+    inStudio(ordinaryDay, async page => {
+        await page.locator('#world-picker').click();
+        await page.locator('#world-dialog [data-env=sunset]').click();
+        const backdrop = page.locator('#world-stage img[src*="sunset-"]');
+        await backdrop.waitFor({state: 'visible'});
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#instrument-area').waitFor({state: 'hidden'});
+        assert(await backdrop.isVisible());
+        assert.equal(await page.locator('#calm canvas, .calm-stops').count(), 0);
+        await page.locator('#calm-exit').click();
+        assert(await page.locator('#instrument-area').isVisible());
+    }, {url: pathToFileURL(resolve('dist/index.html')).href}));
+
 test('old recording uses selected timbre and switches on future strikes', () =>
     inStudio(ordinaryDay, async page => {
         await page.keyboard.press('a');

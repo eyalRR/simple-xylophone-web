@@ -1,3 +1,4 @@
+import {initCalm} from './worlds/calm.js';
 import {SoundEngine} from './audio/sound-engine.js';
 import {toggleFullscreenLandscape} from './fullscreen.js';
 import {initHolidayPlayer} from './holidays/player.js';
@@ -29,12 +30,17 @@ const instrument = initInstrument({
         audio.playNote(note.freq, note.pan);
         instrument.animateNote(note);
     },
+    onGesture: (id, separate) => calm.listen(id, separate),
     unlockAudio: () => { void audio.resume().catch(() => {}); },
 });
 const recorder = initRecorder({audio, transport, animateNote: instrument.animateNote});
 
+const calm = initCalm({instrument, transport, setAmbience, hasSound: () => ambienceEnabled});
+document.getElementById('calm-sound').append(ambienceButton.querySelector('svg').cloneNode(true));
+
 function setAmbience(enabled) {
     ambienceEnabled = enabled;
+    document.getElementById('calm-sound').setAttribute('aria-pressed', String(enabled));
     ambienceButton.setAttribute('aria-pressed', String(enabled));
     audio.setAmbience(worldKey, enabled, () => setAmbience(false));
 }

@@ -96,7 +96,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
 
         // Note Label
         if (labelMode !== 'off') {
-            const text = (labelMode === 'he' ? note.he : note.en).replace('#','♯');
+            const text = (labelMode === 'he' ? note.he : note.id).replace('#','♯');
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.font = note.isSharp ? 'bold 78px Arial' : 'bold 112px Arial';
@@ -104,8 +104,10 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
                 ? '#28342c'
                 : 'rgba(255, 248, 236, 0.94)';
             ctx.fillText(text, 128, 265);
-            ctx.font = 'bold 48px Arial';
-            ctx.fillText(note.key.toUpperCase(), 128, 355);
+            if (labelMode === 'he') {
+                ctx.font = 'bold 48px Arial';
+                ctx.fillText(note.id.replace('#', '♯'), 128, 355);
+            }
         }
 
         const tex = new THREE.CanvasTexture(c);
@@ -503,7 +505,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
         unlockAudio();
         const idx = hitTestBar(e.clientX, e.clientY);
         activePointers.set(e.pointerId, idx);
-        if (idx !== -1) strike(idx);
+        if (idx !== -1) strike(idx, activePointers.size === 1);
     }, { passive: false });
 
     domEl.addEventListener('pointermove', (e) => {
@@ -513,7 +515,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
         const prev = activePointers.get(e.pointerId);
         if (idx !== prev) {
             activePointers.set(e.pointerId, idx);
-            if (idx !== -1) strike(idx);
+            if (idx !== -1) strike(idx, false);
         }
     }, { passive: false });
 
@@ -593,5 +595,14 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
     stand.scale.y = 1;
     new ResizeObserver(updateViewport).observe(container);
 
-    return {animateNote, refreshBarMaterials, setTheme, updateViewport};
+    function liftBars(phase) {
+        for (const bar of bars) {
+            const rise = Math.max(0, phase * 1.6 - bar.note.posIndex * .04);
+            bar.group.position.y = bar.baseY + bar.yOffset + rise * rise * 2;
+            bar.group.rotation.z = rise * .24;
+        }
+        requestInstrumentFrame();
+    }
+
+    return {liftBars, animateNote, refreshBarMaterials, setTheme, updateViewport};
 }

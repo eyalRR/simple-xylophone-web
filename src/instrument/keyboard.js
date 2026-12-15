@@ -9,6 +9,9 @@ export function bindKeyboard(strike) {
         physicalKeys.set(code, index);
     }
 
+    const held = new Set();
+    window.addEventListener('keyup', event => held.delete(event.code));
+    window.addEventListener('blur', () => held.clear());
     window.addEventListener('keydown', (e) => {
         if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey ||
             document.querySelector('dialog[open]') || e.target.isContentEditable ||
@@ -16,6 +19,7 @@ export function bindKeyboard(strike) {
         const index = physicalKeys.get(e.code) ?? keyMap.get(e.key.toLowerCase());
         if (index === undefined) return;
         e.preventDefault();
-        strike(index);
+        held.add(e.code);
+        strike(index, held.size === 1);
     });
 }

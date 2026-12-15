@@ -30,7 +30,7 @@ export function createCompactView(container, strike) {
         const pressed = new Map();
         function strikeAt(event) {
             const button = document.elementFromPoint(event.clientX,event.clientY)?.closest('.compact-bar');
-            if (button && pressed.get(event.pointerId) !== button) strike(Number(button.dataset.index));
+            if (button && pressed.get(event.pointerId) !== button) strike(Number(button.dataset.index), event.type === 'pointerdown' && !pressed.size);
             pressed.set(event.pointerId,button);
         }
         compact.addEventListener('pointerdown',event=>{
@@ -46,7 +46,7 @@ export function createCompactView(container, strike) {
         compact.dataset.material=instrument;
         for (const note of NOTES) {
             const button = compactButtons.get(note.id);
-            if (button) button.textContent = labelMode === 'off' ? '' : (labelMode === 'he' ? note.he : note.en).replace('#','♯');
+            if (button) button.textContent = labelMode === 'off' ? '' : (labelMode === 'he' ? note.he : note.id).replace('#','♯');
         }
     }
     function flash(id) {

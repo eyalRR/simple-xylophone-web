@@ -49,15 +49,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid #176866; outline-
 .env-btn span { position:absolute; inset:auto 0 0; padding:10px 3px 4px; color:white; font-size:13px; font-weight:700; line-height:1.15; text-shadow:0 1px 3px #142b22; background:linear-gradient(transparent,#1e3933b5); }
 .env-btn.active { border-color:#345644; outline:1px solid #345644; }
 .env-btn.active::after { content:"✓"; position:absolute; top:3px; inset-inline-start:3px; color:#254636; background:#ffffee; border-radius:50%; width:15px; line-height:15px; font-size:11px; font-weight:800; }
-.play-hint { position:absolute; bottom:calc(max(15px, env(safe-area-inset-bottom)) + 92px); left:50%; transform:translateX(-50%); font-size:13px; font-weight:600; background:#fffcedde; padding:5px 13px; color:#354f3e; border-radius:20px; pointer-events:none; z-index:4; white-space:nowrap; }
 @media (max-width: 930px) and (orientation:landscape) {
-    .play-hint { display:none; } .studio-head { padding-block:6px; }
+    .studio-head { padding-block:6px; }
 }
 @media (orientation:portrait) {
     .studio-head { padding:8px 10px; gap:3px; } .brand { gap:4px; } .brand-mark { transform:rotate(-11deg) scale(.84); width:31px; }
     .head-tools, .instrument-tools { gap:1px; } .instrument-tools { padding-inline-end:3px; }
     .tool { gap:3px; padding:3px 5px; min-width:33px; font-size:12px; }
-    .play-hint { display:none; }
 }
 @media (max-width:390px) { .tool #labels-text { display:none; } }
 @media (max-height:450px) and (orientation:landscape) {
