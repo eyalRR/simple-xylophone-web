@@ -526,7 +526,15 @@
     }
 
 
-    function wildlife(c, key, seconds, left, right) {
+    // Vertical bounds include the full flapping cycle and the trailing birds.
+    const flightBounds = {bamboo: [188, 227], sunset: [196, 224], alpine: [226, 267], sakura: [269, 350]};
+    function flightShift(key, band) {
+        if (!band) return 0;
+        const [high, low] = flightBounds[key];
+        return Math.min(band.bottom - low, Math.max(0, band.top - high));
+    }
+
+    function wildlife(c, key, seconds, left, right, band) {
         const breeze = settings[key];
         const waterline = {bamboo:420, sunset:369, alpine:432, sakura:421}[key];
         const random = generator(breeze.seed + 22);
@@ -545,10 +553,11 @@
             const x = left + (right-left) * (.85 + .025 * Math.sin(seconds*.085));
             sailboat(c,x,390,seconds);
         }
+        const shift = flightShift(key, band);
         if (key === 'sakura') {
             for (let i=0; i<4; i++) {
                 const x=left+ (right-left)*(.25+.14*i) + Math.sin(seconds * .18+i)*38;
-                const y=287+i*15+Math.cos(seconds*.42+i*1.2)*12;
+                const y=shift+287+i*15+Math.cos(seconds*.42+i*1.2)*12;
                 const wing=2.3+Math.sin(seconds*4+i)*1.5;
                 oval(c,x-wing,y-1,wing,2.7,'#cf8a77',.5);
                 oval(c,x+wing,y-1,wing,2.7,'#edc08d',-.5);
@@ -558,7 +567,7 @@
             const count = key === 'alpine' ? 5 : 3;
             for (let i=0; i<count; i++) {
                 const x=left-70 + ((right-left+140)*.38 + seconds*(key==='sunset'?7:5.4)) % (right-left+140) - i*18;
-                const y=(key==='alpine'?240:211)+Math.sin(seconds*.37+i*.9)*3 + 7*Math.abs(i-1);
+                const y=shift+(key==='alpine'?240:211)+Math.sin(seconds*.37+i*.9)*3 + 7*Math.abs(i-1);
                 if (key === 'bamboo') {
                     heron(c,x-i*9,y,.9-i*.14,seconds*1.38-i*1.1);
                     continue;

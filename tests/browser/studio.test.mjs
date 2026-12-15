@@ -355,6 +355,26 @@ test('desktop WebGL renders and updates the instrument', async () => {
                     });
                     return result;
                 });
+                const framing = await page.evaluate(() => {
+                    const {scene, camera} = window.testInstrument;
+                    const hint = document.getElementById('calm-hint').getBoundingClientRect();
+                    const dock = document.querySelector('.studio-worlds').getBoundingClientRect();
+                    const vertex = new THREE.Vector3();
+                    let top = Infinity, bottom = -Infinity;
+                    scene.traverseVisible(mesh => {
+                        if (!mesh.isMesh || mesh.material.visible === false || mesh.material.transparent) return;
+                        const pos = mesh.geometry.attributes.position;
+                        for (let i = 0; i < pos.count; i++) {
+                            mesh.localToWorld(vertex.fromBufferAttribute(pos, i)).project(camera);
+                            const y = (1 - vertex.y) * innerHeight / 2;
+                            top = Math.min(top, y);
+                            bottom = Math.max(bottom, y);
+                        }
+                    });
+                    return {top, bottom, height: innerHeight, dock: dock.top, hint: hint.top};
+                });
+                assert(framing.top > framing.height * .38, 'keep the upper sky visible');
+                assert(framing.bottom + 8 < Math.min(framing.dock, framing.hint), 'keep the legs clear of controls');
                 const initial = await surfaces();
                 assert(initial.shadows);
                 assert.equal(initial.bars.length, 25);

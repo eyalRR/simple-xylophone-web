@@ -22,6 +22,7 @@ let ambienceEnabled = false;
 
 const instrument = initInstrument({
     container: document.getElementById('canvas-container'),
+    setFlightBand: worlds.setFlightBand,
     instrument: instrumentId,
     labelMode,
     onStrike(note) {
