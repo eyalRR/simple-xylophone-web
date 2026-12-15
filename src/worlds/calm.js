@@ -1,5 +1,7 @@
+import {OPEN_SECONDS, CLOSE_SECONDS} from '../instrument/fold.js';
+
 const melody = ['C4', 'G4', 'E4', 'C4'];
-export function initCalm({ instrument, transport, setAmbience, hasSound }) {
+export function initCalm({ instrument, transport, setAmbience, hasSound, audio }) {
     let root = document.getElementById('calm'),
         area = document.getElementById('instrument-area'),
         exitButton = document.getElementById('calm-exit'),
@@ -16,7 +18,7 @@ export function initCalm({ instrument, transport, setAmbience, hasSound }) {
     }
     function canEnter() {
         return (
-            root.hidden &&
+            root.hidden && !area.inert &&
             !document.hidden &&
             record.dataset.mode === 'idle' &&
             !document.querySelector('dialog[open]')
@@ -38,33 +40,30 @@ export function initCalm({ instrument, transport, setAmbience, hasSound }) {
             enter();
         }
     }
-    let bars = [...area.querySelectorAll('.compact-bar')];
     function transition(leaving) {
         cancelAnimationFrame(frame);
         area.classList.remove('departed');
-        let from = phase,
-            to = Number(leaving),
-            start = performance.now();
+        const from = phase;
+        const target = Number(leaving);
+        const start = performance.now();
+        const duration = (leaving ? OPEN_SECONDS : CLOSE_SECONDS) * 1000;
         function animate(now) {
-            let fraction = reducedMotion.matches ? 1 : Math.min(1, (now - start) / 1200);
-            phase = from + (to - from) * fraction;
-            area.style.opacity = String(1 - phase * phase);
-            instrument.liftBars(phase);
-            for (let bar of bars) {
-                let rise = Math.max(0, phase * 1.6 - Number(bar.dataset.index) * 0.025);
-                bar.style.transform = phase
-                    ? 'translateY(-' + rise * rise * 55 + 'px) rotate(' + rise * 12 + 'deg)'
-                    : '';
-            }
-            if (fraction < 1) {
-                frame = requestAnimationFrame(animate);
-            } else {
-                if (leaving) {
-                    area.classList.add('departed');
-                } else {
-                    area.style.opacity = '';
+            const delta = Math.max(0, now - start) / duration;
+            const previous = phase;
+            phase = reducedMotion.matches ? target :
+                leaving ? Math.min(1, from + delta) : Math.max(0, from - delta);
+            const time = phase * OPEN_SECONDS;
+            instrument.setFold(time);
+            if (!reducedMotion.matches && !document.hidden && Math.abs(previous - phase) < .16) {
+                for (const cue of [.74, 2.54, 3.43]) {
+                    if ((previous * OPEN_SECONDS < cue) !== (time < cue)) {
+                        audio.mechanicalClick(cue === .74);
+                    }
                 }
             }
+            if (phase !== target) frame = requestAnimationFrame(animate);
+            else if (leaving) area.classList.add('departed');
+            else area.inert = false;
         }
         animate(start);
     }
@@ -90,7 +89,6 @@ export function initCalm({ instrument, transport, setAmbience, hasSound }) {
             }
             root.hidden = true;
             document.body.classList.remove('relaxing');
-            area.inert = false;
             transition(false);
             instrument.resize();
             returnFocus?.focus({

@@ -169,6 +169,24 @@ export class SoundEngine {
         };
     }
 
+    mechanicalClick(latch) {
+        // Short, damped friction noise. Reuse the live context without waking suspended audio.
+        const ctx = this.ctx;
+        if (ctx?.state !== 'running') return;
+        const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * .084), ctx.sampleRate);
+        const samples = buffer.getChannelData(0);
+        let smoothed = 0;
+        for (let i = 0; i < samples.length; i++) {
+            const time = i / ctx.sampleRate;
+            smoothed += (Math.random() * 2 - 1 - smoothed) * (latch ? .52 : .17);
+            samples[i] = .095 * smoothed * Math.exp(-time * (latch ? 160 : 80));
+        }
+        const click = ctx.createBufferSource();
+        click.buffer = buffer;
+        click.connect(this.dryBus);
+        click.start();
+    }
+
     setInstrument(instrument) {
         this.instrument = instrument;
         if (!this.scoreVoices) return;

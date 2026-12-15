@@ -104,3 +104,15 @@
   grid-column: 1 / -1;
   margin-top: 4px;
 }
+
+.compact-rack::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  background: repeating-linear-gradient(#a57952 0 8px, #774f32 9px, #e2bf86 10px);
+  transform-origin: top;
+  transform: scaleY(var(--cover, 0));
+}

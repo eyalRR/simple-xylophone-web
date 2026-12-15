@@ -1,3 +1,5 @@
+import {barPose, casingPose, ease, halves} from './fold.js';
+import {createFrame} from './frame.js';
 import {createMobileFramer, MIN_KEY_WIDTH} from './mobile-framing.js';
 import {NOTES} from './notes.js';
 
@@ -126,7 +128,13 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
     }
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 140);
+    const wideCamera = new THREE.PerspectiveCamera(42, 1, .1, 140);
+    const tallCamera = new THREE.OrthographicCamera(-5, 5, 10, -10, .1, 160);
+    let camera = wideCamera;
+    let portrait = false;
+    let standHeight = 1;
+    let travelExtent = 20;
+    let foldTime = 0;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -169,32 +177,44 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
         // A longer lens preserves more of the size of the far row.
         const fov = contained ? 28 : (wide ? 40 : 48);
         const tangent = Math.tan(THREE.MathUtils.degToRad(fov) / 2);
+        portrait = matchMedia('(orientation: portrait)').matches;
+        camera = portrait ? tallCamera : wideCamera;
         camera.aspect = aspect;
         camera.fov = fov;
         let distance, pitch;
 
-        if (contained) {
+        if (portrait) {
+            container.parentElement.classList.remove('compact-fit');
+            const width = Math.max(8.5, 9.6 * aspect, 8.5 * w / 660);
+            const height = width / aspect;
+            Object.assign(camera, {left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2});
+            pitch = THREE.MathUtils.degToRad(69);
+            distance = 30;
+            travelExtent = height / Math.sin(pitch) / 2 + 3;
+            camLookAt.set(0, 0, 0);
+            reportLayout?.(8.10 * w / width, '3D · 2');
+        } else if (contained) {
             let fit = frameMobile(aspect, tangent);
-            if (fit.keyWidth < MIN_KEY_WIDTH) {
-                fit = frameWithShortStand(aspect, tangent);
-                stand.scale.y = shortStandScale;
-            } else {
-                stand.scale.y = 1;
+            // A shallow view can fit the width but leave the rear keys almost edge-on.
+            standHeight = 1;
+            if (fit.keyWidth < MIN_KEY_WIDTH || fit.pitch < THREE.MathUtils.degToRad(36)) {
+                const shortFit = frameWithShortStand(aspect, tangent);
+                if (fit.keyWidth < MIN_KEY_WIDTH ||
+                    (shortFit.keyWidth >= MIN_KEY_WIDTH && shortFit.pitch > fit.pitch)) {
+                    fit = shortFit;
+                    standHeight = shortStandScale;
+                }
             }
             const compact = fit.keyWidth < MIN_KEY_WIDTH || h < 122;
             container.parentElement.classList.toggle('compact-fit', compact);
             reportLayout?.(compact ? undefined : fit.keyWidth * w, compact ? 'Compact' : '3D');
             if (compact) return;
-            groundShadow.position.y = stand.position.y - (3.08 + stand.position.y) * stand.scale.y;
-            for (const contact of contactShadows) contact.position.y = groundShadow.position.y + .003;
             camLookAt.copy(fit.center);
             ({distance, pitch} = fit);
             camera.setViewOffset(w, h, w * fit.shiftX / 2, -h * fit.shiftY / 2, w, h);
         } else {
             container.parentElement.classList.remove('compact-fit');
-            stand.scale.y = 1;
-            groundShadow.position.y = -3.08;
-            for (const contact of contactShadows) contact.position.y = -3.077;
+            standHeight = 1;
             reportLayout?.(undefined, 'Desktop 3D');
             const fillRatio = wide ? .77 : .94;
             distance = Math.max(10.5, instrumentWidth / (2 * fillRatio * tangent * aspect));
@@ -203,6 +223,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
             camera.setViewOffset(w, h, 0, -h * .085, w, h);
         }
 
+        if (!portrait) travelExtent = (distance + 6) * tangent * aspect + 3;
         camera.position.set(camLookAt.x, camLookAt.y + Math.sin(pitch) * distance,
             camLookAt.z + Math.cos(pitch) * distance);
         camera.lookAt(camLookAt);
@@ -217,77 +238,12 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
     const instrumentGroup = new THREE.Group();
     scene.add(instrumentGroup);
 
-    const frameWoodTex = createWoodTexture('#a47955', '#573c28');
+    const frameWoodTex = createWoodTexture('#855237', '#43220e');
     const frameMat = new THREE.MeshStandardMaterial({ map: frameWoodTex, roughness: 0.62, metalness: 0.08 });
     const rubberMat = new THREE.MeshStandardMaterial({ color: 0x1b191a, roughness: 0.92, metalness: 0.05 });
     const pinMat = new THREE.MeshStandardMaterial({ color: 0xdab672, roughness: 0.28, metalness: 0.82 });
 
-    // Trapezoid Resonator Frame (angled front rail following tapered bar lengths)
-    const baseBack = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.72, 2.6), frameMat);
-    baseBack.position.set(0, -0.76, -2.35);
-    instrumentGroup.add(baseBack);
-
-    const baseMid = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.68, 3.1), frameMat);
-    baseMid.position.set(0, -0.78, 0.25);
-    baseMid.rotation.y = 0.045;
-    instrumentGroup.add(baseMid);
-
-    // Wooden riser ledge for the upper sharp bars
-    const sharpRiser = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.44, 2.2), frameMat);
-    sharpRiser.position.set(-0.35, -0.22, -2.42);
-    instrumentGroup.add(sharpRiser);
-
-    // The stand can get shorter on shallow screens while the playable bars keep their height.
-    const stand = new THREE.Group();
-    stand.position.y = -1.1;
-    instrumentGroup.add(stand);
-    for (const x of [-6.5, 6.5]) {
-        for (const z of [-2.55, 1.1]) {
-            const foot = new THREE.Mesh(new THREE.BoxGeometry(.38, 2.28, .52), frameMat);
-            foot.position.set(x, -1.94 - stand.position.y, z);
-            foot.rotation.z = Math.sign(x) * .10;
-            stand.add(foot);
-        }
-    }
-    const brace = new THREE.Mesh(new THREE.BoxGeometry(13.15,.25,.32), frameMat);
-    brace.position.set(0, -2.39 - stand.position.y, -2.55);
-    stand.add(brace);
-    const shade = document.createElement('canvas');
-    shade.width = 256; shade.height = 64;
-    const pen = shade.getContext('2d');
-    pen.scale(128,32);
-    const falloff = pen.createRadialGradient(1,1,.22,1,1,1);
-    falloff.addColorStop(0,'rgba(41,48,31,.52)');
-    falloff.addColorStop(.7,'rgba(43,47,32,.33)');
-    falloff.addColorStop(1,'rgba(41,47,30,0)');
-    pen.fillStyle = falloff;
-    pen.fillRect(0,0,2,2);
-    const groundShadow = new THREE.Mesh(new THREE.PlaneGeometry(20,6.2),new THREE.MeshBasicMaterial({
-        map:new THREE.CanvasTexture(shade), transparent:true, depthWrite:false, toneMapped:false
-    }));
-    groundShadow.rotation.x = -Math.PI/2;
-    groundShadow.position.set(-.23,-3.08,-.2);
-    scene.add(groundShadow);
-    const contactGeometry = new THREE.PlaneGeometry(1.86, 1.06);
-    const contactShadows = [];
-    for (const x of [-6.5, 6.5]) {
-        for (const z of [-2.55, 1.1]) {
-            const contact = new THREE.Mesh(contactGeometry, groundShadow.material);
-            contact.rotation.x = -Math.PI / 2;
-            contact.position.set(x + Math.sign(x)*.11 - .16, -3.077, z - .13);
-            contactShadows.push(contact);
-            scene.add(contact);
-        }
-    }
-    // Rubber cushion strips
-    const cushion1 = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.12, 0.22), rubberMat);
-    cushion1.position.set(0, -0.38, 1.15);
-    cushion1.rotation.y = 0.045;
-    instrumentGroup.add(cushion1);
-
-    const cushion2 = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.12, 0.22), rubberMat);
-    cushion2.position.set(0, -0.38, -0.85);
-    instrumentGroup.add(cushion2);
+    const racks = createFrame(THREE, instrumentGroup, scene, frameMat, rubberMat, pinMat);
 
     // The broad faces stay flat while the narrow bevel catches side light.
     function barGeometry(width, height, length) {
@@ -338,6 +294,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
         const baseZ = note.isSharp ? (-2.25 + t * 0.26) : (0.38 - t * 0.34);
 
         const group = new THREE.Group();
+        group.name = note.id;
         group.position.set(x, baseY, baseZ);
 
         const topTex = createBarTopTexture(note, instrument, labelMode);
@@ -364,12 +321,20 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
         // Rubber grommets & brass mounting pins
         const gromGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.04, 10);
         const pinGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.07, 10);
+        const pins = [];
+        const metal = pinMat.clone();
+        metal.emissive.setHex(0xffb441);
+        metal.emissiveIntensity = 0;
         [-0.31, 0.31].forEach((zRatio) => {
             const grom = new THREE.Mesh(gromGeo, rubberMat);
             grom.position.set(0, barHeight * 0.5 + 0.01, barLength * zRatio);
-            const pin = new THREE.Mesh(pinGeo, pinMat);
+            const pin = new THREE.Mesh(pinGeo, metal);
             pin.position.set(0, barHeight * 0.5 + 0.03, barLength * zRatio);
+            const slot = new THREE.Mesh(new THREE.BoxGeometry(.072, .008, .012), rubberMat);
+            slot.position.y = .035;
+            pin.add(slot);
             group.add(grom, pin);
+            pins.push({pin, grom});
         });
 
         // Slightly generous invisible hitbox for effortless mobile tapping
@@ -388,7 +353,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
         }
 
         bars.push({
-            note,
+            note, pins, metal, baseX: x,
             group,
             topMat,
             sideMat,
@@ -544,7 +509,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
                 const damping = -16 * b.velocity;
                 b.velocity += (springForce + damping) * dt;
                 b.yOffset += b.velocity * dt;
-                b.group.position.y = b.baseY + b.yOffset;
+
             }
             if (b.vibPhase > 0.01) {
                 b.vibPhase *= Math.exp(-6 * dt);
@@ -583,6 +548,7 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
             }
         }
 
+        applyPose();
         if (container.offsetWidth) {
             renderer.render(scene, camera);
             if (malletAnim.active || bars.some(b => b.glow > .005 || b.vibPhase > .01 || Math.abs(b.velocity) > .001)) requestInstrumentFrame();
@@ -590,19 +556,60 @@ export function createThreeView({THREE, container, instrument, labelMode, strike
     }
 
     const frameMobile = createMobileFramer(THREE, instrumentGroup);
-    stand.scale.y = shortStandScale;
+    for (const rack of racks) rack.stand.scale.y = shortStandScale;
     const frameWithShortStand = createMobileFramer(THREE, instrumentGroup);
-    stand.scale.y = 1;
+    for (const rack of racks) rack.stand.scale.y = 1;
     new ResizeObserver(updateViewport).observe(container);
 
-    function liftBars(phase) {
+    function applyPose() {
+        const state = casingPose(foldTime);
+        const positions = racks.map(rack => rack.pose(foldTime, state, portrait, travelExtent, standHeight));
         for (const bar of bars) {
-            const rise = Math.max(0, phase * 1.6 - bar.note.posIndex * .04);
-            bar.group.position.y = bar.baseY + bar.yOffset + rise * rise * 2;
-            bar.group.rotation.z = rise * .24;
+            const {note, group} = bar;
+            const index = note.posIndex < 6.5 ? 0 : 1;
+            const {side, center} = halves[index];
+            const {x, z, span, depth} = positions[index];
+            const {release, lift, roll, highlight} = barPose(note, foldTime);
+            group.position.set(x + (bar.baseX - center) * span,
+                bar.baseY + bar.yOffset + lift * (note.isSharp ? .88 : .37), z + bar.baseZ * depth);
+            group.scale.z = depth;
+            group.rotation.z = side * roll * Math.PI * 85 / 180;
+            for (const {pin, grom} of bar.pins) {
+                pin.rotation.y = release * Math.PI / 2;
+                pin.position.y = .14 - .075 * release;
+                grom.position.y = .12 - .04 * release;
+            }
+            bar.metal.emissiveIntensity = 1.6 * Math.sin(release * Math.PI) + highlight;
+            if (!highlight && bar.glow <= .005) bar.topMat.emissiveIntensity = 0;
+            if (highlight) {
+                bar.topMat.emissive.setHex(0xffaf38);
+                bar.topMat.emissiveIntensity = highlight * .58;
+            }
         }
-        requestInstrumentFrame();
+
+        if (foldTime > .18) {
+            // Carry the last strike into the retractable tray on the lower octave.
+            const seat = ease(foldTime, .18, .89);
+            const low = positions[0];
+            malletGroup.visible = true;
+            const handle = Math.min(1, low.span * 1.7);
+            malletGroup.position.set(low.x - 3.09 * (1 - seat) - 1.6 * handle * seat,
+                1.05 + Math.sin(seat * Math.PI) * .83 - 1.47 * seat,
+                low.z + (.73 + seat * 2.23) * low.depth);
+            malletGroup.rotation.set(-.35 * (1 - seat), Math.PI / 2 * seat, 0);
+            malletStick.scale.y = handle;
+            malletStick.position.z = 1.6 * handle;
+        } else {
+            malletStick.scale.y = 1;
+            malletStick.position.z = 1.6;
+            malletGroup.rotation.y = 0;
+            if (!malletAnim.active) malletGroup.visible = false;
+        }
     }
 
-    return {liftBars, animateNote, refreshBarMaterials, setTheme, updateViewport};
+    function setFold(time) {
+        foldTime = time;
+        requestInstrumentFrame();
+    }
+    return {setFold, animateNote, refreshBarMaterials, setTheme, updateViewport};
 }
