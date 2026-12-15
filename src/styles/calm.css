@@ -64,11 +64,11 @@
   display: grid;
   grid-template-columns: 43px auto;
   align-items: center;
-  gap: 1px 7px;
+  gap: 1px 4px;
   width: fit-content;
   max-width: 100%;
   margin: 0;
-  padding: 3px 9px;
+  padding: 3px 6px;
   border: 1px solid #ecd69999;
   border-radius: 17px;
   color: #f5dfac;
@@ -103,7 +103,7 @@
   stroke-width: 1.6;
   filter: drop-shadow(0 0 3px #ffc65e);
 }
-#calm-hint strong { font-size: 13px; color: #fffae9; white-space: nowrap; }
+#calm-hint strong { font-size: 13px; color: #fffae9; white-space: nowrap; word-spacing: -1px; }
 #calm-hint bdi, #calm-hint kbd {
   display: inline-block;
   font: 600 11px/1.35 ui-monospace, monospace;
@@ -112,7 +112,7 @@
 }
 #calm-hint bdi { color: #fffae9; font-size: 12px; }
 #calm-hint:not(.pitch-names) bdi, #calm-hint.pitch-names strong { display: none; }
-#calm-hint .computer-keys { color: #d8dfec; }
+#calm-hint .computer-keys { color: #d8dfec; font-size: 11.5px; }
 #calm-hint kbd {
   padding: 0 5px;
   border: 1px solid #b5cfe76b;
