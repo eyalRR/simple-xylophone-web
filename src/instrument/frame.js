@@ -1,3 +1,4 @@
+import {shapedBlock, woodMap} from './finish.js';
 import {halves, ease, carriage} from './fold.js';
 
 function makeShadow(THREE) {
@@ -7,8 +8,8 @@ function makeShadow(THREE) {
     const pen = canvas.getContext('2d');
     pen.scale(128, 64);
     const falloff = pen.createRadialGradient(1, 1, .22, 1, 1, 1);
-    falloff.addColorStop(0, 'rgba(41,48,31,.60)');
-    falloff.addColorStop(.7, 'rgba(43,47,32,.33)');
+    falloff.addColorStop(0, 'rgba(31,22,14,.73)');
+    falloff.addColorStop(.7, 'rgba(40,32,21,.38)');
     falloff.addColorStop(1, 'rgba(41,47,30,0)');
     pen.fillStyle = falloff;
     pen.fillRect(0, 0, 2, 2);
@@ -19,8 +20,11 @@ function makeShadow(THREE) {
 
 export function createFrame(THREE, instrument, scene, wood, rubber, brass) {
     const shadowMaterial = makeShadow(THREE);
-    function box(parent, material, size, position) {
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+    function box(parent, material, size, position, radius = 0) {
+        const shape = radius ? shapedBlock(THREE, ...size, radius, radius * .68) : new THREE.BoxGeometry(...size);
+        const mesh = new THREE.Mesh(shape, material);
+        mesh.receiveShadow = size[0] > .4 && size[2] > .15;
+        mesh.castShadow = radius > .06;
         mesh.position.set(...position);
         parent.add(mesh);
         return mesh;
@@ -33,7 +37,12 @@ export function createFrame(THREE, instrument, scene, wood, rubber, brass) {
     }
 
     const walnut = wood.clone();
-    walnut.color.setHex(0xb68c71);
+    walnut.map = woodMap(THREE, 46);
+    walnut.color.setHex(0xc79575);
+    const lining = new THREE.MeshStandardMaterial({color: 0x080605, roughness: .99});
+    const rail = wood.clone();
+    rail.map = woodMap(THREE, 15);
+    rail.color.setHex(0xffdfbe);
     const trim = brass.clone();
     trim.metalness = .4;
     trim.emissive.setHex(0x49280e);
@@ -45,23 +54,46 @@ export function createFrame(THREE, instrument, scene, wood, rubber, brass) {
         const deck = new THREE.Group();
         rack.add(deck);
         const length = width - .022;
-        box(deck, wood, [length, .72, 2.6], [0, -.76, -2.35]);
-        box(deck, wood, [length, .68, 3.1], [0, -.78, .25]);
-        box(deck, wood, [length, .44, 2.2], [0, -.22, -2.42]);
-        const cushions = [1.15, -.85].map(z => box(deck, rubber, [length, .12, .22], [0, -.38, z]));
-        box(deck, brass, [length, .042, .045], [0, -.94, 1.81]);
-        box(deck, brass, [.23, .23, .07], [-side * (length / 2 - .13), -.74, 1.82]);
+        // A recessed sound box, with a continuous taper across the centre joint.
+        const frontZ = 1.77 - center * .065;
+        box(deck, walnut, [length, .67, 2.66], [0, -.78, -2.32], .145);
+        const base = box(deck, wood, [length, .59, 3.1], [0, -.81, .25], .13);
+        const vertices = base.geometry.attributes.position;
+        for (let i = 0; i < vertices.count; i++) {
+            const t = (vertices.getZ(i) + 1.55) / 3.1;
+            vertices.setZ(i, vertices.getZ(i) - .065 * (center + vertices.getX(i)) * t);
+        }
+        vertices.needsUpdate = true;
+        base.geometry.computeVertexNormals();
+        box(deck, lining, [length - .19, .05, 2.47], [0, -.505, .015], .038);
+        box(deck, walnut, [length, .413, 2.18], [0, -.23, -2.42], .12);
+        box(deck, lining, [length - .4, .046, 1.32], [0, -.026, -2.34], .12);
+        box(deck, rail, [length, .31, .28], [0, -.206, -3.44], .095);
+        const fascia = box(deck, rail, [length, .64, .22], [0, -.794, frontZ], .074);
+        fascia.rotation.y = .065;
+        const binding = box(deck, walnut, [length - .042, .09, .03], [0, -.938, frontZ + .11], .014);
+        binding.rotation.y = fascia.rotation.y;
+        const cushions = [1.15, -.85].map(z => box(deck, rubber, [length - .08, .135, .208], [0, -.38, z], .063));
+        const latchX = -side * (length / 2 - .155);
+        box(deck, brass, [.285, .278, .07], [latchX, -.74, frontZ - .065 * latchX + .136], .052);
+        for (const end of [-1, 1]) {
+            const x = end * (length / 2 - .105);
+            box(deck, wood, [.21, .45, 2.23], [x, -.26, -2.41], .086);
+            const stud = new THREE.Mesh(new THREE.CylinderGeometry(.049, .069, .037, 12), trim);
+            stud.position.set(x, -.023, -2.46);
+            deck.add(stud);
+        }
 
         // A pair of guide rails supports the raised black keys while they turn.
         const guides = [-2.46, -1.83].map(z =>
-            box(deck, trim, [length, .09, .085], [0, .04, z]));
+            box(deck, rubber, [length - .29, .11, .128], [0, .04, z], .05));
         const supports = [-1, 1].map(end =>
             box(deck, trim, [.09, 1, .11], [end * (length / 2 - .14), 0, -2.46]));
         const tray = new THREE.Group();
         const runners = [];
         if (side < 0) {
             rack.add(tray);
-            box(tray, walnut, [width, .21, .68], [0, -.78, 0]);
+            box(tray, walnut, [width, .21, .68], [0, -.78, 0], .086);
             box(tray, trim, [width, .044, .038], [0, -.69, .33]);
             for (const x of [-1.62, 1.62]) box(tray, trim, [.08, .12, .51], [x, -.644, 0]);
             tray.position.z = 1.38;
@@ -78,11 +110,12 @@ export function createFrame(THREE, instrument, scene, wood, rubber, brass) {
             const hinge = new THREE.Group();
             hinge.position.set(pivotX, 0, z);
             stand.add(hinge);
-            box(hinge, wood, [.38, 1.98, .52], [0, -.99, 0]);
-            box(hinge, brass, [.39, .08, .53], [0, -1.79, 0]);
+            box(hinge, walnut, [.42, 1.98, .51], [0, -.99, 0], .12);
+            box(hinge, trim, [.425, .065, .52], [0, -1.79, 0], .045);
+            box(hinge, rubber, [.41, .09, .5], [0, -1.945, 0], .055);
             return hinge;
         });
-        const brace = box(stand, wood, [Math.abs(pivotX) + width / 2, .25, .32],
+        const brace = box(stand, walnut, [Math.abs(pivotX) + width / 2, .25, .32],
             [(pivotX - side * width / 2) / 2, -1.29, -2.55]);
 
         // Keep the moving shadows and shutter out of the static camera fit.
@@ -127,7 +160,7 @@ export function createFrame(THREE, instrument, scene, wood, rubber, brass) {
             stand.visible = !portrait;
             const tuck = state.retract;
             const ground = -1.1 - 1.98 * height;
-            shadow.position.set(x - .1, portrait ? -1.2 : ground, z - .48 * depth);
+            shadow.position.set(x + .18, portrait ? -1.2 : ground, z + .35 * depth);
             shadow.scale.set(span, depth, depth);
             // The sliding cross brace stows before the feet pivot under the deck.
             const stow = ease(t, 2.25, 2.56);

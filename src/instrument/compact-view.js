@@ -1,3 +1,4 @@
+import {variation} from './finish.js';
 import {barPose, casingPose, ease} from './fold.js';
 import {NOTES} from './notes.js';
 
@@ -20,6 +21,8 @@ export function createCompactView(container, strike) {
                 button.dataset.index = index;
                 button.setAttribute('aria-label', note.he.replace('#',' דיאז') + ' ' + note.id.slice(-1));
                 button.style.setProperty('--lane',lane);
+                button.style.setProperty('--slant', (variation(index, 32) - .5) * .62 + 'deg');
+                button.style.setProperty('--fibre', (88 + 4 * variation(index, 4)) + 'deg');
                 button.style.setProperty('--length', (note.isSharp ? 41-lane*.95 : 89-lane*2)+'%');
                 button.style.setProperty('--paint', ['#d59b85','#deaf84','#ddc28b','#bec48c','#a4bfa4','#91b5af','#a1b7ca'][Math.floor(note.posIndex)%7]);
                 button.addEventListener('click',event => { if (event.detail === 0) strike(index); });
