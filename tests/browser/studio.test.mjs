@@ -175,6 +175,13 @@ test('the landscape picker shows the melody without an entry button', async () =
             const bounds = await hint.boundingBox();
             assert(bounds.width <= 230 && bounds.height <= 52);
             assert(await hint.locator('strong').isVisible());
+            // Check rendered coordinates. DOM order alone cannot catch a bidi reversal.
+            for (const selector of ['strong span', '.stars path']) {
+                const xs = await hint.locator(selector).evaluateAll(nodes =>
+                    nodes.map(node => node.getBoundingClientRect().left));
+                assert.equal(xs.length, 4);
+                assert(xs.every((x, i) => !i || x > xs[i - 1]), selector + ' must read left to right');
+            }
             assert(!await hint.locator('bdi').isVisible());
             if (mobile) {
                 assert(await hint.locator('.hint-touch').isVisible());
