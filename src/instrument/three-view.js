@@ -257,6 +257,7 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
             group,
             topMat,
             sideMat,
+            emissiveColor: new THREE.Color().setHSL(note.hue, 0.85, 0.55),
             baseY,
             baseZ,
             barLength,
@@ -350,6 +351,7 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
 
         return -1;
     }
+    const strikePos = new THREE.Vector3();
     function animateNote(index) {
         const b = bars[index];
         requestInstrumentFrame();
@@ -357,9 +359,8 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
         b.glow = 1.0;
         b.vibPhase = 1.0;
 
-        const worldPos = new THREE.Vector3();
-        b.group.getWorldPosition(worldPos);
-        triggerMalletAt(worldPos);
+        b.group.getWorldPosition(strikePos);
+        triggerMalletAt(strikePos);
     }
 
     const domEl = renderer.domElement;
@@ -418,10 +419,9 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
             }
             if (b.glow > 0.005) {
                 b.glow *= Math.exp(-4.5 * dt);
-                const emCol = new THREE.Color().setHSL(b.note.hue, 0.85, 0.55);
-                b.topMat.emissive.copy(emCol);
+                b.topMat.emissive.copy(b.emissiveColor);
                 b.topMat.emissiveIntensity = b.glow * 0.7;
-                b.sideMat.emissive.copy(emCol);
+                b.sideMat.emissive.copy(b.emissiveColor);
                 b.sideMat.emissiveIntensity = b.glow * 0.45;
             } else if (b.topMat.emissiveIntensity !== 0) {
                 b.topMat.emissiveIntensity = 0;
