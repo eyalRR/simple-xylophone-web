@@ -81,7 +81,7 @@ export class SoundEngine {
     }
 
     get currentTime() {
-        return this.ctx.currentTime;
+        return this.ctx?.currentTime ?? 0;
     }
 
     async resume() {

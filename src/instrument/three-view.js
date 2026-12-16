@@ -135,7 +135,7 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
             const {top, bottom} = projectRestingFrame(camera, h);
             const picker = document.querySelector('.studio-chrome .studio-worlds');
             const hint = document.getElementById('calm-hint');
-            const dockTop = Math.min(picker?.getBoundingClientRect().top ?? h, hint.getBoundingClientRect().top);
+            const dockTop = Math.min(picker?.getBoundingClientRect().top ?? h, hint?.getBoundingClientRect().top ?? h);
             // Restore the old low composition, stopping before the actual dock.
             const shift = Math.min(.085 * h, dockTop - 12 - bottom);
             camera.setViewOffset(w, h, 0, -shift, w, h);

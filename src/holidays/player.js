@@ -248,7 +248,7 @@ export function initHolidayPlayer({audio, transport, animateNote}) {
     function scheduleWelcome() {
         if (document.hidden) return;
         document.removeEventListener('visibilitychange', scheduleWelcome);
-        if (holiday) start(pickHolidaySong(holiday.id), true);
+        if (holiday) start(pickHolidaySong(holiday.id, lastSong(holiday.id)), true);
     }
     if (document.hidden) document.addEventListener('visibilitychange', scheduleWelcome);
     else scheduleWelcome();

@@ -111,7 +111,7 @@ export function initRecorder({audio, transport, animateNote}) {
         finishCapture();
         stopReplay();
         claimTransport();
-        const current = replay = {};
+        const current = replay = {takeId: take.id};
         drawControls();
         try {
             await audio.resume();
@@ -185,6 +185,7 @@ export function initRecorder({audio, transport, animateNote}) {
                 }
                 takes.delete(take.id);
                 unsaved.delete(take.id);
+                if (replay?.takeId === take.id) stopReplay();
                 announce('ההקלטה נמחקה.');
                 drawLibrary();
                 (list.querySelector('button') ?? dialog.querySelector('.rec-close')).focus();

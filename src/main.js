@@ -19,6 +19,7 @@ let instrumentId = 'xylophone';
 let labelMode = 'he';
 let worldKey = 'bamboo';
 let ambienceEnabled = false;
+let holiday;
 
 const instrument = initInstrument({
     container: document.getElementById('canvas-container'),
@@ -26,7 +27,7 @@ const instrument = initInstrument({
     instrument: instrumentId,
     labelMode,
     onStrike(note) {
-        holiday.cancelAutoplay();
+        holiday?.cancelAutoplay();
         recorder.capture(note.id, instrumentId);
         audio.playNote(note.freq, note.pan);
         instrument.animateNote(note);
@@ -85,4 +86,4 @@ window.addEventListener('orientationchange', () => {
 
 applyWorld(worldKey);
 instrument.resize();
-const holiday = initHolidayPlayer({audio, transport, animateNote: instrument.animateNote});
+holiday = initHolidayPlayer({audio, transport, animateNote: instrument.animateNote});
