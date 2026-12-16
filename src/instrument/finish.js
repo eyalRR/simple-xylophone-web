@@ -107,15 +107,7 @@ function brushedMetal(ctx, note) {
 const baseSurfaceCache = new Map();
 let cachedInstrument = null;
 
-function baseBarCanvas(note, instrument) {
-    if (cachedInstrument !== instrument) {
-        baseSurfaceCache.clear();
-        cachedInstrument = instrument;
-    }
-    let cached = baseSurfaceCache.get(note.index);
-    if (cached) return cached;
-
-    const ctx = surface(256, 512);
+function paintBase(ctx, note, instrument) {
     const metal = instrument === 'metallophone';
     if (metal) brushedMetal(ctx, note);
     else grain(ctx, 256, 512, note.index, note.isSharp ? '#241512' : stains[note.posIndex % 7]);
@@ -151,15 +143,35 @@ function baseBarCanvas(note, instrument) {
         ctx.restore();
     }
 
-    cached = ctx.canvas;
-    baseSurfaceCache.set(note.index, cached);
-    return cached;
+}
+
+// Copying a cached surface forces it to rasterize at once, which made the first
+// build slower. So the first build paints directly, and the cache fills while idle.
+const idle = globalThis.requestIdleCallback ?? (callback => setTimeout(callback, 200));
+function cacheWhenIdle(note, instrument) {
+    idle(() => {
+        if (cachedInstrument !== instrument || baseSurfaceCache.has(note.index)) return;
+        const ctx = surface(256, 512);
+        paintBase(ctx, note, instrument);
+        baseSurfaceCache.set(note.index, ctx.canvas);
+    });
+}
+
+function drawBase(ctx, note, instrument) {
+    if (cachedInstrument !== instrument) {
+        baseSurfaceCache.clear();
+        cachedInstrument = instrument;
+    }
+    const cached = baseSurfaceCache.get(note.index);
+    if (cached) return ctx.drawImage(cached, 0, 0);
+    paintBase(ctx, note, instrument);
+    cacheWhenIdle(note, instrument);
 }
 
 export function barMap(THREE, note, instrument, labelMode) {
     const ctx = surface(256, 512);
     const metal = instrument === 'metallophone';
-    ctx.drawImage(baseBarCanvas(note, instrument), 0, 0);
+    drawBase(ctx, note, instrument);
     // The engraving scatters the key light even on polished aluminium.
     const finish = surface(128, 256);
     finish.scale(.5, .5);
