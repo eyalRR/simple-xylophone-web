@@ -102,11 +102,17 @@ function brushedMetal(ctx, note) {
     ctx.globalAlpha = 1;
 }
 
+// Only the instrument on screen keeps its surfaces (25 canvases, about 13MB).
+// Switching instruments releases the other set instead of holding both for the life of the page.
 const baseSurfaceCache = new Map();
+let cachedInstrument = null;
 
 function baseBarCanvas(note, instrument) {
-    const key = instrument + ':' + note.index;
-    let cached = baseSurfaceCache.get(key);
+    if (cachedInstrument !== instrument) {
+        baseSurfaceCache.clear();
+        cachedInstrument = instrument;
+    }
+    let cached = baseSurfaceCache.get(note.index);
     if (cached) return cached;
 
     const ctx = surface(256, 512);
@@ -146,7 +152,7 @@ function baseBarCanvas(note, instrument) {
     }
 
     cached = ctx.canvas;
-    baseSurfaceCache.set(key, cached);
+    baseSurfaceCache.set(note.index, cached);
     return cached;
 }
 
