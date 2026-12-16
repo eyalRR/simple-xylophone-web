@@ -173,6 +173,25 @@ test('the landscape picker shows the melody without an entry button', async () =
             if (mobile) await page.locator('#world-picker').click();
             const hint = page.locator('.studio-worlds #calm-hint');
             assert(await hint.isVisible());
+            const bounds = await hint.boundingBox();
+            assert(bounds.width <= 230 && bounds.height <= 52);
+            assert(await hint.locator('strong').isVisible());
+            // Check rendered coordinates. DOM order alone cannot catch a bidi reversal.
+            for (const selector of ['strong span', '.stars path']) {
+                const xs = await hint.locator(selector).evaluateAll(nodes =>
+                    nodes.map(node => node.getBoundingClientRect().left));
+                assert.equal(xs.length, 4);
+                assert(xs.every((x, i) => !i || x > xs[i - 1]), selector + ' must read left to right');
+            }
+            assert(!await hint.locator('bdi').isVisible());
+            if (mobile) {
+                assert(await hint.locator('.hint-touch').isVisible());
+                assert(!await hint.locator('.computer-keys').isVisible());
+            } else {
+                await page.locator('#btn-labels').click();
+                assert(await hint.locator('bdi').isVisible());
+                assert(!await hint.locator('strong').isVisible());
+            }
             assert.equal(await hint.locator('strong').textContent(), 'דו · סול · מי · דו');
             assert.equal(await hint.locator('bdi').textContent(), 'C4 G4 E4 C4');
             assert.match(await hint.locator('.computer-keys').textContent(), /במקלדת המחשב/);
@@ -182,9 +201,28 @@ test('the landscape picker shows the melody without an entry button', async () =
             if (mobile) await page.keyboard.press('Escape');
             for (const key of keys.split(' ')) await page.keyboard.press(key.toLowerCase());
             assert(await page.locator('#calm-exit').isVisible());
-        }, {viewport});
+        }, {viewport, touch: viewport.width < 760});
     }
 });
+
+test('the four stars track separate live strikes and clear on mistakes and timeout', () =>
+    inStudio(ordinaryDay, async page => {
+        const stars = page.locator('#calm-hint .stars .lit');
+        const mobile = page.locator('#world-picker .stars .lit');
+        await page.keyboard.press('a');
+        assert.equal(await mobile.count(), 1);
+        await page.keyboard.press('s');
+        assert.equal(await stars.count(), 0);
+        await page.keyboard.press('a');
+        await page.clock.fastForward(5100);
+        assert.equal(await stars.count(), 0);
+        for (const [index, key] of [...'agda'].entries()) {
+            await page.keyboard.press(key);
+            assert.equal(await stars.count(), index + 1);
+        }
+        await page.keyboard.press('Escape');
+        assert.equal(await mobile.count(), 0);
+    }));
 
 test('calm shortcut, sound restoration and recording guard', () =>
     inStudio(ordinaryDay, async page => {
