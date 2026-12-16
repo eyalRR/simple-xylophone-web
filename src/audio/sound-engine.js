@@ -69,6 +69,8 @@ export class SoundEngine {
         return this.ctx;
     }
 
+    #warming = false;
+
     #samplesFor(instrument) {
         let choices = this.samples.get(instrument);
         if (choices) return choices;
@@ -87,6 +89,17 @@ export class SoundEngine {
         }
         this.samples.set(instrument, choices);
         return choices;
+    }
+
+    // Decode the other instrument while the page is idle, so its first strike does not wait.
+    #warmUp(instrument) {
+        if (this.#warming || !this.ctx || this.samples.has(instrument)) return;
+        this.#warming = true;
+        const idle = window.requestIdleCallback ?? (callback => setTimeout(callback, 200));
+        idle(() => {
+            this.#warming = false;
+            this.#samplesFor(instrument);
+        });
     }
 
     get currentTime() {
@@ -124,6 +137,7 @@ export class SoundEngine {
 
         const instrument = scheduled?.instrument ?? this.instrument;
         const choices = this.#samplesFor(instrument);
+        this.#warmUp(instrument === 'metallophone' ? 'xylophone' : 'metallophone');
         const sample = choices.reduce((best, item) =>
             Math.abs(Math.log2(item.root/freq)) < Math.abs(Math.log2(best.root/freq)) ? item : best);
         const source = ctx.createBufferSource();
@@ -198,6 +212,7 @@ export class SoundEngine {
 
     setInstrument(instrument) {
         this.instrument = instrument;
+        this.#warmUp(instrument);
         if (!this.scoreVoices) return;
         for (const [voice, lane] of this.scoreVoices) {
             lane.gain.setTargetAtTime(Number(voice === instrument), this.currentTime, .008);
