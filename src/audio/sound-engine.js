@@ -10,7 +10,7 @@ export class SoundEngine {
         this.delayL = null;
         this.delayR = null;
         this.wetGain = null;
-        this.samples = [];
+        this.samples = new Map();
         this.stopNature = null;
     }
 
@@ -61,23 +61,45 @@ export class SoundEngine {
 
             this.delayL.connect(this.wetGain);
             this.delayR.connect(this.wetGain);
-
-            this.samples = MALLET_SAMPLES.map(([kind, root, pcm]) => {
-                const bytes = atob(pcm);
-                const buffer = this.ctx.createBuffer(1, bytes.length / 2, 24000);
-                const data = buffer.getChannelData(0);
-                for (let i = 0; i < data.length; i++) {
-                    const value = bytes.charCodeAt(i*2) | bytes.charCodeAt(i*2+1) << 8;
-                    data[i] = (value << 16 >> 16) / 32768;
-                }
-                return {instrument: kind === 'metal' ? 'metallophone' : 'xylophone', root, buffer};
-            });
         }
 
         if (this.ctx.state === 'suspended') {
             this.ctx.resume().catch(() => {});
         }
         return this.ctx;
+    }
+
+    #warming = false;
+
+    #samplesFor(instrument) {
+        let choices = this.samples.get(instrument);
+        if (choices) return choices;
+        const targetKind = instrument === 'metallophone' ? 'metal' : 'wood';
+        choices = [];
+        for (const [kind, root, pcm] of MALLET_SAMPLES) {
+            if (kind !== targetKind) continue;
+            const bytes = atob(pcm);
+            const buffer = this.ctx.createBuffer(1, bytes.length / 2, 24000);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < data.length; i++) {
+                const value = bytes.charCodeAt(i * 2) | bytes.charCodeAt(i * 2 + 1) << 8;
+                data[i] = (value << 16 >> 16) / 32768;
+            }
+            choices.push({instrument, root, buffer});
+        }
+        this.samples.set(instrument, choices);
+        return choices;
+    }
+
+    // Decode the other instrument while the page is idle, so its first strike does not wait.
+    #warmUp(instrument) {
+        if (this.#warming || !this.ctx || this.samples.has(instrument)) return;
+        this.#warming = true;
+        const idle = window.requestIdleCallback ?? (callback => setTimeout(callback, 200));
+        idle(() => {
+            this.#warming = false;
+            this.#samplesFor(instrument);
+        });
     }
 
     get currentTime() {
@@ -114,7 +136,8 @@ export class SoundEngine {
         }
 
         const instrument = scheduled?.instrument ?? this.instrument;
-        const choices = this.samples.filter(sample => sample.instrument === instrument);
+        const choices = this.#samplesFor(instrument);
+        this.#warmUp(instrument === 'metallophone' ? 'xylophone' : 'metallophone');
         const sample = choices.reduce((best, item) =>
             Math.abs(Math.log2(item.root/freq)) < Math.abs(Math.log2(best.root/freq)) ? item : best);
         const source = ctx.createBufferSource();
@@ -189,6 +212,7 @@ export class SoundEngine {
 
     setInstrument(instrument) {
         this.instrument = instrument;
+        this.#warmUp(instrument);
         if (!this.scoreVoices) return;
         for (const [voice, lane] of this.scoreVoices) {
             lane.gain.setTargetAtTime(Number(voice === instrument), this.currentTime, .008);
