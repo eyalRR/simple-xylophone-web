@@ -102,7 +102,13 @@ function brushedMetal(ctx, note) {
     ctx.globalAlpha = 1;
 }
 
-export function barMap(THREE, note, instrument, labelMode) {
+const baseSurfaceCache = new Map();
+
+function baseBarCanvas(note, instrument) {
+    const key = instrument + ':' + note.index;
+    let cached = baseSurfaceCache.get(key);
+    if (cached) return cached;
+
     const ctx = surface(256, 512);
     const metal = instrument === 'metallophone';
     if (metal) brushedMetal(ctx, note);
@@ -138,6 +144,16 @@ export function barMap(THREE, note, instrument, labelMode) {
         ctx.fillRect(-46, -46, 92, 92);
         ctx.restore();
     }
+
+    cached = ctx.canvas;
+    baseSurfaceCache.set(key, cached);
+    return cached;
+}
+
+export function barMap(THREE, note, instrument, labelMode) {
+    const ctx = surface(256, 512);
+    const metal = instrument === 'metallophone';
+    ctx.drawImage(baseBarCanvas(note, instrument), 0, 0);
     // The engraving scatters the key light even on polished aluminium.
     const finish = surface(128, 256);
     finish.scale(.5, .5);
