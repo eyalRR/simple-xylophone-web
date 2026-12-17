@@ -40,11 +40,11 @@ const recorder = initRecorder({audio, transport, animateNote: instrument.animate
 const calm = initCalm({instrument, transport, audio, setAmbience, hasSound: () => ambienceEnabled});
 document.getElementById('calm-sound').append(ambienceButton.querySelector('svg').cloneNode(true));
 
-function setAmbience(enabled) {
+function setAmbience(enabled, timing) {
     ambienceEnabled = enabled;
     document.getElementById('calm-sound').setAttribute('aria-pressed', String(enabled));
     ambienceButton.setAttribute('aria-pressed', String(enabled));
-    audio.setAmbience(worldKey, enabled, () => setAmbience(false));
+    audio.setAmbience(worldKey, enabled, () => setAmbience(false), timing);
 }
 
 function applyWorld(key) {

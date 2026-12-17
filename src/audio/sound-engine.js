@@ -192,22 +192,57 @@ export class SoundEngine {
         };
     }
 
-    mechanicalClick(latch) {
-        // Short, damped friction noise. Reuse the live context without waking suspended audio.
+    #foldVoice(freq, {instrument, gain, cutoff, length, pan = 0, wet = true}) {
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+        const choices = this.#samplesFor(instrument);
+        const sample = choices.reduce((best, item) =>
+            Math.abs(Math.log2(item.root/freq)) < Math.abs(Math.log2(best.root/freq)) ? item : best);
+        const source = ctx.createBufferSource();
+        source.buffer = sample.buffer;
+        source.playbackRate.value = freq / sample.root;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = cutoff;
+        const voice = ctx.createGain();
+        voice.gain.setValueAtTime(gain, now);
+        voice.gain.setValueAtTime(gain, now + length * .6);
+        voice.gain.linearRampToValueAtTime(0, now + length);
+        source.connect(filter).connect(voice);
+        let out = voice;
+        if (typeof ctx.createStereoPanner === 'function') {
+            out = ctx.createStereoPanner();
+            out.pan.value = Math.max(-.8, Math.min(.8, pan));
+            voice.connect(out);
+        }
+        out.connect(this.dryBus);
+        if (wet) out.connect(this.delayL);
+        source.start(now);
+        source.stop(now + length);
+    }
+
+    // Fold sounds reuse the live context and never wake suspended audio.
+    foldChime(freq, pan) {
+        if (this.ctx?.state !== 'running') return;
+        this.#foldVoice(freq, {instrument: this.instrument, gain: .05 * .62, cutoff: 2000, length: .9, pan});
+    }
+
+    foldKnock() {
         const ctx = this.ctx;
         if (ctx?.state !== 'running') return;
-        const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * .084), ctx.sampleRate);
-        const samples = buffer.getChannelData(0);
-        let smoothed = 0;
-        for (let i = 0; i < samples.length; i++) {
-            const time = i / ctx.sampleRate;
-            smoothed += (Math.random() * 2 - 1 - smoothed) * (latch ? .52 : .17);
-            samples[i] = .095 * smoothed * Math.exp(-time * (latch ? 160 : 80));
-        }
-        const click = ctx.createBufferSource();
-        click.buffer = buffer;
-        click.connect(this.dryBus);
-        click.start();
+        this.#foldVoice(118, {instrument: 'xylophone', gain: .32 * .62, cutoff: 650, length: .32, wet: false});
+        // A low, soft body thump under the wood.
+        const now = ctx.currentTime;
+        const thump = ctx.createOscillator();
+        const level = ctx.createGain();
+        thump.frequency.setValueAtTime(150, now);
+        thump.frequency.exponentialRampToValueAtTime(70, now + .12);
+        level.gain.setValueAtTime(0, now);
+        level.gain.linearRampToValueAtTime(.32 * .35, now + .006);
+        level.gain.exponentialRampToValueAtTime(.001, now + .22);
+        thump.connect(level).connect(this.dryBus);
+        thump.start(now);
+        thump.stop(now + .24);
     }
 
     setInstrument(instrument) {
@@ -219,13 +254,14 @@ export class SoundEngine {
         }
     }
 
-    setAmbience(world, enabled, onError) {
-        this.stopNature?.();
+    // timing: {delay, rise} seconds for a slow swell in, {fall} seconds for a slow fade out.
+    setAmbience(world, enabled, onError, timing) {
+        this.stopNature?.(timing?.fall);
         this.stopNature = null;
         if (!enabled) return;
 
         const ctx = this.#ensureContext();
-        if (ctx) this.stopNature = startNatureAudio(ctx, this.compressor, world, onError);
+        if (ctx) this.stopNature = startNatureAudio(ctx, this.compressor, world, onError, timing);
         else onError();
     }
 }

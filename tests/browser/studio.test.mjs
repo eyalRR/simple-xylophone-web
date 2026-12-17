@@ -228,7 +228,10 @@ test('calm shortcut, sound restoration and recording guard', () =>
     inStudio(ordinaryDay, async page => {
         for (const key of 'agda') await page.keyboard.press(key);
         await page.locator('#calm-exit').waitFor({state: 'visible'});
+        // The landscape sound comes up with calm mode and goes back to the player's choice on exit.
+        assert.equal(await page.locator('#calm-sound').getAttribute('aria-pressed'), 'true');
         await page.locator('#calm-sound').click();
+        assert.equal(await page.locator('#calm-sound').getAttribute('aria-pressed'), 'false');
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('#btn-ambience').getAttribute('aria-pressed'), 'false');
         await page.locator('#record-toggle').click();
@@ -467,6 +470,7 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
                             Math.abs(window.testInstrument.camera.aspect - rect.width / rect.height) < .005;
                     }, [safeLeft, safeRight]);
                 }
+                await waitForSettledFrame(page);
                 assert.equal(await page.locator('.env-btn:visible').count(), 0);
                 assert.equal(await page.locator('#world-picker').isVisible(), true);
                 assert.equal(await page.locator('#record-label').isVisible(), false);
@@ -669,6 +673,15 @@ test('short landscape recovers 3D after resizing, rotating and toggling fullscre
     }
 });
 
+// A resize updates the camera at once, but moves the keys only in the next frame.
+// Measure only after a frame has been rendered with the camera as it is now.
+function waitForSettledFrame(page) {
+    return page.waitForFunction(() => {
+        const view = window.testInstrument;
+        return view && view.camera.projectionMatrix.elements.every((value, i) => value === view.rendered[i]);
+    });
+}
+
 async function observeThree(page) {
     await page.route('**/vendor/three-r128.min.js', async route => {
         const response = await route.fetch();
@@ -679,7 +692,9 @@ async function observeThree(page) {
                     const render = this.render;
                     this.render = (scene, camera) => {
                         render.call(this, scene, camera);
-                        window.testInstrument = {scene, camera};
+                        // The pose is applied just before a render, so a frame rendered with the
+                        // current projection also has the keys where that camera expects them.
+                        window.testInstrument = {scene, camera, rendered: camera.projectionMatrix.elements.slice()};
                     };
                 }
             };
