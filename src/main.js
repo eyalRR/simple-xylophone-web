@@ -47,7 +47,12 @@ function unlockOnRelease() {
 for (const type of releaseEvents) document.addEventListener(type, unlockOnRelease, true);
 const recorder = initRecorder({audio, transport, animateNote: instrument.animateNote});
 
-const calm = initCalm({instrument, transport, audio, setAmbience, hasSound: () => ambienceEnabled});
+const calm = initCalm({
+    instrument, transport, audio, setAmbience,
+    hasSound: () => ambienceEnabled,
+    currentWorld: () => worldKey,
+    switchWorld: (key, direction) => applyWorld(key, {direction, crossfade: true}),
+});
 document.getElementById('calm-sound').append(ambienceButton.querySelector('svg').cloneNode(true));
 
 function setAmbience(enabled, timing) {
@@ -57,12 +62,14 @@ function setAmbience(enabled, timing) {
     audio.setAmbience(worldKey, enabled, () => setAmbience(false), timing);
 }
 
-function applyWorld(key) {
+// From calm mode the landscape slides in from a side and its sound crossfades.
+function applyWorld(key, {direction, crossfade} = {}) {
+    if (key === worldKey && crossfade) return;
     worldKey = key;
-    void worlds.setWorld(key);
+    void worlds.setWorld(key, direction);
     instrument.setWorld(key);
     worldPicker.update(key);
-    setAmbience(ambienceEnabled);
+    setAmbience(ambienceEnabled, crossfade ? {fall: 1.2, rise: 1.6} : undefined);
 }
 
 document.getElementById('btn-instrument').addEventListener('click', () => {

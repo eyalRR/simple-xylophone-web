@@ -241,6 +241,50 @@ test('calm shortcut, sound restoration and recording guard', () =>
         assert.equal(await page.locator('#calm-sound svg').count(), 1);
     }));
 
+test('calm mode changes landscape by arrows, keys and swipe, and crossfades its sound', () =>
+    inStudio(ordinaryDay, async page => {
+        const current = () => page.locator('.studio-worlds .env-btn.active').getAttribute('data-env');
+        const next = page.locator('.calm-switch .calm-next');
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#calm-exit').waitFor({state: 'visible'});
+        // At rest the control is invisible; it only surfaces after touch or movement.
+        assert.equal(await next.evaluate(node => getComputedStyle(node).opacity), '0');
+        assert.equal(await current(), 'bamboo');
+        await next.click();
+        assert.equal(await current(), 'sunset');
+        assert.equal(await page.locator('.calm-world-name').textContent(), 'חוף השקיעה');
+        assert.equal(await page.locator('.calm-dots i.active').count(), 1);
+        await page.keyboard.press('ArrowLeft');
+        assert.equal(await current(), 'alpine');
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowRight');
+        assert.equal(await current(), 'sakura', 'previous wraps around');
+        // Dragging the scene to the right pulls in the next landscape.
+        await page.mouse.move(120, 420);
+        await page.mouse.down();
+        await page.mouse.move(200, 425, {steps: 4});
+        await page.mouse.up();
+        assert.equal(await current(), 'bamboo', 'swipe wraps to the first landscape');
+        assert.equal(await page.locator('#calm-sound').getAttribute('aria-pressed'), 'true');
+        await page.waitForFunction(() => window.testMedia.some(element =>
+            element.currentSrc.endsWith('/stream.mp3') && !element.paused && element.currentTime > .05));
+        await page.keyboard.press('ArrowLeft');
+        await page.keyboard.press('Escape');
+        assert.equal(await current(), 'sunset', 'the landscape chosen in calm mode stays');
+        assert.equal(await page.locator('#btn-ambience').getAttribute('aria-pressed'), 'false');
+        await page.keyboard.press('ArrowLeft');
+        assert.equal(await current(), 'sunset', 'arrows do nothing outside calm mode');
+    }, {setup: page => page.addInitScript(() => {
+        const NativeAudio = Audio;
+        window.testMedia = [];
+        window.Audio = function (...args) {
+            const element = new NativeAudio(...args);
+            window.testMedia.push(element);
+            return element;
+        };
+    })}));
+
 test('calm mode keeps the selected landscape in the offline package', () =>
     inStudio(ordinaryDay, async page => {
         await page.locator('#world-picker').click();
