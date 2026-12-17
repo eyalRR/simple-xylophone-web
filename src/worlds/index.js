@@ -67,7 +67,7 @@ export function initWorlds(stage) {
     document.addEventListener('visibilitychange', scheduleMotion);
     quiet.addEventListener('change', scheduleMotion);
 
-    async function setWorld(key) {
+    async function setWorld(key, direction) {
         if (!Object.hasOwn(settings, key) || requestedKey === key) return;
         requestedKey = key;
         let next = makePicture(key);
@@ -87,9 +87,10 @@ export function initWorlds(stage) {
         stage.insertBefore(next,motion);
         if (previous && !quiet.matches) {
             next.classList.add('world-arrival');
+            if (direction) next.classList.add('from-' + direction);
             const finish = () => {
                 previous.remove();
-                next.classList.remove('world-arrival');
+                next.classList.remove('world-arrival', 'from-left', 'from-right');
             };
             next.addEventListener('animationend',finish,{once:true});
             setTimeout(finish,1600);

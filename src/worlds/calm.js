@@ -1,5 +1,6 @@
 import {OPEN_SECONDS, CLOSE_SECONDS} from '../instrument/fold.js';
 import {NOTES} from '../instrument/notes.js';
+import {initCalmSwitcher} from './calm-switcher.js';
 
 // Fold sounds: each natural key chimes softly as it flips into the case (fold.js barPose
 // turn 1.69 plus the centre-out delay), and the case closes with one soft wooden knock.
@@ -12,7 +13,7 @@ const FOLD_CUES = [
 ];
 
 const melody = ['C4', 'G4', 'E4', 'C4'];
-export function initCalm({ instrument, transport, setAmbience, hasSound, audio }) {
+export function initCalm({ instrument, transport, setAmbience, hasSound, audio, currentWorld, switchWorld }) {
     let root = document.getElementById('calm'),
         area = document.getElementById('instrument-area'),
         exitButton = document.getElementById('calm-exit'),
@@ -24,6 +25,7 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio }
         previousSound,
         frame,
         phase = 0;
+    const switcher = initCalmSwitcher({root, currentWorld, switchWorld});
     const hint = document.getElementById('calm-hint');
     const picker = document.getElementById('world-picker');
     const chart = hint.querySelector('.constellation');
@@ -108,11 +110,13 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio }
                 preventScroll: true,
             });
             transition(true);
+            switcher.enter(reducedMotion.matches ? 0 : OPEN_SECONDS * 1000);
         }
     }
     function exit() {
         if (!root.hidden) {
             reset();
+            switcher.exit();
             if (previousSound !== hasSound()) {
                 setAmbience(previousSound, {fall: 1.6});
             }

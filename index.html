@@ -23,7 +23,7 @@
                 <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
                 <div class="brand-wordmark">
                     <h1>צלילי טבע</h1>
-                    <small class="brand-version">גרסה <bdi dir="ltr">1.2</bdi></small>
+                    <small class="brand-version">גרסה <bdi dir="ltr">1.3</bdi></small>
                 </div>
             </div>
             <div id="holiday-player" role="group" aria-label="נגן שיר החג" hidden>
@@ -95,6 +95,14 @@
                 <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
             </button>
             <button id="calm-sound" type="button" aria-pressed="false" aria-label="צלילי טבע" title="צלילי טבע"></button>
+        </div>
+        <div class="calm-switch" role="group" aria-label="החלפת נוף">
+            <button type="button" class="calm-next" data-step="1" aria-label="הנוף הבא" title="הנוף הבא"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button type="button" class="calm-prev" data-step="-1" aria-label="הנוף הקודם" title="הנוף הקודם"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <div class="calm-place">
+                <div class="calm-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <p class="calm-world-name" aria-live="polite"></p>
+            </div>
         </div>
     </section>
     <dialog id="world-dialog" aria-labelledby="world-title">
