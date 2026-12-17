@@ -508,10 +508,10 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
                     }`});
                     await page.waitForFunction(([left, right]) => {
                         const area = document.querySelector('#instrument-area').getBoundingClientRect();
-                        const canvas = document.querySelector('#canvas-container canvas');
-                        const rect = canvas.getBoundingClientRect();
+                        // The camera is framed for the container box; the canvas itself covers the screen.
+                        const box = document.querySelector('#canvas-container').getBoundingClientRect();
                         return area.left === left && innerWidth - area.right === right &&
-                            Math.abs(window.testInstrument.camera.aspect - rect.width / rect.height) < .005;
+                            Math.abs(window.testInstrument.camera.aspect - box.width / box.height) < .005;
                     }, [safeLeft, safeRight]);
                 }
                 await waitForSettledFrame(page);
@@ -554,7 +554,7 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
                         return {x, y, reachable, surfaceHeight: front.y - rear.y};
                     });
                     return {left, right, top, bottom, points, controlsBottom: chrome.bottom,
-                        stageHeight: rect.height, viewportWidth: visualViewport.width, viewportHeight: visualViewport.height};
+                        stageHeight: document.querySelector('#canvas-container').getBoundingClientRect().height, viewportWidth: visualViewport.width, viewportHeight: visualViewport.height};
                 });
                 const name = viewport.width + '×' + viewport.height +
                     (safeLeft || safeRight ? ` with ${safeLeft}/${safeRight} px side insets` : '');
@@ -570,6 +570,13 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
                     'edge touch points must be in the safe area at ' + name);
                 assert(layout.top >= layout.controlsBottom && layout.bottom <= layout.viewportHeight, name);
                 assert.equal(layout.points.length, 25);
+                // Drawing spans the whole screen even where the framing box sits below the header,
+                // so keys rising and halves sliding out during the fold are not clipped.
+                const cover = await page.evaluate(() => {
+                    const rect = document.querySelector('#canvas-container canvas').getBoundingClientRect();
+                    return [rect.left, rect.top, rect.width, rect.height].map(Math.round).join(',');
+                });
+                assert.equal(cover, [0, 0, viewport.width, viewport.height].join(','), 'canvas must cover the screen at ' + name);
                 assert(layout.points.every(point => point.reachable), 'key covered at ' + name);
 
                 const sharps = layout.points.slice(15);

@@ -70,6 +70,15 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
         const h = container.clientHeight;
         if (!w || !h) return;
 
+        // The container is the box the instrument is framed for. On phones it sits below the
+        // header and inside the notch insets, but the canvas covers the whole screen so that keys
+        // rising and halves sliding out during the fold are not clipped at the box edge.
+        // frameView keeps the projection relative to the box and only widens what is drawn.
+        const box = container.getBoundingClientRect();
+        const screenWidth = document.documentElement.clientWidth || w;
+        const screenHeight = document.documentElement.clientHeight || h;
+        const frameView = (x, y) => camera.setViewOffset(w, h, x - box.left, y - box.top, screenWidth, screenHeight);
+
         const aspect = w / h;
         const contained = getComputedStyle(container).getPropertyValue('--contain-instrument').trim() === '1';
         const wide = aspect >= 1.15;
@@ -91,6 +100,7 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
             distance = 30;
             travelExtent = height / Math.sin(pitch) / 2 + 3;
             camLookAt.set(0, 0, 0);
+            frameView(0, 0);
             reportLayout?.(8.10 * w / width, '3D · 2');
         } else if (contained) {
             let fit = frameMobile(aspect, tangent);
@@ -110,7 +120,7 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
             if (compact) { setFlightBand(null); return; }
             camLookAt.copy(fit.center);
             ({distance, pitch} = fit);
-            camera.setViewOffset(w, h, w * fit.shiftX / 2, -h * fit.shiftY / 2, w, h);
+            frameView(w * fit.shiftX / 2, -h * fit.shiftY / 2);
         } else {
             container.parentElement.classList.remove('compact-fit');
             standHeight = 1;
@@ -120,7 +130,7 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
                 4.15 / (tangent * Math.max(.52, 1 - 280 / h)));
             pitch = THREE.MathUtils.degToRad(wide ? 44 : 52);
             camLookAt.set(0, wide ? -.1 : .15, wide ? -1.4 : -.9);
-            camera.clearViewOffset();
+            frameView(0, 0);
         }
 
         if (!portrait) travelExtent = (distance + 6) * tangent * aspect + 3;
@@ -138,7 +148,7 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
             const dockTop = Math.min(picker?.getBoundingClientRect().top ?? h, hint?.getBoundingClientRect().top ?? h);
             // Restore the old low composition, stopping before the actual dock.
             const shift = Math.min(.085 * h, dockTop - 12 - bottom);
-            camera.setViewOffset(w, h, 0, -shift, w, h);
+            frameView(0, -shift);
             setFlightBand({
                 top: document.querySelector('.studio-head').getBoundingClientRect().bottom + 8,
                 bottom: top + shift - 14,
@@ -146,7 +156,11 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
         }
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
-        renderer.setSize(w, h, false);
+        renderer.setSize(screenWidth, screenHeight, false);
+        Object.assign(renderer.domElement.style, {
+            left: -box.left + 'px', top: -box.top + 'px',
+            width: screenWidth + 'px', height: screenHeight + 'px',
+        });
         renderer.shadowMap.needsUpdate = true;
         requestInstrumentFrame();
     }
@@ -482,6 +496,8 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
     const frameWithShortStand = createMobileFramer(THREE, instrumentGroup);
     for (const rack of racks) rack.stand.scale.y = 1;
     new ResizeObserver(updateViewport).observe(container);
+    // The box can move without resizing (header height, rotation), which moves the canvas offset.
+    addEventListener('resize', updateViewport);
 
     function applyPose() {
         const state = casingPose(foldTime);
