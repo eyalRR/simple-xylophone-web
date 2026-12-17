@@ -1,4 +1,15 @@
 import {OPEN_SECONDS, CLOSE_SECONDS} from '../instrument/fold.js';
+import {NOTES} from '../instrument/notes.js';
+
+// Fold sounds: each natural key chimes softly as it flips into the case (fold.js barPose
+// turn 1.69 plus the centre-out delay), and the case closes with one soft wooden knock.
+const FOLD_CUES = [
+    ...NOTES.filter(note => !note.isSharp).map(note => ({
+        time: 1.69 + Math.abs(note.posIndex - 6.5) * .039,
+        play: audio => audio.foldChime(note.freq, note.pan),
+    })),
+    {time: 3.43, play: audio => audio.foldKnock()},
+];
 
 const melody = ['C4', 'G4', 'E4', 'C4'];
 export function initCalm({ instrument, transport, setAmbience, hasSound, audio }) {
@@ -70,10 +81,8 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio }
             const time = phase * OPEN_SECONDS;
             instrument.setFold(time);
             if (!reducedMotion.matches && !document.hidden && Math.abs(previous - phase) < .16) {
-                for (const cue of [.74, 2.54, 3.43]) {
-                    if ((previous * OPEN_SECONDS < cue) !== (time < cue)) {
-                        audio.mechanicalClick(cue === .74);
-                    }
+                for (const cue of FOLD_CUES) {
+                    if ((previous * OPEN_SECONDS < cue.time) !== (time < cue.time)) cue.play(audio);
                 }
             }
             if (phase !== target) frame = requestAnimationFrame(animate);
@@ -90,6 +99,8 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio }
             returnFocus = document.activeElement;
             previousSound = hasSound();
             transport.stop();
+            // The landscape takes over as the instrument leaves the stage.
+            if (!previousSound) setAmbience(true, {delay: reducedMotion.matches ? 0 : 2.4, rise: 2.4});
             root.hidden = false;
             document.body.classList.add('relaxing');
             area.inert = true;
@@ -103,7 +114,7 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio }
         if (!root.hidden) {
             reset();
             if (previousSound !== hasSound()) {
-                setAmbience(previousSound);
+                setAmbience(previousSound, {fall: 1.6});
             }
             root.hidden = true;
             document.body.classList.remove('relaxing');

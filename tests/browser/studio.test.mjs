@@ -228,7 +228,10 @@ test('calm shortcut, sound restoration and recording guard', () =>
     inStudio(ordinaryDay, async page => {
         for (const key of 'agda') await page.keyboard.press(key);
         await page.locator('#calm-exit').waitFor({state: 'visible'});
+        // The landscape sound comes up with calm mode and goes back to the player's choice on exit.
+        assert.equal(await page.locator('#calm-sound').getAttribute('aria-pressed'), 'true');
         await page.locator('#calm-sound').click();
+        assert.equal(await page.locator('#calm-sound').getAttribute('aria-pressed'), 'false');
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('#btn-ambience').getAttribute('aria-pressed'), 'false');
         await page.locator('#record-toggle').click();
