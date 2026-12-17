@@ -7,9 +7,7 @@ export class SoundEngine {
         this.ctx = null;
         this.compressor = null;
         this.dryBus = null;
-        this.delayL = null;
-        this.delayR = null;
-        this.wetGain = null;
+        this.roomSend = null;
         this.samples = new Map();
         this.stopNature = null;
     }
@@ -34,33 +32,8 @@ export class SoundEngine {
             this.dryBus.gain.setValueAtTime(0.88, this.ctx.currentTime);
             this.dryBus.connect(this.compressor);
 
-            // Subtle stereo feedback delay / shimmer reverb bus
-            this.wetGain = this.ctx.createGain();
-            this.wetGain.gain.setValueAtTime(0.24, this.ctx.currentTime);
-            this.wetGain.connect(this.compressor);
-
-            this.delayL = this.ctx.createDelay(1.0);
-            this.delayR = this.ctx.createDelay(1.0);
-            this.delayL.delayTime.setValueAtTime(0.14, this.ctx.currentTime);
-            this.delayR.delayTime.setValueAtTime(0.21, this.ctx.currentTime);
-
-            const fbL = this.ctx.createGain();
-            const fbR = this.ctx.createGain();
-            fbL.gain.setValueAtTime(0.32, this.ctx.currentTime);
-            fbR.gain.setValueAtTime(0.32, this.ctx.currentTime);
-
-            const wetFilter = this.ctx.createBiquadFilter();
-            wetFilter.type = 'lowpass';
-            wetFilter.frequency.setValueAtTime(3400, this.ctx.currentTime);
-
-            this.delayL.connect(fbL);
-            fbL.connect(this.delayR);
-            this.delayR.connect(fbR);
-            fbR.connect(wetFilter);
-            wetFilter.connect(this.delayL);
-
-            this.delayL.connect(this.wetGain);
-            this.delayR.connect(this.wetGain);
+            // Soft room: a short, smooth stereo tail instead of discrete echoes.
+            this.roomSend = this.#createRoom(this.ctx);
         }
 
         if (this.ctx.state === 'suspended') {
@@ -132,7 +105,7 @@ export class SoundEngine {
             outNode.connect(scheduled.output);
         } else {
             outNode.connect(this.dryBus);
-            outNode.connect(this.delayL);
+            outNode.connect(this.roomSend);
         }
 
         const instrument = scheduled?.instrument ?? this.instrument;
@@ -154,10 +127,36 @@ export class SoundEngine {
         source.stop(now+length);
     }
 
+    #createRoom(ctx) {
+        // Decaying noise, generated here so the offline package needs no impulse file.
+        // Each side gets its own noise so the tail spreads in stereo.
+        const length = Math.floor(ctx.sampleRate * 1.1);
+        const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+        let seed = 7;
+        for (let channel = 0; channel < 2; channel++) {
+            const data = impulse.getChannelData(channel);
+            for (let i = 0; i < length; i++) {
+                seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+                const time = i / ctx.sampleRate;
+                data[i] = (seed / 2147483648 - 1) * Math.exp(-time * 5.5) * Math.min(1, time / .012);
+            }
+        }
+        const send = ctx.createGain();
+        const room = ctx.createConvolver();
+        room.buffer = impulse;
+        const tone = ctx.createBiquadFilter();
+        tone.type = 'lowpass';
+        tone.frequency.value = 4200;
+        const level = ctx.createGain();
+        level.gain.value = .16;
+        send.connect(room).connect(tone).connect(level).connect(this.compressor);
+        return send;
+    }
+
     #createOutputBus() {
         const output = this.ctx.createGain();
         output.connect(this.dryBus);
-        output.connect(this.delayL);
+        output.connect(this.roomSend);
         return output;
     }
 
@@ -216,7 +215,7 @@ export class SoundEngine {
             voice.connect(out);
         }
         out.connect(this.dryBus);
-        if (wet) out.connect(this.delayL);
+        if (wet) out.connect(this.roomSend);
         source.start(now);
         source.stop(now + length);
     }
@@ -224,13 +223,13 @@ export class SoundEngine {
     // Fold sounds reuse the live context and never wake suspended audio.
     foldChime(freq, pan) {
         if (this.ctx?.state !== 'running') return;
-        this.#foldVoice(freq, {instrument: this.instrument, gain: .05 * .62, cutoff: 2000, length: .9, pan});
+        this.#foldVoice(freq, {instrument: this.instrument, gain: .16 * .62, cutoff: 3000, length: .9, pan});
     }
 
     foldKnock() {
         const ctx = this.ctx;
         if (ctx?.state !== 'running') return;
-        this.#foldVoice(118, {instrument: 'xylophone', gain: .32 * .62, cutoff: 650, length: .32, wet: false});
+        this.#foldVoice(118, {instrument: 'xylophone', gain: .6 * .62, cutoff: 650, length: .32, wet: false});
         // A low, soft body thump under the wood.
         const now = ctx.currentTime;
         const thump = ctx.createOscillator();
@@ -238,7 +237,7 @@ export class SoundEngine {
         thump.frequency.setValueAtTime(150, now);
         thump.frequency.exponentialRampToValueAtTime(70, now + .12);
         level.gain.setValueAtTime(0, now);
-        level.gain.linearRampToValueAtTime(.32 * .35, now + .006);
+        level.gain.linearRampToValueAtTime(.6 * .35, now + .006);
         level.gain.exponentialRampToValueAtTime(.001, now + .22);
         thump.connect(level).connect(this.dryBus);
         thump.start(now);

@@ -35,6 +35,16 @@ const instrument = initInstrument({
     onGesture: (id, separate) => calm.listen(id, separate),
     unlockAudio: () => { void audio.resume().catch(() => {}); },
 });
+// Phones only allow audio once a touch ends (touchend/pointerup), not on pointerdown, so the
+// first tap's unlock above is refused. Keep asking on release until the context runs; the
+// first note, already queued, then sounds as the finger lifts instead of being lost.
+const releaseEvents = ['pointerup', 'touchend', 'click', 'keydown'];
+function unlockOnRelease() {
+    audio.resume().then(() => {
+        for (const type of releaseEvents) document.removeEventListener(type, unlockOnRelease, true);
+    }).catch(() => {});
+}
+for (const type of releaseEvents) document.addEventListener(type, unlockOnRelease, true);
 const recorder = initRecorder({audio, transport, animateNote: instrument.animateNote});
 
 const calm = initCalm({instrument, transport, audio, setAmbience, hasSound: () => ambienceEnabled});
