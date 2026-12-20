@@ -12,6 +12,11 @@ export function initWorlds(stage) {
         canvas.width = Math.max(1,Math.round(stage.clientWidth * ratio));
         canvas.height = Math.max(1,Math.round(stage.clientHeight * ratio));
     }
+    let camera = {zoom: 1, x: 0, y: 0};
+    motion.addEventListener('valleyview', event => {
+        camera = event.detail;
+        paintMotion();
+    });
     function paintMotion() {
         const ctx = motion.getContext('2d');
         let view = viewport(motion);
@@ -23,7 +28,9 @@ export function initWorlds(stage) {
         }
         ctx.clearRect(0, 0, motion.width, motion.height);
         ctx.save();
-        ctx.setTransform(view.scale,0,0,view.scale,view.x,view.y);
+        const scale = view.scale * camera.zoom;
+        ctx.setTransform(scale, 0, 0, scale, view.x * camera.zoom + motion.width * camera.x,
+            view.y * camera.zoom + motion.height * camera.y);
         // Convert CSS pixel limits to the landscape painter's coordinates.
         const sceneY = y => (y * motion.height / stage.clientHeight - view.y) / view.scale;
         const band = flightBand && {top: sceneY(flightBand.top), bottom: sceneY(flightBand.bottom)};

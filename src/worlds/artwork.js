@@ -79,7 +79,7 @@
         return top;
     }
 
-    function paper(c, key) {
+    function paper(c, key, width = W, height = H) {
         const tile = document.createElement('canvas');
         tile.width = tile.height = 160;
         const g = tile.getContext('2d');
@@ -96,7 +96,7 @@
             stroke(g,[[x,y],[x+r()*3,y+r()*2]],'rgba(83,68,48,.07)',.6);
         }
         c.fillStyle = c.createPattern(tile, 'repeat');
-        c.fillRect(0,0,W,H);
+        c.fillRect(0,0,width,height);
     }
 
     function washCloud(c,x,y,w,h,r,opacity) {
@@ -440,11 +440,20 @@
         return {scale,x,y,left:-x/scale,right:(w-x)/scale};
     }
 
-    function scene(canvas,key,layer) {
+    function scene(canvas,key,layer,projection) {
         let c=canvas.getContext('2d',{alpha:false});
-        const {scale,x,y,left,right}=viewport(canvas);
+        const {scale,x,y,left,right}=viewport(projection?.source ?? canvas);
         const r=generator(settings[key].seed);
-        c.save(); c.setTransform(scale,0,0,scale,x,y);
+        function beginPlane(name) {
+            c.save();
+            const frame = projection?.frame(name);
+            if (frame) {
+                const factor = frame.width / projection.source.width;
+                c.setTransform(scale * factor, 0, 0, scale * factor,
+                    frame.x + x * factor, frame.y + y * factor);
+            } else c.setTransform(scale,0,0,scale,x,y);
+        }
+        beginPlane('lake');
         sky(c,key,r);
         const waterline={bamboo:420,sunset:369,alpine:432,sakura:421}[key];
         if(key==='bamboo') bambooMountains(c,r);
@@ -456,8 +465,7 @@
         const nextLayer = layer && (name => {
             c.restore();
             c = layer(name).getContext('2d');
-            c.save();
-            c.setTransform(scale,0,0,scale,x,y);
+            beginPlane(name);
             return c;
         });
         banks(c,key,r,left,right,nextLayer);
@@ -497,7 +505,11 @@
             }
         }
         if (layer) nextLayer('paper');
-        paper(c,key);
+        if (projection) {
+            // Retain fine paper grain instead of enlarging individual noise pixels.
+            c.setTransform(1, 0, 0, 1, 0, 0);
+            paper(c, key, canvas.width, canvas.height);
+        } else paper(c,key);
         c.restore();
     }
 // The herons alternate slow wingbeats and glides; the trailing legs and

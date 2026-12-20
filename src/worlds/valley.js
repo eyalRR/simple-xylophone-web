@@ -75,11 +75,14 @@ export function createValley(root) {
     const stage = document.getElementById('world-stage');
     const wildlife = stage.lastElementChild;
     const scene = surface(1, 1);
+    const detail = surface(1, 1);
     const life = surface(1, 1);
+    let refine;
     const ctx = life.getContext('2d');
     const quiet = matchMedia('(prefers-reduced-motion: reduce)');
     const tallLayout = matchMedia('(max-aspect-ratio: 2/3)');
     stage.insertBefore(scene, wildlife);
+    stage.insertBefore(detail, wildlife);
     stage.insertBefore(life, wildlife);
     scene.style.display = 'none';
     let renderer, layers, lake, tall, frame, last = 0, seconds = 0;
@@ -105,7 +108,10 @@ export function createValley(root) {
 
     function draw(next) {
         view = next;
-        const ratio = Math.min(devicePixelRatio, 2, 2048 / Math.max(root.clientWidth, root.clientHeight));
+        clearTimeout(refine);
+        detail.style.display = 'none';
+        const ratio = Math.min(devicePixelRatio, 3, 4096 / Math.max(root.clientWidth, root.clientHeight),
+            Math.sqrt(8400000 / (root.clientWidth * root.clientHeight)));
         const w = Math.round(root.clientWidth * ratio);
         const h = Math.round(root.clientHeight * ratio);
         if (!w || !h) return;
@@ -128,8 +134,7 @@ export function createValley(root) {
             x: (w - width * scale) * zoom / 2 + x * w,
             y: (h - height * scale) * zoom / 2 + y * h,
         };
-        wildlife.style.transformOrigin = '0 0';
-        wildlife.style.transform = 'translate(' + x * 100 + '%, ' + y * 100 + '%) scale(' + zoom + ')';
+        wildlife.dispatchEvent(new CustomEvent('valleyview', {detail: view}));
         scene.style.display = zoom === 1 ? 'none' : 'block';
         if (zoom > 1) {
             renderer ??= makeRenderer(scene);
@@ -137,12 +142,22 @@ export function createValley(root) {
             // Near planes slide away from the optical centre. Their overscan
             // grows with travel, so the original cut edges stay off screen.
             const depth = {lake: 0, banks: .036, grove: .082, grass: .11, paper: 0};
-            const planes = Object.entries(layers).map(([name, image]) => {
+            function planeFrame(name) {
                 const k = 1 + depth[name] * (1 - 1 / zoom);
-                return {image, x: (lake.x - w / 2) * k + w / 2, y: (lake.y - h / 2) * k + h / 2,
+                return {x: (lake.x - w / 2) * k + w / 2, y: (lake.y - h / 2) * k + h / 2,
                     width: lake.width * k, height: lake.height * k};
-            });
-            renderer.paint(planes);
+            }
+            renderer.paint(Object.entries(layers).map(([name, image]) => ({image, ...planeFrame(name)})));
+            // Keep the lightweight planes responsive while pinching. Replay the
+            // vector paths into a viewport-sized crop once movement settles.
+            refine = setTimeout(() => {
+                if (detail.width !== w) detail.width = w;
+                if (detail.height !== h) detail.height = h;
+                paintWorldPreview(detail, 'bamboo', () => detail, {
+                    source: {width, height}, frame: planeFrame,
+                });
+                detail.style.display = 'block';
+            }, 100);
         }
         cancelAnimationFrame(frame);
         animate(performance.now());
@@ -162,8 +177,9 @@ export function createValley(root) {
             document.removeEventListener('visibilitychange', refresh);
             quiet.removeEventListener('change', refresh);
             scene.removeEventListener('webglcontextrestored', refresh);
-            wildlife.style.removeProperty('transform');
-            wildlife.style.removeProperty('transform-origin');
+            clearTimeout(refine);
+            detail.remove();
+            wildlife.dispatchEvent(new CustomEvent('valleyview', {detail: {zoom: 1, x: 0, y: 0}}));
             renderer?.dispose();
             scene.remove();
             life.remove();
