@@ -31,7 +31,7 @@ function egret(ctx, t) {
     brush(ctx, ink, .85, 2, -10, 2, -4, 4, -.2);
     ctx.fillStyle = '#b7cbc1';
     ctx.fill(body);
-    ctx.fillStyle = '#e9e6ce';
+    ctx.fillStyle = '#d8e0c9';
     ctx.fill(feathers);
     brush(ctx, '#fff0cf', .64, -8, -12, 0, -17, 4, -15);
     brush(ctx, '#89a7a077', .58, -6, -10, 2, -11, 4, -13);
@@ -46,7 +46,7 @@ function egret(ctx, t) {
     ctx.lineWidth = 3.4;
     ctx.stroke();
     brush(ctx, '#b0c6b8', .9, 7.2, -12.7, 10, -16, 5, -20);
-    wash(ctx, '#f2eace', 6.75, -23, 3, 2);
+    wash(ctx, '#e1e2c9', 6.75, -23, 3, 2);
     ctx.fillStyle = '#a37f4e';
     ctx.fill(beak);
     wash(ctx, ink, 7.45, -23.3, .57, .5);
@@ -95,7 +95,7 @@ function carp(ctx, t, phase, color, size) {
 }
 
 function shoal(ctx, t) {
-    carp(ctx, t, .25, '#b06e46a3', 1.24);
+    carp(ctx, t, .25, '#94775f9c', 1.24);
     ctx.translate(-7, -10);
     carp(ctx, t, 1.1, '#426a61a6', .86);
     ctx.translate(19, 34);
@@ -128,7 +128,7 @@ function lilies(ctx, t) {
         ctx.restore();
     }
     for (let i = -3; i <= 3; i++) {
-        wash(ctx, Math.abs(i) % 2 ? '#dcc6ac' : '#efe1c2', -5 + i, -5 + i * i * .28, 1.15, 3.8, i * .39);
+        wash(ctx, Math.abs(i) % 2 ? '#dcc6ac' : '#e6dbbd', -5 + i, -5 + i * i * .28, 1.15, 3.8, i * .39);
     }
     wash(ctx, '#aa985c', -5, -1.6, 2.4, 1.1);
     // A damselfly briefly hovers above the leaves.
@@ -173,7 +173,7 @@ function landing(ctx, t) {
         brush(ctx, '#adc0a675', .26, -1 + i, -12 + Math.abs(i), i * 2, -9, i * 3, -7);
     }
     brush(ctx, '#644e3f', .28, -1, -7, -1, -6, -1, -4.8);
-    wash(ctx, '#e1bb81', -1, -4.8, 1.1, 1.6);
+    wash(ctx, '#d1bf91', -1, -4.8, 1.1, 1.6);
     wash(ctx, '#fae2a0', -1.3, -5, .42, .85);
     brush(ctx, '#78664c', .34, -1, -3.5, -.8, -3, -.9, -2.5);
     brush(ctx, '#586f59', .8, -11, -2, 0, -2, 12, -2);
@@ -277,9 +277,11 @@ export function paintLife(ctx, width, height, time, tall, bankScale, grassScale)
     ctx.save();
     ctx.scale(width / (tall ? 640 : 1680), height / (tall ? 1160 : 984));
     ctx.lineCap = 'round';
-    function place(draw, x, y) {
+    ctx.globalAlpha = .78;
+    function place(draw, x, y, scale = .72) {
         ctx.save();
         ctx.translate(x, y);
+        ctx.scale(scale, scale);
         draw(ctx, time);
         ctx.restore();
     }
@@ -293,8 +295,8 @@ export function paintLife(ctx, width, height, time, tall, bankScale, grassScale)
         place(draw, x, y);
         ctx.restore();
     }
-    place(landing, tall ? 465 : 956, tall ? 604 : 512);
-    place(shallows, tall ? 187 : 557, tall ? 840 : 734);
+    place(landing, tall ? 465 : 956, tall ? 604 : 512, .64);
+    place(shallows, tall ? 187 : 557, tall ? 840 : 734, .86);
     onPlane(grassScale, meadow, tall ? 384 : 953, tall ? 931 : 813);
     onPlane(tall ? grassScale : bankScale, bank, tall ? 139 : 406, tall ? 919 : 661);
     place(lilies, tall ? 276 : 728, tall ? 786 : 690);

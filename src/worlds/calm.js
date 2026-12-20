@@ -110,7 +110,7 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio, 
                 preventScroll: true,
             });
             transition(true);
-            switcher.enter(reducedMotion.matches ? 0 : OPEN_SECONDS * 1000);
+            switcher.enter();
         }
     }
     function exit() {

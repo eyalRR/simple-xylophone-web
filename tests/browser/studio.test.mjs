@@ -241,6 +241,24 @@ test('calm shortcut, sound restoration and recording guard', () =>
         assert.equal(await page.locator('#calm-sound svg').count(), 1);
     }));
 
+test('the bamboo overview keeps its original picture and wildlife canvas across the fold', () =>
+    inStudio(ordinaryDay, async page => {
+        const stage = page.locator('#world-stage');
+        const initial = await stage.evaluateHandle(node => [...node.children]);
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#instrument-area.departed').waitFor({state: 'attached'});
+        const sameLayers = () => stage.evaluate((node, layers) =>
+            node.children.length === layers.length && layers.every((item, i) => item === node.children[i]), initial);
+        assert(await sameLayers());
+        assert.equal(await page.locator('.calm-switch.awake').count(), 0);
+        await page.keyboard.press('=');
+        await page.locator('#calm-overview').waitFor();
+        await page.waitForFunction(() => document.querySelectorAll('#world-stage canvas').length === 3);
+        await page.keyboard.press('Home');
+        await page.waitForFunction(() => document.querySelectorAll('#world-stage canvas').length === 1);
+        assert(await sameLayers());
+    }, {setup: page => page.emulateMedia({reducedMotion: 'reduce'})}));
+
 test('calm mode changes landscape by arrows, keys and swipe, and crossfades its sound', () =>
     inStudio(ordinaryDay, async page => {
         const current = () => page.locator('.studio-worlds .env-btn.active').getAttribute('data-env');

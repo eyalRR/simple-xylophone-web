@@ -1,3 +1,5 @@
+import {paintLife} from './valley-life.js';
+import {planeScale} from './valley.js';
 import {W, H, settings, viewport, paintWorldPreview, wildlife} from './artwork.js';
 
 export function initWorlds(stage) {
@@ -27,6 +29,20 @@ export function initWorlds(stage) {
             view = {scale, x, y:(motion.height-H*scale)/2, left:-x/scale, right:(motion.width-x)/scale};
         }
         ctx.clearRect(0, 0, motion.width, motion.height);
+        // The same canvas and animation clock carry every discovery through the fold.
+        if (activeKey === 'bamboo') {
+            const tall = matchMedia(narrowView).matches;
+            const width = tall ? 640 : 1680;
+            const height = tall ? 1160 : 984;
+            const cover = Math.max(motion.width / width, motion.height / height);
+            const w = width * cover * camera.zoom;
+            const h = height * cover * camera.zoom;
+            ctx.save();
+            ctx.translate((motion.width * camera.zoom - w) / 2 + camera.x * motion.width,
+                (motion.height * camera.zoom - h) / 2 + camera.y * motion.height);
+            paintLife(ctx, w, h, elapsed, tall, planeScale('banks', camera.zoom), planeScale('grass', camera.zoom));
+            ctx.restore();
+        }
         ctx.save();
         const scale = view.scale * camera.zoom;
         ctx.setTransform(scale, 0, 0, scale, view.x * camera.zoom + motion.width * camera.x,

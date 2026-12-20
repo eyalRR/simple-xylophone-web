@@ -15,7 +15,7 @@ export function initCalmSwitcher({root, currentWorld, switchWorld}) {
     const panel = root.querySelector('.calm-switch');
     const dots = [...panel.querySelectorAll('.calm-dots i')];
     const caption = panel.querySelector('.calm-world-name');
-    let idle, intro;
+    let idle;
     const area = document.querySelector('#instrument-area');
     const attach = initExploration(root, step, show);
     function enterValley() {
@@ -68,16 +68,12 @@ export function initCalmSwitcher({root, currentWorld, switchWorld}) {
     });
 
     return {
-        // Surface the control once, after the instrument has left the stage.
-        enter(delay) {
+        enter() {
             if (area.classList.contains('departed')) enterValley();
             else fold.observe(area, {attributes: true, attributeFilter: ['class']});
             update();
-            clearTimeout(intro);
-            intro = setTimeout(() => show(3000), delay);
         },
         exit() {
-            clearTimeout(intro);
             clearTimeout(idle);
             panel.classList.remove('awake');
             fold.disconnect();
