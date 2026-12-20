@@ -342,11 +342,12 @@
         return top;
     }
 
-    function banks(c,key,r,left,right) {
+    function banks(c,key,r,left,right,layer) {
         if(key==='bamboo') {
             woodedBank(c,[[-5,393],[82,360],[143,362],[207,345],[263,353],[302,371],[367,377],[424,394],[492,404],[538,414],[577,421]],['#7e9880','#8fa488','#a1b091','#8b9e80'],r,424,.59);
             woodedBank(c,[[713,423],[754,416],[811,417],[846,402],[894,398],[944,383],[1002,384],[1057,365],[1115,368],[1171,348],[1241,342],[1315,314],[1404,321]],['#7d9780','#98a889','#a1ad8b','#839b81'],r,427,.8);
             for(let i=0;i<4;i++) rocks(c,495+i*39,425+r()*2,.38+r()*.16,r,['#97a291','#b6bba5']);
+            if (layer) c = layer('banks');
             const ltop=island(c,[[-6,482],[81,477],[131,489],[190,493],[238,516],[334,544],[375,557],[314,560],[244,551],[214,564],[195,598],[115,622],[57,631],[-5,653]],r,['#7f9a79','#688877']);
             // Close banks are narrow at mid-height and widen towards the lower corners.
             const rtop=island(c,[[1406,465],[1356,459],[1262,479],[1196,493],[1126,497],[1089,507],[1137,510],[1195,526],[1216,542],[1201,556],[1140,570],[1092,593],[1026,606],[984,621],[1017,629],[1118,618],[1210,638],[1319,683],[1406,703]],r,['#91a386','#779681']);
@@ -358,6 +359,7 @@
             }
             for(let i=0;i<6;i++) rocks(c,120+i*32,501+i*5+(r()-.5)*11,.35+r()*.85,r,['#788d7d','#a6ad90']);
             for(let i=0;i<7;i++) rocks(c,1106+i*28,509-(i-2)*2.4+r()*6,.38+r()*.8,r,['#839782','#b3b79a']);
+            if (layer) c = layer('grove');
             bambooClump(c,95,490,.9,1,r);bambooClump(c,20,501,1.13,1,r);
             bambooClump(c,1312,474,.92,-1,r);bambooClump(c,1384,481,1.16,-1,r);
         } else if(key==='alpine') {
@@ -438,8 +440,8 @@
         return {scale,x,y,left:-x/scale,right:(w-x)/scale};
     }
 
-    function scene(canvas,key) {
-        const c=canvas.getContext('2d',{alpha:false});
+    function scene(canvas,key,layer) {
+        let c=canvas.getContext('2d',{alpha:false});
         const {scale,x,y,left,right}=viewport(canvas);
         const r=generator(settings[key].seed);
         c.save(); c.setTransform(scale,0,0,scale,x,y);
@@ -450,7 +452,15 @@
         else if(key==='alpine') alpineRidges(c,r);
         else sakuraHills(c,r);
         reflections(c,key,waterline,r);
-        banks(c,key,r,left,right);
+        // Keep one random stream for both the baked illustration and the depth planes.
+        const nextLayer = layer && (name => {
+            c.restore();
+            c = layer(name).getContext('2d');
+            c.save();
+            c.setTransform(scale,0,0,scale,x,y);
+            return c;
+        });
+        banks(c,key,r,left,right,nextLayer);
         if (right-left < 700) {
             // Reframe foreground landmarks for a tall phone viewport.
             if (key === 'bamboo') {
@@ -466,6 +476,7 @@
                 rocks(c,left+14,458,1.1,r,['#858a82','#baa48a']);
             }
         }
+        if (layer) nextLayer('grass');
         // A continuous near bank gives the freestanding instrument a place on shore.
         const turf = {bamboo:['#95a788','#7c947c'],sunset:['#b8a68b','#96947e'],alpine:['#93a0a0','#788889'],sakura:['#a0ac92','#849a85']}[key];
         const lip = outline([[-4,704],[125,693],[290,665],[447,643],[572,650],[700,625],
@@ -485,6 +496,7 @@
                 reed(c,x,y,4+r()**2*45,(r()-.55)*.65,turf,r);
             }
         }
+        if (layer) nextLayer('paper');
         paper(c,key);
         c.restore();
     }

@@ -242,3 +242,6 @@
 @media (prefers-reduced-motion: reduce) {
   .calm-switch > *, .calm-dots i { transition: none; }
 }
+
+#calm #calm-overview[hidden] { display: none; }
+#calm #calm-overview { color: var(--ink); }
