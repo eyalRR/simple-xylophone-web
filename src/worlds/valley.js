@@ -54,7 +54,8 @@ function makeRenderer(canvas) {
                 if (!mesh) {
                     const map = new THREE.CanvasTexture(image);
                     // WebGL ignores UNPACK_FLIP_Y for an ImageBitmap.
-                    if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) {
+                    const bitmap = typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap;
+                    if (bitmap) {
                         map.flipY = false;
                         map.repeat.y = -1;
                         map.offset.y = 1;
@@ -62,6 +63,12 @@ function makeRenderer(canvas) {
                     map.generateMipmaps = false;
                     map.minFilter = THREE.LinearFilter;
                     mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({map, transparent: true, depthWrite: false}));
+                    // Transferred pixels already include alpha. Multiplying twice darkens soft edges.
+                    if (bitmap) {
+                        mesh.material.blending = THREE.CustomBlending;
+                        mesh.material.blendSrc = THREE.OneFactor;
+                        mesh.material.blendDst = THREE.OneMinusSrcAlphaFactor;
+                    }
                     mesh.renderOrder = meshes.size;
                     meshes.set(image, mesh);
                     scene.add(mesh);

@@ -35,6 +35,11 @@ function egret(ctx, t) {
     ctx.fill(feathers);
     brush(ctx, '#fff0cf', .64, -8, -12, 0, -17, 4, -15);
     brush(ctx, '#89a7a077', .58, -6, -10, 2, -11, 4, -13);
+    for (let i = 0; i < 8; i++) {
+        const x = -14 + i * 1.3;
+        brush(ctx, i % 2 ? '#809f9670' : '#fff2cdab', .2 + .13 * sin(i),
+            x, -9.7 + .55 * sin(i), x + 4, -10.5, x + 7, -12 - i * .28);
+    }
     // The long neck folds at the shoulder when the bird studies the water.
     ctx.translate(6, -13);
     ctx.rotate(.11 + .44 * Math.pow(.5 + .5 * sin(t * .68), 7));
@@ -55,7 +60,16 @@ function egret(ctx, t) {
 
 function bank(ctx, t) {
     wash(ctx, '#536d5f66', -1, -.4, 10, 1.1);
+    brush(ctx, '#374f424d', 1.6, -12, 1, -5, -.3, 5, 0);
     egret(ctx, t);
+    for (let i = 0; i < 24; i++) {
+        const x = 11 * sin(7.9 * i);
+        const y = .8 + sin(i * 3.6);
+        const h = 2.8 + 2 * cos(i * 11);
+        const bend = 3 * sin(i * 2) + .3 * sin(t);
+        brush(ctx, i % 4 ? '#516f57b0' : '#d7c789b0', .25 + .15 * cos(i),
+            x, y, x + .3 * bend, y - .8 * h, x + bend, y - h);
+    }
     for (let i = 0; i < 13; ++i) {
         const base = -16 + sin(i * 83) * 7;
         const tip = -5 - 8 * (.5 + .5 * cos(i * 14));
@@ -73,6 +87,7 @@ function carp(ctx, t, phase, color, size) {
     const heading = Math.atan2(12 * cos(angle), -43 * sin(angle));
     ctx.save();
     ctx.translate(43 * cos(angle), 12 * sin(angle));
+    wash(ctx, '#325e5738', -2, 3, 11 * size, 2.6 * size, heading);
     ctx.rotate(heading);
     ctx.scale(size, size);
     const beat = sin(t * 3.4 + phase);
@@ -85,21 +100,30 @@ function carp(ctx, t, phase, color, size) {
     ctx.fill();
     ctx.fill(carpBody);
     ctx.fill(fin);
+    for (let i = 0; i < 9; i++) {
+        const x = i * 1.32 - 5;
+        const y = .7 * sin(i * 8);
+        brush(ctx, i % 3 ? '#ffedbf62' : '#34554d4d', .36,
+            x, y - 1, x - 1.5, y, x, y + 1);
+    }
     ctx.scale(1, -1);
     ctx.fill(fin);
-    wash(ctx, '#ffedbe88', 4, .8, 2.35, 1.7);
+    wash(ctx, '#ffedbea3', 4, .8, 2.35, 1.7);
     wash(ctx, '#fff1c655', -2, -.9, 2.6, 1.05, -.3);
     wash(ctx, '#325248af', 7, 1.42, .59, .45);
     wash(ctx, '#325248af', 7, -1.42, .59, .45);
     ctx.restore();
+    const x = 43 * cos(angle), y = 12 * sin(angle) + 2.7 * sin(t + phase);
+    brush(ctx, '#d9e4c191', .44, x - 10, y, x - 3, y - .6, x + 5, y);
+    brush(ctx, '#93b8aa99', .92, x - 4, y + 2, x, y + 1.7, x + 12, y + 2);
 }
 
 function shoal(ctx, t) {
-    carp(ctx, t, .25, '#94775f9c', 1.24);
+    carp(ctx, t, .25, '#a77450a3', 1.5);
     ctx.translate(-7, -10);
-    carp(ctx, t, 1.1, '#426a61a6', .86);
+    carp(ctx, t, 1.1, '#426a61a6', 1.02);
     ctx.translate(19, 34);
-    carp(ctx, t, -.42, '#846a49a8', .72);
+    carp(ctx, t, -.42, '#906b48a8', .87);
     for (let i = 0; i < 22; i++) {
         const x = -12 + 61 * sin(i * 27) + 5 * sin(t + i);
         const y = -12 + 33 * cos(i * 2.14);
@@ -210,7 +234,13 @@ function shallows(ctx, t) {
         const y = .18 * x + 12 * cos(i * 2.31);
         const r = .64 + 4.8 * Math.pow(.5 + .5 * sin(i * 9.7), 2.6);
         wash(ctx, '#486f662b', x, y + .8, r + .6, r * .52, -.15);
-        wash(ctx, i % 3 ? '#87967d6e' : '#b9ae8561', x, y, r, r * .53, -.15);
+        ctx.fillStyle = i % 3 ? '#87967d6e' : '#b9ae8561';
+        ctx.beginPath();
+        ctx.moveTo(x - r, y + .15 * r);
+        ctx.quadraticCurveTo(x - .6 * r, y - .6 * r, x + .3 * r * sin(i), y - .5 * r);
+        ctx.quadraticCurveTo(x + .83 * r, y - .6 * r, x + r, y);
+        ctx.quadraticCurveTo(x + .38 * r, y + r * (.6 + .4 * cos(i)), x - r, y + .15 * r);
+        ctx.fill();
         brush(ctx, '#e5d9ab77', .44, x - r * .6, y, x, y - r * .6, x + r * .7, y - .4);
     }
     for (let i = 0; i < 7; i++) {
@@ -224,16 +254,31 @@ function shallows(ctx, t) {
     }
 }
 
+const pelt = new Path2D('M-6 -3 C-3 -6 1 -8 4 -5.9 Q7 -4 6 -1.5 Q5 .4 1 -.4 L-3 -.2 Q-4 -1 -6 -3');
+const muzzle = new Path2D('M-9 -2 Q-7 -5.9 -4 -6 C-1 -6 -1 -2 -4 -1 Q-7 -.45 -9 -2');
 function fieldMouse(ctx, t) {
     ctx.save();
     ctx.translate(17, 1);
+    ctx.scale(1.23, 1.23);
     brush(ctx, '#947e61', .65, 0, -.8, 8, 1, 15, -3);
     wash(ctx, '#556e535e', 0, 0, 8, 1);
-    wash(ctx, '#89745a', 0, -3, 5.9, 3.3, -.1);
-    wash(ctx, '#c3a978', -.4, -4.1, 4.7, 2, -.09);
-    ctx.rotate(.19 * Math.pow(.5 + .5 * sin(t * .98), 6));
-    wash(ctx, '#a38c69', -5, -3, 3.9, 2.6, -.33);
-    wash(ctx, '#816a52', -4.6, -5.6, 1.65, 1.8);
+    ctx.fillStyle = '#786b50';
+    ctx.fill(pelt);
+    ctx.save();
+    ctx.clip(pelt);
+    wash(ctx, '#c6a270c7', -.2, -5, 5.7, 3.1, -.24);
+    brush(ctx, '#644f3b80', .5, 1, -.4, -1, -4.5, 3.1, -4.1);
+    for (let i = 1; i <= 75; i++) {
+        const x = 5.8 * sin(i * 17.4);
+        const y = -3.6 + 3 * cos(i * 9.12);
+        brush(ctx, i % 3 ? '#f8dca057' : '#634d4077', .16, x, y, x + .6, y - .1, x + 1, y + x * .14);
+    }
+    ctx.restore();
+    ctx.rotate(.14 * Math.pow(.5 + .5 * sin(t * .98), 6));
+    ctx.fillStyle = '#9a805d';
+    ctx.fill(muzzle);
+    brush(ctx, '#ead5a699', .64, -8.4, -1.9, -6.6, -.9, -4.7, -1.6);
+    wash(ctx, '#79674e', -4.6, -5.6, 1.55, 1.84, .39);
     wash(ctx, '#c29d78', -4.9, -5.6, 1.03, 1.25);
     wash(ctx, '#3f5042', -6.6, -3.4, .59, .62);
     wash(ctx, '#f4e4b8', -6.7, -3.6, .18, .2);
@@ -243,7 +288,18 @@ function fieldMouse(ctx, t) {
 }
 
 function meadow(ctx, t) {
+    // A broken band of grass crosses the paws and continues past the tail.
+    for (let i = 0; i < 12; i++) {
+        wash(ctx, '#49664e1a', 17 + 9 * sin(i), 1 + cos(i * 5), 3 + 2 * sin(i), .81, -.11);
+    }
     fieldMouse(ctx, t);
+    for (let i = 0; i < 29; i++) {
+        const x = 20 + 12 * sin(i * 4.81);
+        const h = 2.4 + 1.8 * sin(i * 11);
+        const y = 2 + cos(4 * i);
+        const dx = 2 * cos(i) + .37 * sin(t * .85);
+        brush(ctx, i % 3 ? '#547554af' : '#d6c387bd', .32, x, y, x + dx * .35, y - h, x + dx, y - h);
+    }
     for (let i = 0; i < 80; i++) {
         const x = 83 * sin(i * 49.3) + 11 * cos(i * 4);
         const y = 13 * cos(i * 3.7) + 3 - .14 * x + 6 * sin(.1 * x);
@@ -257,7 +313,9 @@ function meadow(ctx, t) {
         const h = 3 + 13 * (.5 + .5 * cos(i * 3));
         const bend = 3 * sin(i * 11) + .85 * sin(t * .8 + x * .05);
         brush(ctx, '#5b775aab', .48, x, y, x, y - h * .75, x + bend, y - h);
-        wash(ctx, '#73906be0', x - 1.1, y - 3, .8, 3.3, -.54);
+        const side = sin(i * 7.5);
+        wash(ctx, '#6d8969b8', x + 1.4 * side, y - 2.5, .43 + .24 * cos(i), 1.6 + .85 * side, .68 * side);
+        brush(ctx, '#b8bc8287', .21, x, y - 1, x + side, y - 3, x + 2.7 * side, y - 4);
         if (i % 5 === 1) {
             for (let k = 0; k < 5; k++) {
                 wash(ctx, k % 2 ? '#d1b47f' : '#dfcf9b', x + bend + .55 * sin(4 * k),
@@ -266,8 +324,8 @@ function meadow(ctx, t) {
         }
         if (i % 3) continue;
         for (let j = 0; j < 5; j++) {
-            const a = 2 * PI * j / 5 + i;
-            wash(ctx, '#eee3bade', x + bend + sin(a), y - h + cos(a), .64, 1.05, -a);
+            const a = 2 * PI * j / 5 + i + .17 * sin(i + j);
+            wash(ctx, '#eee3bade', x + bend + sin(a), y - h + cos(a) * (.7 + .3 * sin(i)), .58, .86 + .31 * cos(i + j), -a);
         }
         wash(ctx, '#bb925d', x + bend, y - h, .62, .57);
     }

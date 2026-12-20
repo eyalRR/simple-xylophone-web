@@ -158,6 +158,25 @@
         ridge(c, [[-3,302],[46,290],[85,295],[125,270],[150,235],[174,223],[203,239],[239,294],[280,323],[338,315],[377,289],[400,281],[426,307],[457,328],[511,334],[573,316],[615,320],[675,339],[730,338],[792,330],[846,344],[904,336],[940,307],[981,299],[1016,329],[1067,328],[1122,298],[1170,245],[1192,229],[1214,234],[1254,290],[1303,308],[1362,279],[1402,262]], ['#789d8d','#b9cbb2'],439,r,15,true);
     }
 
+    // Reuse uneven clusters of pigment, with a different contour on each branch.
+    const crowns = new Array(12);
+    function crown(i) {
+        if (crowns[i]) return crowns[i];
+        const fleck = generator(183 + i);
+        const path = new Path2D();
+        path.moveTo(1, 0);
+        for (let j = 1; j <= 16; j++) {
+            const a = TAU * j / 16;
+            const edge = j === 16 ? 1 : .76 + .31 * fleck();
+            const rim = .9 + .42 * fleck();
+            path.quadraticCurveTo(rim * Math.cos(a - .2), rim * Math.sin(a - .2),
+                edge * Math.cos(a), edge * Math.sin(a));
+        }
+        path.closePath();
+        crowns[i] = path;
+        return path;
+    }
+
     function broadTree(c,x,y,s,palette,r,twig) {
         c.save();
         if (twig) {
@@ -169,7 +188,19 @@
         for(let i=0;i<9;i++) {
             const a=r()*TAU;
             const rx = Math.cos(a)*6*s, ry= Math.sin(a)*5*s;
-            oval(c,x+rx,y-17*s+ry,4*s+r()*5*s,4*s+r()*5*s,palette[1+Math.floor(r()*(palette.length-1))],-.2);
+            const w = (4 + r()*5)*s, h = (4 + r()*5)*s;
+            const tint = palette[1+Math.floor(r()*(palette.length-1))];
+            if (!twig) {
+                oval(c,x+rx,y-17*s+ry,w,h,tint,-.2);
+                continue;
+            }
+            c.save();
+            c.translate(x+rx,y-17*s+ry);
+            c.scale(w,h);
+            c.rotate(a);
+            c.fillStyle = tint;
+            c.fill(crown(Math.floor(a / TAU * crowns.length)));
+            c.restore();
         }
         if (twig) {
             for (let side of [-1,1]) {
@@ -179,7 +210,11 @@
                 for (let j=0;j<8;j++) {
                     const u = end + (twig()-.5)*s*11;
                     const v = tip + (twig()-.5)*s*9;
-                    oval(c,u,v,s*(1+twig()*3),s*(.65+twig()),j%3?'#67836995':'#c8c58c85',twig()-.5);
+                    const length = s*(1+twig()*3), radius = s*(.65+twig());
+                    const angle = twig()-.5;
+                    oval(c,u,v,length,radius,j%3?'#67836975':'#c8c58c65',angle);
+                    oval(c,u+length*.7,v+radius,length*.56,radius*.6,'#57795e54',angle+.35);
+                    oval(c,u-length*.4,v-radius,length*.44,radius*.48,'#e5db9f63',angle-.48);
                 }
             }
         }
@@ -620,7 +655,7 @@
         // Narrow brush strokes catch light on different crests as water passes.
         for (let i = 0; i < 46; i++) {
             const x = 300 + random() * 800;
-            const y = waterline + 3 + random() * 228;
+            const y = waterline + 3 + random() * (key === 'bamboo' ? 180 : 228);
             const phase = random() * TAU;
             const wave = Math.sin(seconds * .64 + phase);
             c.globalAlpha = .08 + .28 * (1 + wave) / 2;
