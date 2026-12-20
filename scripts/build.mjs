@@ -6,10 +6,11 @@ const output = join(root, 'dist');
 const staging = await mkdtemp(join(root, '.dist-'));
 
 try {
+    const worker = await bundle(['./src/worlds/valley-worker.js'], {write: false});
     await bundle([
         {in: './src/main.js', out: 'app'},
         {in: './src/styles/app.css', out: 'app'},
-    ], {outdir: staging});
+    ], {outdir: staging, define: {VALLEY_WORKER: JSON.stringify(worker.outputFiles[0].text)}});
     // HTTP can load source modules. The packaged page uses the classic script for file URLs.
     let entry = await readFile(join(root, 'index.html'), 'utf8');
     for (const [source, bundled] of [

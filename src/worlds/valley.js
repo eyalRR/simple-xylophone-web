@@ -53,6 +53,12 @@ function makeRenderer(canvas) {
                 let mesh = meshes.get(image);
                 if (!mesh) {
                     const map = new THREE.CanvasTexture(image);
+                    // WebGL ignores UNPACK_FLIP_Y for an ImageBitmap.
+                    if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) {
+                        map.flipY = false;
+                        map.repeat.y = -1;
+                        map.offset.y = 1;
+                    }
                     map.generateMipmaps = false;
                     map.minFilter = THREE.LinearFilter;
                     mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({map, transparent: true, depthWrite: false}));
@@ -85,13 +91,18 @@ export function createValley(root) {
     let renderer, layers, tall;
     let view = {zoom: 1, x: 0, y: 0};
 
+    function releaseLayers() {
+        for (const image of Object.values(layers ?? {})) image.close?.();
+        layers = null;
+    }
+
     function prepare(width, height, w, h) {
         if (scene.width !== w) scene.width = w;
         if (scene.height !== h) scene.height = h;
         if (tall !== tallLayout.matches) {
             tall = tallLayout.matches;
             renderer?.clear();
-            layers = null;
+            releaseLayers();
         }
         renderer ??= makeRenderer(scene);
         layers ??= paintPlanes(width, height);
@@ -106,19 +117,61 @@ export function createValley(root) {
         };
     }
 
-    // Upload the textures off screen before the first gesture. The original
-    // picture remains visible until the user actually moves the camera.
-    function warm() {
-        if (renderer || document.hidden) return;
-        const {w, h, width, height} = dimensions();
-        if (!w || !h) return;
-        prepare(width, height, w, h);
-        renderer.paint(Object.values(layers).map(image => ({image, x: 0, y: 0, width: w, height: h})));
+    // Keep the final folding frame free. Split painting, context creation and
+    // uploads across frames. A real gesture can take over at any point.
+    let pending, idle, worker;
+    function stopWarmup() {
+        worker?.terminate();
+        worker = null;
+        cancelAnimationFrame(pending);
+        if (window.cancelIdleCallback) cancelIdleCallback(idle);
     }
-    const idle = window.requestIdleCallback ? requestIdleCallback(warm) : setTimeout(warm, 80);
+    function schedule(job) {
+        pending = requestAnimationFrame(() => {
+            if (window.requestIdleCallback) idle = requestIdleCallback(job);
+            else job();
+        });
+    }
+    function warm() {
+        if (document.hidden || view.zoom !== 1) return;
+        const {width, height, w, h} = dimensions();
+        if (!w || !h) return;
+        tall = tallLayout.matches;
+        if (!window.OffscreenCanvas || !window.Worker) return;
+        try {
+            if (typeof VALLEY_WORKER === 'string') {
+                const url = URL.createObjectURL(new Blob([VALLEY_WORKER], {type: 'text/javascript'}));
+                try { worker = new Worker(url); } finally { URL.revokeObjectURL(url); }
+            } else {
+                worker = new Worker('./src/worlds/valley-worker.js', {type: 'module'});
+            }
+        } catch {
+            return; // The synchronous path remains available on the first zoom.
+        }
+        worker.onerror = () => stopWarmup();
+        worker.onmessage = ({data}) => {
+            if (!worker || view.zoom !== 1) return;
+            worker.terminate();
+            worker = null;
+            layers = data;
+            schedule(() => {
+                renderer = makeRenderer(scene);
+                const stack = Object.values(layers).map(image => ({image, x: 0, y: 0, width: 1, height: 1}));
+                let count = 0;
+                function upload() {
+                    renderer.paint(stack.slice(0, ++count));
+                    if (count < stack.length) schedule(upload);
+                }
+                schedule(upload);
+            });
+        };
+        worker.postMessage({width, height});
+    }
+    schedule(warm);
 
     function draw(next) {
         if (view.zoom === 1 && next.zoom === 1) return;
+        stopWarmup();
         view = next;
         clearTimeout(refine);
         if (next.zoom === 1) {
@@ -171,8 +224,7 @@ export function createValley(root) {
     return {
         draw,
         dispose() {
-            if (window.requestIdleCallback) cancelIdleCallback(idle);
-            else clearTimeout(idle);
+            stopWarmup();
             resize.disconnect();
             document.removeEventListener('visibilitychange', refresh);
             scene.removeEventListener('webglcontextrestored', refresh);
@@ -180,6 +232,7 @@ export function createValley(root) {
             detail.remove();
             wildlife.dispatchEvent(new CustomEvent('valleyview', {detail: {zoom: 1, x: 0, y: 0}}));
             renderer?.dispose();
+            releaseLayers();
             scene.remove();
         },
     };

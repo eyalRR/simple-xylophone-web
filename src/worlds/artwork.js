@@ -81,7 +81,7 @@
     }
 
     function paper(c, key, width = W, height = H) {
-        const tile = document.createElement('canvas');
+        const tile = typeof document === 'undefined' ? new OffscreenCanvas(160,160) : document.createElement('canvas');
         tile.width = tile.height = 160;
         const g = tile.getContext('2d');
         const img = g.createImageData(160,160);
