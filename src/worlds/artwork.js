@@ -167,10 +167,20 @@
     }
 
     function woodedBank(c, points, colors, r, bottom, size) {
+        const twig = generator(735 + bottom);
         const top=ridge(c,points,colors,bottom,r,8);
         for(let i=0; i < top.length*.62; i++) {
             const [x,y]=top[Math.floor(r()*top.length)];
-            broadTree(c,x,y+3,size*(.38+r()*.7),colors,r);
+            const height = size*(.38+r()*.7);
+            broadTree(c,x,y+3,height,colors,r);
+            if (bottom === 424 || bottom === 427) {
+                for (let j=0; j<9; j++) {
+                    const dx = (twig()-.5)*21, dy = -22 + twig()*12;
+                    oval(c,x+dx*height,y+3+dy*height,(1+twig()*3)*height,
+                        (.5+twig())*height,j%3?'#54796442':'#e2da9a77',twig()-.5);
+                }
+                stroke(c,[[x,y],[x-1,y-8*height],[x-5*height,y-13*height]],'#5d755f70',.44);
+            }
         }
     }
 
@@ -185,6 +195,15 @@
             c.beginPath(); c.moveTo(d,ly);
             c.quadraticCurveTo(d+13,ly+side*3,ex,ey);
             c.quadraticCurveTo(d+4,ey-side*4,d,ly); c.fill();
+            c.save();
+            c.clip();
+            c.beginPath();
+            c.moveTo(d,ly);
+            c.quadraticCurveTo(d+9,(ly+ey)*.5-side*2,ex,ey);
+            c.strokeStyle='#d5dca471';
+            c.lineWidth=.54;
+            c.stroke();
+            c.restore();
         }
         c.restore();
     }

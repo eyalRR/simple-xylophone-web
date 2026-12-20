@@ -120,6 +120,10 @@ function lilies(ctx, t) {
         ctx.fill(pad);
         brush(ctx, '#c0c58c', .65, -9, -1.7, 0, -7, 8, -2.1);
         brush(ctx, '#d4cf914d', .6, -3, -.8, 2, -2, 7, -1.5);
+        for (let j = -2; j <= 2; j++) {
+            brush(ctx, '#d9daa458', .21, -2, 0, 2, j * 1.25, 8 - j * j, j * 2);
+        }
+        wash(ctx, '#f6e9cfa3', 2, -2, .82, .46);
         brush(ctx, glint, .62, -7, 6, 1, 7, 14, 5.4);
         ctx.restore();
     }
@@ -153,6 +157,7 @@ function swifts(ctx, t) {
 
 // Distant landing, tucked into the wooded bank. The gaps in the reflection
 // follow the lake's surface even when the camera is still.
+const roof = new Path2D('M-15 -7 Q-6 -9 -1 -15 Q5 -9 15 -7 Q5 -6 -15 -7');
 function landing(ctx, t) {
     wash(ctx, '#68836d8c', 1, -.7, 21, 1.4);
     for (const x of [-10, -5, 6, 10]) {
@@ -160,7 +165,7 @@ function landing(ctx, t) {
         brush(ctx, '#ead5a488', .23, x + .4, -1, x + .4, -5, x + .4, -9);
     }
     ctx.fillStyle = '#60796a';
-    ctx.fill(new Path2D('M-15 -7 Q-6 -9 -1 -15 Q5 -9 15 -7 Q5 -6 -15 -7'));
+    ctx.fill(roof);
     brush(ctx, '#e6dcb2', .55, -14, -7.6, -5, -9, -1, -15);
     brush(ctx, '#486854', .75, -15, -7.8, -2, -5.6, 15, -7.8);
     brush(ctx, '#6c7360', .7, -1, -14, -1, -16, -1, -17);
@@ -190,7 +195,7 @@ function shallows(ctx, t) {
     for (let i = 0; i < 42; i++) {
         const x = 48 * sin(7.2 * i) + 12 * cos(i * 13);
         const y = .18 * x + 12 * cos(i * 2.31);
-        const r = 1.1 + 2.6 * (.5 + .5 * sin(i * 9.7));
+        const r = .64 + 4.8 * Math.pow(.5 + .5 * sin(i * 9.7), 2.6);
         wash(ctx, '#486f662b', x, y + .8, r + .6, r * .52, -.15);
         wash(ctx, i % 3 ? '#87967d6e' : '#b9ae8561', x, y, r, r * .53, -.15);
         brush(ctx, '#e5d9ab77', .44, x - r * .6, y, x, y - r * .6, x + r * .7, y - .4);
@@ -199,11 +204,40 @@ function shallows(ctx, t) {
         const x = 30 * sin(4 * i) + 6 * cos(t * .34 + i);
         const y = -6 + 6 * cos(i * 9) + 1.6 * sin(t * .75 + i);
         brush(ctx, '#476f64a8', .54, x - 4, y + sin(t * 4 + i), x - 1, y, x, y);
-        wash(ctx, '#476f64bf', x, y, 1.65, .6);
+        wash(ctx, '#476f64df', x, y, 2.38, .85);
+        wash(ctx, '#e1d99c', x + .4, y - .18, .87, .25);
+        wash(ctx, '#34564d', x + 1.43, y, .25, .26);
+        brush(ctx, '#577f69c4', .58, x - 2, y, x - 3, y, x - 4, y - 1.2 + sin(t * 4 + i));
     }
 }
 
+function fieldMouse(ctx, t) {
+    ctx.save();
+    ctx.translate(17, 1);
+    brush(ctx, '#947e61', .65, 0, -.8, 8, 1, 15, -3);
+    wash(ctx, '#556e535e', 0, 0, 8, 1);
+    wash(ctx, '#89745a', 0, -3, 5.9, 3.3, -.1);
+    wash(ctx, '#c3a978', -.4, -4.1, 4.7, 2, -.09);
+    ctx.rotate(.19 * Math.pow(.5 + .5 * sin(t * .98), 6));
+    wash(ctx, '#a38c69', -5, -3, 3.9, 2.6, -.33);
+    wash(ctx, '#816a52', -4.6, -5.6, 1.65, 1.8);
+    wash(ctx, '#c29d78', -4.9, -5.6, 1.03, 1.25);
+    wash(ctx, '#3f5042', -6.6, -3.4, .59, .62);
+    wash(ctx, '#f4e4b8', -6.7, -3.6, .18, .2);
+    wash(ctx, '#4c5345', -8.65, -1.9, .55, .4);
+    for (const tilt of [-1, 1]) brush(ctx, '#f9e8c8ad', .17, -7, -2, -9, -2, -11, -2 + tilt);
+    ctx.restore();
+}
+
 function meadow(ctx, t) {
+    fieldMouse(ctx, t);
+    for (let i = 0; i < 80; i++) {
+        const x = 83 * sin(i * 49.3) + 11 * cos(i * 4);
+        const y = 9 * cos(i * 3.7) + 3 - .08 * x;
+        const lean = 4 * cos(i * 4.2) + .56 * sin(t * .75 + x * .08);
+        const h = 2 + 5 * (.5 + .5 * sin(i * 11));
+        brush(ctx, i % 4 ? '#58765069' : '#e6d29eac', .42, x, y, x + lean * .27, y - 4, x + lean, y - h);
+    }
     for (let i = 0; i < 33; ++i) {
         const x = 58 * cos(i * 16.4) + 18 * sin(i * 6);
         const y = 8 * sin(i * 3.82) - .1 * x;
