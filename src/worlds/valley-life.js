@@ -169,7 +169,13 @@ function landing(ctx, t) {
     brush(ctx, '#e6dcb2', .55, -14, -7.6, -5, -9, -1, -15);
     brush(ctx, '#486854', .75, -15, -7.8, -2, -5.6, 15, -7.8);
     brush(ctx, '#6c7360', .7, -1, -14, -1, -16, -1, -17);
+    for (let i = -3; i <= 3; i++) {
+        brush(ctx, '#adc0a675', .26, -1 + i, -12 + Math.abs(i), i * 2, -9, i * 3, -7);
+    }
+    brush(ctx, '#644e3f', .28, -1, -7, -1, -6, -1, -4.8);
     wash(ctx, '#e1bb81', -1, -4.8, 1.1, 1.6);
+    wash(ctx, '#fae2a0', -1.3, -5, .42, .85);
+    brush(ctx, '#78664c', .34, -1, -3.5, -.8, -3, -.9, -2.5);
     brush(ctx, '#586f59', .8, -11, -2, 0, -2, 12, -2);
     for (let i = 0; i < 5; i++) {
         const x = 9 + i * 4;
@@ -233,14 +239,14 @@ function meadow(ctx, t) {
     fieldMouse(ctx, t);
     for (let i = 0; i < 80; i++) {
         const x = 83 * sin(i * 49.3) + 11 * cos(i * 4);
-        const y = 9 * cos(i * 3.7) + 3 - .08 * x;
+        const y = 13 * cos(i * 3.7) + 3 - .14 * x + 6 * sin(.1 * x);
         const lean = 4 * cos(i * 4.2) + .56 * sin(t * .75 + x * .08);
         const h = 2 + 5 * (.5 + .5 * sin(i * 11));
         brush(ctx, i % 4 ? '#58765069' : '#e6d29eac', .42, x, y, x + lean * .27, y - 4, x + lean, y - h);
     }
     for (let i = 0; i < 33; ++i) {
         const x = 58 * cos(i * 16.4) + 18 * sin(i * 6);
-        const y = 8 * sin(i * 3.82) - .1 * x;
+        const y = 15 * sin(i * 3.82) - .17 * x + 6 * sin(.1 * x);
         const h = 3 + 13 * (.5 + .5 * cos(i * 3));
         const bend = 3 * sin(i * 11) + .85 * sin(t * .8 + x * .05);
         brush(ctx, '#5b775aab', .48, x, y, x, y - h * .75, x + bend, y - h);
