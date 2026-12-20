@@ -158,13 +158,32 @@
         ridge(c, [[-3,302],[46,290],[85,295],[125,270],[150,235],[174,223],[203,239],[239,294],[280,323],[338,315],[377,289],[400,281],[426,307],[457,328],[511,334],[573,316],[615,320],[675,339],[730,338],[792,330],[846,344],[904,336],[940,307],[981,299],[1016,329],[1067,328],[1122,298],[1170,245],[1192,229],[1214,234],[1254,290],[1303,308],[1362,279],[1402,262]], ['#789d8d','#b9cbb2'],439,r,15,true);
     }
 
-    function broadTree(c,x,y,s,palette,r) {
+    function broadTree(c,x,y,s,palette,r,twig) {
+        c.save();
+        if (twig) {
+            c.translate(x,y);
+            c.transform(.62+twig()*.67,0,twig()*.39-.18,.64+twig()*.78,0,0);
+            c.translate(-x,-y);
+        }
         stroke(c, [[x,y],[x-1*s,y-12*s],[x-3*s,y-22*s]],palette[0],2.3*s);
         for(let i=0;i<9;i++) {
             const a=r()*TAU;
             const rx = Math.cos(a)*6*s, ry= Math.sin(a)*5*s;
             oval(c,x+rx,y-17*s+ry,4*s+r()*5*s,4*s+r()*5*s,palette[1+Math.floor(r()*(palette.length-1))],-.2);
         }
+        if (twig) {
+            for (let side of [-1,1]) {
+                const tip = y - (13+twig()*9)*s;
+                const end = x + side*(4+twig()*8)*s;
+                stroke(c, [[x,y-5*s],[x+side*2*s,y-10*s],[end,tip]],'#536d597d',.65*s);
+                for (let j=0;j<8;j++) {
+                    const u = end + (twig()-.5)*s*11;
+                    const v = tip + (twig()-.5)*s*9;
+                    oval(c,u,v,s*(1+twig()*3),s*(.65+twig()),j%3?'#67836995':'#c8c58c85',twig()-.5);
+                }
+            }
+        }
+        c.restore();
     }
 
     function woodedBank(c, points, colors, r, bottom, size, foliage = false) {
@@ -173,15 +192,7 @@
         for(let i=0; i < top.length*.62; i++) {
             const [x,y]=top[Math.floor(r()*top.length)];
             const height = size*(.38+r()*.7);
-            broadTree(c,x,y+3,height,colors,r);
-            if (foliage) {
-                for (let j=0; j<9; j++) {
-                    const dx = (twig()-.5)*21, dy = -22 + twig()*12;
-                    oval(c,x+dx*height,y+3+dy*height,(1+twig()*3)*height,
-                        (.5+twig())*height,j%3?'#54796442':'#e2da9a77',twig()-.5);
-                }
-                stroke(c,[[x,y],[x-1,y-8*height],[x-5*height,y-13*height]],'#5d755f70',.44);
-            }
+            broadTree(c,x,y+3,height,colors,r,foliage ? twig : null);
         }
     }
 
@@ -538,9 +549,13 @@
                     const u = x + (tuft() - .5) * spread * 2;
                     const v = y + (tuft() - .5) * 8 - .12 * (u - x);
                     const length = 1 + tuft() ** 2 * 10;
-                    stroke(c, [[u,v],[u + bend * .3,v - length * .65],
-                        [u + bend + tuft() * 3 - 1.5,v - length]],
-                        j % 3 ? '#4d6f5147' : '#f6e9b566', .25 + tuft() * .44);
+                    c.beginPath();
+                    c.moveTo(u,v);
+                    c.quadraticCurveTo(u + bend * .24,v - length * .75,
+                        u + bend + tuft() * 3 - 1.5,v - length);
+                    c.strokeStyle = j % 3 ? '#4d6f5147' : '#f6e9b54f';
+                    c.lineWidth = .2 + tuft() * .36;
+                    c.stroke();
                 }
             }
         }

@@ -163,6 +163,14 @@ export function createValley(root) {
                 });
                 detail.style.display = 'block';
             }, 100);
+        } else {
+            // Use the same seeded foliage and meadow at rest as on the first pinch.
+            if (detail.width !== w) detail.width = w;
+            if (detail.height !== h) detail.height = h;
+            paintWorldPreview(detail, 'bamboo', () => detail, {
+                source: {width, height}, frame: () => lake,
+            });
+            detail.style.display = 'block';
         }
         cancelAnimationFrame(frame);
         animate(performance.now());

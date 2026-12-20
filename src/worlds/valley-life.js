@@ -183,6 +183,13 @@ function landing(ctx, t) {
     }
     brush(ctx, '#9e916d', 1.15, 7, -.6, 20, 3, 29, 4);
     brush(ctx, glint, .32, 7, -1, 20, 2.4, 29, 3.5);
+    for (let i = 0; i < 57; ++i) {
+        const x = 45 * sin(i * 4.6) + 2 * sin(t * .52 + i);
+        const y = 3 + 26 * Math.pow(.5 + .5 * cos(i * 8.4), 2);
+        const length = 2 + 7 * (.5 + .5 * sin(i * 7.8));
+        brush(ctx, i % 4 ? '#5b806c31' : '#ece4b67c', .24 + .19 * cos(i),
+            x, y, x + length * .4, y + .42 * sin(t + i), x + length, y);
+    }
     for (let i = 0; i < 12; ++i) {
         const x = sin(8 * i) * 6 + sin(t * .54 + i);
         const y = 2.6 + i * .84;
@@ -251,9 +258,15 @@ function meadow(ctx, t) {
         const bend = 3 * sin(i * 11) + .85 * sin(t * .8 + x * .05);
         brush(ctx, '#5b775aab', .48, x, y, x, y - h * .75, x + bend, y - h);
         wash(ctx, '#73906be0', x - 1.1, y - 3, .8, 3.3, -.54);
+        if (i % 5 === 1) {
+            for (let k = 0; k < 5; k++) {
+                wash(ctx, k % 2 ? '#d1b47f' : '#dfcf9b', x + bend + .55 * sin(4 * k),
+                    y - h + k * .95, .58, 1.18, .53 * sin(4 * k));
+            }
+        }
         if (i % 3) continue;
         for (let j = 0; j < 5; j++) {
-            const a = 2 * PI * j / 5;
+            const a = 2 * PI * j / 5 + i;
             wash(ctx, '#eee3bade', x + bend + sin(a), y - h + cos(a), .64, 1.05, -a);
         }
         wash(ctx, '#bb925d', x + bend, y - h, .62, .57);
