@@ -1,6 +1,11 @@
 import {paintWorldPreview} from './artwork.js';
 import {paintLife} from './valley-life.js';
 
+const depth = {lake: 0, banks: .036, grove: .082, grass: .11, paper: 0};
+function planeScale(name, zoom) {
+    return 1 + depth[name] * (1 - 1 / zoom);
+}
+
 function surface(width, height) {
     return Object.assign(document.createElement('canvas'), {width, height});
 }
@@ -98,7 +103,8 @@ export function createValley(root) {
         ctx.clearRect(0, 0, life.width, life.height);
         ctx.save();
         ctx.translate(lake.x, lake.y);
-        paintLife(ctx, lake.width, lake.height, seconds, tall);
+        paintLife(ctx, lake.width, lake.height, seconds, tall,
+            planeScale('banks', view.zoom), planeScale('grass', view.zoom));
         ctx.restore();
     }
     function tick(now) {
@@ -141,9 +147,8 @@ export function createValley(root) {
             layers ??= paintPlanes(width, height);
             // Near planes slide away from the optical centre. Their overscan
             // grows with travel, so the original cut edges stay off screen.
-            const depth = {lake: 0, banks: .036, grove: .082, grass: .11, paper: 0};
             function planeFrame(name) {
-                const k = 1 + depth[name] * (1 - 1 / zoom);
+                const k = planeScale(name, zoom);
                 return {x: (lake.x - w / 2) * k + w / 2, y: (lake.y - h / 2) * k + h / 2,
                     width: lake.width * k, height: lake.height * k};
             }

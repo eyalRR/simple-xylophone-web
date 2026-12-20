@@ -151,7 +151,76 @@ function swifts(ctx, t) {
     }
 }
 
-export function paintLife(ctx, width, height, time, tall) {
+// Distant landing, tucked into the wooded bank. The gaps in the reflection
+// follow the lake's surface even when the camera is still.
+function landing(ctx, t) {
+    wash(ctx, '#68836d8c', 1, -.7, 21, 1.4);
+    for (const x of [-10, -5, 6, 10]) {
+        brush(ctx, '#536f5ce0', .84, x, -1, x, -5, x, -9);
+        brush(ctx, '#ead5a488', .23, x + .4, -1, x + .4, -5, x + .4, -9);
+    }
+    ctx.fillStyle = '#60796a';
+    ctx.fill(new Path2D('M-15 -7 Q-6 -9 -1 -15 Q5 -9 15 -7 Q5 -6 -15 -7'));
+    brush(ctx, '#e6dcb2', .55, -14, -7.6, -5, -9, -1, -15);
+    brush(ctx, '#486854', .75, -15, -7.8, -2, -5.6, 15, -7.8);
+    brush(ctx, '#6c7360', .7, -1, -14, -1, -16, -1, -17);
+    wash(ctx, '#e1bb81', -1, -4.8, 1.1, 1.6);
+    brush(ctx, '#586f59', .8, -11, -2, 0, -2, 12, -2);
+    for (let i = 0; i < 5; i++) {
+        const x = 9 + i * 4;
+        brush(ctx, '#756f59', .72, x, .1, x, 2, x, 3 + i * .7);
+    }
+    brush(ctx, '#9e916d', 1.15, 7, -.6, 20, 3, 29, 4);
+    brush(ctx, glint, .32, 7, -1, 20, 2.4, 29, 3.5);
+    for (let i = 0; i < 12; ++i) {
+        const x = sin(8 * i) * 6 + sin(t * .54 + i);
+        const y = 2.6 + i * .84;
+        brush(ctx, i % 3 ? '#5b806c50' : '#f6db9f80', .55, x - 4, y, x, y - .3, x + 2, y);
+    }
+    for (let i = 0; i < 13; i++) {
+        const x = -17 + sin(i * 46) * 6;
+        const h = 2 + 9 * (.5 + .5 * sin(i * 2.1));
+        brush(ctx, '#5d7966a6', .45, x, 0, x, -h / 2, x + 1, -h);
+        wash(ctx, i % 2 ? '#6e8a70dc' : '#98a57ac9', x + 1, -h, 2.6, 2.3);
+    }
+}
+
+function shallows(ctx, t) {
+    // Broken submerged shadows follow the slope of a small gravel shelf.
+    for (let i = 0; i < 42; i++) {
+        const x = 48 * sin(7.2 * i) + 12 * cos(i * 13);
+        const y = .18 * x + 12 * cos(i * 2.31);
+        const r = 1.1 + 2.6 * (.5 + .5 * sin(i * 9.7));
+        wash(ctx, '#486f662b', x, y + .8, r + .6, r * .52, -.15);
+        wash(ctx, i % 3 ? '#87967d6e' : '#b9ae8561', x, y, r, r * .53, -.15);
+        brush(ctx, '#e5d9ab77', .44, x - r * .6, y, x, y - r * .6, x + r * .7, y - .4);
+    }
+    for (let i = 0; i < 7; i++) {
+        const x = 30 * sin(4 * i) + 6 * cos(t * .34 + i);
+        const y = -6 + 6 * cos(i * 9) + 1.6 * sin(t * .75 + i);
+        brush(ctx, '#476f64a8', .54, x - 4, y + sin(t * 4 + i), x - 1, y, x, y);
+        wash(ctx, '#476f64bf', x, y, 1.65, .6);
+    }
+}
+
+function meadow(ctx, t) {
+    for (let i = 0; i < 33; ++i) {
+        const x = 58 * cos(i * 16.4) + 18 * sin(i * 6);
+        const y = 8 * sin(i * 3.82) - .1 * x;
+        const h = 3 + 13 * (.5 + .5 * cos(i * 3));
+        const bend = 3 * sin(i * 11) + .85 * sin(t * .8 + x * .05);
+        brush(ctx, '#5b775aab', .48, x, y, x, y - h * .75, x + bend, y - h);
+        wash(ctx, '#73906be0', x - 1.1, y - 3, .8, 3.3, -.54);
+        if (i % 3) continue;
+        for (let j = 0; j < 5; j++) {
+            const a = 2 * PI * j / 5;
+            wash(ctx, '#eee3bade', x + bend + sin(a), y - h + cos(a), .64, 1.05, -a);
+        }
+        wash(ctx, '#bb925d', x + bend, y - h, .62, .57);
+    }
+}
+
+export function paintLife(ctx, width, height, time, tall, bankScale, grassScale) {
     ctx.save();
     ctx.scale(width / (tall ? 640 : 1680), height / (tall ? 1160 : 984));
     ctx.lineCap = 'round';
@@ -161,7 +230,20 @@ export function paintLife(ctx, width, height, time, tall) {
         draw(ctx, time);
         ctx.restore();
     }
-    place(bank, tall ? 139 : 406, tall ? 919 : 661);
+    function onPlane(scale, draw, x, y) {
+        ctx.save();
+        const transform = ctx.getTransform();
+        const cx = (ctx.canvas.width / 2 - transform.e) / transform.a;
+        const cy = (ctx.canvas.height / 2 - transform.f) / transform.d;
+        ctx.translate(cx * (1 - scale), cy * (1 - scale));
+        ctx.scale(scale, scale);
+        place(draw, x, y);
+        ctx.restore();
+    }
+    place(landing, tall ? 465 : 956, tall ? 604 : 512);
+    place(shallows, tall ? 187 : 557, tall ? 840 : 734);
+    onPlane(grassScale, meadow, tall ? 384 : 953, tall ? 931 : 813);
+    onPlane(tall ? grassScale : bankScale, bank, tall ? 139 : 406, tall ? 919 : 661);
     place(lilies, tall ? 276 : 728, tall ? 786 : 690);
     place(shoal, tall ? 450 : 1120, tall ? 729 : 650);
     place(swifts, tall ? 421 : 1160, tall ? 223 : 166);
