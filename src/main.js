@@ -12,7 +12,11 @@ import {initWorldPicker} from './worlds/picker.js';
 initGlass();
 const audio = new SoundEngine();
 const transport = createTransport();
-const worlds = initWorlds(document.getElementById('world-stage'));
+const stage = document.getElementById('world-stage');
+const worlds = initWorlds(stage);
+stage.addEventListener('valleyview', event => {
+    audio.moveListener(event.detail, stage.clientWidth/stage.clientHeight);
+}, true);
 const ambienceButton = document.getElementById('btn-ambience');
 const worldPicker = initWorldPicker(applyWorld);
 let instrumentId = 'xylophone';

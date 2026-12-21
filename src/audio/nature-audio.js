@@ -1,3 +1,5 @@
+import {createSoundscape} from './valley-sound.js';
+
 const FIELD_TRACKS = {bamboo:'stream', sunset:'waves', alpine:'wind', sakura:'birds'};
 const LEVEL = .34;
 
@@ -9,25 +11,46 @@ export function startNatureAudio(ctx, destination, world, onError, timing) {
     const gain = ctx.createGain();
     const swell = timing?.rise ? {at: ctx.currentTime + (timing.delay || 0), rise: timing.rise} : null;
     let stopped = false;
-    let ramp = 0;
+    let ramp = 0, bedRamp = 0;
+    let bed = 1, envelope = LEVEL, target = 1;
+    const base = ctx.createGain();
+    function setBed(value) {
+        if (!localFile) {
+            base.gain.setTargetAtTime(value, ctx.currentTime, .65);
+            return;
+        }
+        target = value;
+        if (bedRamp) return;
+        bedRamp = setInterval(() => {
+            bed += (target-bed)*.074;
+            if (Math.abs(target-bed) < .001) {
+                bed = target;
+                clearInterval(bedRamp);
+                bedRamp = 0;
+            }
+            player.volume = envelope * bed;
+        }, 50);
+    }
+    const spatial = world === 'bamboo' ? createSoundscape(ctx, destination, setBed) : null;
     // file:// pages cannot route media through Web Audio, so step the element volume instead.
     function rampVolume(to, seconds, wait = 0) {
         clearInterval(ramp);
-        const from = player.volume;
+        const from = envelope;
         const begin = performance.now() + wait * 1000;
         ramp = setInterval(() => {
             const x = Math.max(0, Math.min(1, (performance.now() - begin) / (seconds * 1000)));
-            player.volume = from + (to - from) * x;
+            envelope = from + (to - from) * x;
+            player.volume = envelope * bed;
             if (x === 1) clearInterval(ramp);
         }, 50);
     }
     if (localFile) {
         if (swell) {
-            player.volume = 0;
+            player.volume = envelope = 0;
             rampVolume(LEVEL, swell.rise, timing.delay || 0);
         } else player.volume = LEVEL;
     } else {
-        ctx.createMediaElementSource(player).connect(gain).connect(destination);
+        ctx.createMediaElementSource(player).connect(gain).connect(base).connect(destination);
         gain.gain.value = 0;
         player.addEventListener('playing', () => {
             if (stopped) return;
@@ -40,7 +63,9 @@ export function startNatureAudio(ctx, destination, world, onError, timing) {
         });
     }
     player.play().catch(() => { if (!stopped) onError(); });
-    return (fall) => {
+    function stop(fall) {
+        clearInterval(bedRamp);
+        spatial?.stop(fall);
         stopped = true;
         const now = ctx.currentTime;
         if (localFile) {
@@ -56,6 +81,8 @@ export function startNatureAudio(ctx, destination, world, onError, timing) {
             player.removeAttribute('src');
             player.load();
             gain.disconnect();
+            base.disconnect();
         }, fall ? fall * 1000 + 50 : localFile ? 0 : 550);
-    };
+    }
+    return {stop, move: spatial?.move};
 }

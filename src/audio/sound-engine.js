@@ -9,7 +9,7 @@ export class SoundEngine {
         this.dryBus = null;
         this.roomSend = null;
         this.samples = new Map();
-        this.stopNature = null;
+        this.nature = null;
     }
 
     #ensureContext() {
@@ -253,14 +253,20 @@ export class SoundEngine {
         }
     }
 
+    moveListener(view, aspect) {
+        this.listenerView = {view, aspect};
+        this.nature?.move?.(view, aspect);
+    }
+
     // timing: {delay, rise} seconds for a slow swell in, {fall} seconds for a slow fade out.
     setAmbience(world, enabled, onError, timing) {
-        this.stopNature?.(timing?.fall);
-        this.stopNature = null;
+        this.nature?.stop(timing?.fall);
+        this.nature = null;
         if (!enabled) return;
 
         const ctx = this.#ensureContext();
-        if (ctx) this.stopNature = startNatureAudio(ctx, this.compressor, world, onError, timing);
+        if (ctx) this.nature = startNatureAudio(ctx, this.compressor, world, onError, timing);
         else onError();
+        if (this.listenerView) this.nature?.move?.(this.listenerView.view, this.listenerView.aspect);
     }
 }

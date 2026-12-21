@@ -1,3 +1,4 @@
+import {excerpts} from '../src/audio/valley-sound.js';
 import {cp, mkdtemp, readFile, rename, rm, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {bundle, root} from './bundle.mjs';
@@ -24,6 +25,14 @@ try {
     for (const path of ['assets', 'vendor']) {
         await cp(join(root, path), join(staging, path), {recursive: true});
     }
+    // Keep the offline audio data out of the initial page load.
+    const tracks = {};
+    for (const [name, limit] of Object.entries(excerpts)) {
+        const data = await readFile(join(root, 'assets', 'audio', name + '.mp3'));
+        tracks[name] = data.subarray(0, limit).toString('base64');
+    }
+    await writeFile(join(staging, 'assets', 'audio', 'valley.js'),
+        'document.currentScript.tracks=' + JSON.stringify(tracks) + ';');
     await rm(output, {recursive: true, force: true});
     await rename(staging, output);
 } finally {
