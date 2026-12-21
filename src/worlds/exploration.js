@@ -7,7 +7,9 @@ const center = {x: .5, y: .5};
 const maxZoom = 5;
 
 export function reframe(view, factor, from = center, to = from) {
-    const zoom = Math.min(maxZoom, Math.max(1, view.zoom * factor));
+    // A gesture can take over a close-up without snapping back to 5x.
+    const limit = view.zoom > maxZoom ? 11 : maxZoom;
+    const zoom = Math.min(limit, Math.max(1, view.zoom * factor));
     if (zoom <= 1.000001) return overview;
     const ratio = zoom / view.zoom;
     function move(axis) {
@@ -77,7 +79,7 @@ export function initExploration(root, step, show) {
             else {
                 recent.push(name);
                 if (recent.length > 12) recent.splice(0,3);
-                resume(recent.length === 1 ? 9000 : 8500 + Math.random()*6000);
+                resume(name === 'lilies' ? 12000 : recent.length === 1 ? 9000 : 8500 + Math.random()*6000);
             }
         }
         animation = requestAnimationFrame(advance);

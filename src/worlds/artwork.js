@@ -114,11 +114,11 @@
         c.restore();
     }
 
-    function sky(c,key,r) {
+    function sky(c,key,r,x) {
         const s=settings[key];
         c.fillStyle=grad(c,0,474,s.sky);
         c.fillRect(0,0,W,H);
-        const [x,y,radius,tint]=s.sun;
+        const [,y,radius,tint]=s.sun;
         const halo=c.createRadialGradient(x,y,radius*.65,x,y,radius*3);
         halo.addColorStop(0,'rgba(255,234,188,.28)'); halo.addColorStop(1,'rgba(255,234,188,0)');
         c.fillStyle=halo; c.fillRect(x-radius*3,y-radius*3,radius*6,radius*6);
@@ -136,8 +136,8 @@
         for(let i=0;i<15;i++) washCloud(c,r()*W,30+r()*245,72+r()*310,6+r()*25,r,key==='alpine'?.43:.73);
     }
 
-    function reflections(c,key,y,r) {
-        const {water,glint,sun}=settings[key];
+    function reflections(c,key,y,r,sunX) {
+        const {water,glint}=settings[key];
         c.fillStyle=grad(c,y,H,water); c.fillRect(0,y,W,H-y);
         // Reflected headlands and occasional broad patches of moving-sky color.
         for(let i=0;i<1550;i++) {
@@ -145,7 +145,7 @@
             const depth=(py-y)/(H-y);
             const px=r()*W;
             const length=(1+r()*19)*(0.4+depth*1.9);
-            const inside=Math.abs(px-sun[0]) < 13+(py-y)*.48+r()*25;
+            const inside=Math.abs(px-sunX) < 13+(py-y)*.48+r()*25;
             c.globalAlpha=inside ? .11+r()*.28 : .08+r()*.17;
             oval(c,px,py,length,.25+depth*.9,inside || i%3 ? glint : settings[key].ink);
         }
@@ -520,13 +520,16 @@
             } else c.setTransform(scale,0,0,scale,x,y);
         }
         beginPlane('lake');
-        sky(c,key,r);
+        // Keep a margin around the disk on narrow phones, in both the
+        // original preview and the live layers used during a camera pass.
+        const sunX = key === 'bamboo' && right-left < 700 ? 793 : settings[key].sun[0];
+        sky(c,key,r,sunX);
         const waterline={bamboo:420,sunset:369,alpine:432,sakura:421}[key];
         if(key==='bamboo') bambooMountains(c,r);
         else if(key==='sunset') coast(c,r);
         else if(key==='alpine') alpineRidges(c,r);
         else sakuraHills(c,r);
-        reflections(c,key,waterline,r);
+        reflections(c,key,waterline,r,sunX);
         // Keep one random stream for both the baked illustration and the depth planes.
         const nextLayer = layer && (name => {
             c.restore();

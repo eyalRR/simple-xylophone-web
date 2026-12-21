@@ -1,3 +1,4 @@
+import {insectClock} from './director.js';
 import {paintLife} from './valley-life.js';
 import {planeScale} from './valley.js';
 import {W, H, settings, viewport, paintWorldPreview, wildlife} from './artwork.js';
@@ -14,6 +15,8 @@ export function initWorlds(stage) {
         canvas.width = Math.max(1,Math.round(stage.clientWidth * ratio));
         canvas.height = Math.max(1,Math.round(stage.clientHeight * ratio));
     }
+    const advanceInsect = insectClock();
+    let insectTime = 0;
     let camera = {zoom: 1, x: 0, y: 0};
     motion.valleyTime = () => elapsed;
     motion.addEventListener('valleyview', event => {
@@ -41,7 +44,7 @@ export function initWorlds(stage) {
             ctx.save();
             ctx.translate((motion.width * camera.zoom - w) / 2 + camera.x * motion.width,
                 (motion.height * camera.zoom - h) / 2 + camera.y * motion.height);
-            paintLife(ctx, w, h, elapsed, tall, planeScale('banks', camera.zoom), planeScale('grass', camera.zoom));
+            paintLife(ctx, w, h, elapsed, tall, planeScale('banks', camera.zoom), planeScale('grass', camera.zoom), insectTime);
             ctx.restore();
         }
         ctx.save();
@@ -55,8 +58,10 @@ export function initWorlds(stage) {
         ctx.restore();
     }
     function tick(time) {
-        if (time-lastFrame >= 48) {
-            elapsed += Math.min(.1,(time-lastFrame)/1000);
+        if (time-lastFrame >= (camera.zoom > 5 ? 15 : 48)) {
+            const dt = Math.min(.1,(time-lastFrame)/1000);
+            elapsed += dt;
+            insectTime = advanceInsect(dt, camera, stage.clientWidth/stage.clientHeight);
             lastFrame=time;
             paintMotion();
         }

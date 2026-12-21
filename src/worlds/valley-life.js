@@ -138,7 +138,96 @@ function shoal(ctx, t) {
 
 const pad = new Path2D('M0 0 L-10 -1 C-8 -6 9 -7 10 0 C10 5 -7 6 -10 .5 Z');
 const pads = [[-25, 6, .83], [-13, -2, 1], [2, 3, 1.2], [16, -4, .74], [28, 1, .48]];
-function lilies(ctx, t) {
+const petal = new Path2D('M0 0 C-1.9 -1.7 -1.4 -4.3 .14 -7 C1.35 -4.7 1.96 -2.1 0 0');
+const wing = new Path2D('M0 0 C.6 1.3 1.38 4.9 .56 6.5 Q-.15 7.5 -.75 6.24 C-1.5 4.2 -.67 1.6 0 0');
+const veins = new Path2D('M0 0 Q.72 3.6 .22 6.8 M.37 2.6 L-.75 3.9 M.38 3.8 L-.86 5 M.36 5 L-.65 6.1');
+
+function blossom(ctx, t) {
+    ctx.save();
+    ctx.translate(-5, -1 + .55 * sin(t * .8 - .6));
+    wash(ctx, '#32564d68', -1, .53, 7, 1.25);
+    for (let i = -4; i <= 4; i++) {
+        ctx.save();
+        ctx.rotate(i * .337 + .08 * cos(i * 6.8));
+        ctx.scale(1.2, 1.16 - .17 * sin(i * 2.1));
+        ctx.fillStyle = i % 2 ? '#e1bba3' : '#f0ddbb';
+        ctx.fill(petal);
+        brush(ctx, '#fff3d8c9', .23, -.3, -.56, -1.86, -3.25, .14, -6.94);
+        brush(ctx, '#b0786069', .21, 0, 0, .48, -2.1, .2, -5.9);
+        ctx.restore();
+    }
+    wash(ctx, '#bc874e', 0, -1.5, 2.42, 1.28);
+    for (let i = 0; i < 9; i++) {
+        wash(ctx, '#fbe0a1', 1.87 * sin(i * 2), -1.94 + .63 * cos(i * 2), .26, .6, sin(i));
+    }
+    for (let side of [-1,1]) {
+        wash(ctx, '#f8dec0', side * 2.8, -.39, 3.4, .92, -side * .19);
+        brush(ctx, '#fff6d9', .22, 0, -.5, side * 3, -2, side * 6.2, -1);
+    }
+    ctx.restore();
+}
+
+function damselfly(ctx, t) {
+    const x = 15 + 8 * sin(.68 * t) + 2 * cos(t * 1.7);
+    const y = -14 + 3 * cos(t * 1.3);
+    wash(ctx, '#32575438', x - 3, -1, 6.1, .79, -.11);
+    ctx.translate(x, y);
+    ctx.rotate(-.18 + .15 * sin(t));
+    ctx.scale(1.33, 1.33);
+    // The hind wings lag the front pair. Foreshortening and sweep rotate
+    // around the wing roots while the thorax stays level.
+    const beat = 13 * t + .52 * sin(t * 3);
+    for (const side of [-1, 1]) {
+        for (const rear of [true, false]) {
+            const phase = beat - (rear ? 1.5 : 0);
+            ctx.save();
+            ctx.translate(rear ? .24 : 1.4, 0);
+            ctx.scale(1, side);
+            ctx.rotate((rear ? .58 : -.09) + .16 * sin(phase));
+            ctx.scale(1, (.74 + .24 * cos(phase)) * (rear ? 1.1 : 1));
+            ctx.fillStyle = rear ? '#f4eec89c' : '#e5efdcb3';
+            ctx.fill(wing);
+            ctx.strokeStyle = '#ffebbbdd';
+            ctx.lineWidth = .14;
+            ctx.stroke(wing);
+            ctx.strokeStyle = '#52706694';
+            ctx.lineWidth = .1;
+            ctx.stroke(veins);
+            wash(ctx, '#896e4dba', .54, 5.85, .16, .43, .13);
+            ctx.restore();
+        }
+        brush(ctx, ink, .15, 1, 0, -.5, side * 1.52, -2.1, side * 1.18);
+        brush(ctx, ink, .14, 1.6, 0, 2.5, side * 1.37, 1.1, side * 1.46);
+    }
+    brush(ctx, ink, .67, .4, 0, -3, -.06, -8, 1.2);
+    for (let i = 1; i <= 7; i++) {
+        wash(ctx, '#95b9a2', -i, -.09 + i*i*.018, .35, .15, -.033*i);
+    }
+    wash(ctx, '#305850', 1, 0, 1.65, .84);
+    brush(ctx, '#cfd9a0', .29, 0, -.29, 1, -.73, 1.93, -.4);
+    for (const side of [-1,1]) {
+        wash(ctx, '#325652', 2.72, side * .48, .65, .59);
+        wash(ctx, glint, 2.91, side * .48 - .28, .26, .17);
+    }
+}
+
+function lilies(ctx, t, insectTime) {
+    // Low broken rings spread from the stems, independent of the insect clock.
+    for (let i = 0; i < 3; i++) {
+        const phase = (t / 11 + i / 3) % 1;
+        const radius = 12 + phase * 38;
+        ctx.save();
+        ctx.globalAlpha *= sin(phase * PI) ** 2;
+        ctx.lineWidth = .24;
+        for (const side of [0, PI]) {
+            ctx.beginPath();
+            ctx.ellipse(-5, 3, radius, radius * .31, -.06,
+                side + .34 + .12 * i, side + 2.28 + .3 * i);
+            ctx.strokeStyle = side ? '#42675c60' : '#e1deb88a';
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
     for (const [x, y, size] of pads) {
         ctx.save();
         ctx.translate(x, y + .8 * sin(t * .8 + x * .07));
@@ -152,25 +241,16 @@ function lilies(ctx, t) {
         for (let j = -2; j <= 2; j++) {
             brush(ctx, '#d9daa458', .21, -2, 0, 2, j * 1.25, 8 - j * j, j * 2);
         }
-        wash(ctx, '#f6e9cfa3', 2, -2, .82, .46);
+        const bead = 2 + 2.4 * sin(x);
+        wash(ctx, '#3a6e589e', bead, -1.21, 1.02, .57);
+        wash(ctx, '#bcd5a9b5', bead, -1.57, .83, .56);
+        wash(ctx, '#fff3d7', bead + .22, -1.82, .36, .19);
+        wash(ctx, glint, bead - 1.7, -.9, .31, .22);
         brush(ctx, glint, .62, -7, 6, 1, 7, 14, 5.4);
         ctx.restore();
     }
-    for (let i = -3; i <= 3; i++) {
-        wash(ctx, Math.abs(i) % 2 ? '#dcc6ac' : '#e6dbbd', -5 + i, -5 + i * i * .28, 1.15, 3.8, i * .39);
-    }
-    wash(ctx, '#aa985c', -5, -1.6, 2.4, 1.1);
-    // A damselfly briefly hovers above the leaves.
-    ctx.translate(15 + 8 * sin(.68 * t) + 2 * cos(t * 1.7), -14 + 3 * cos(t * 1.3));
-    ctx.rotate(-.18 + .15 * sin(t));
-    for (const side of [-1, 1]) {
-        const spread = side * (2.3 + .65 * cos(t * 13));
-        wash(ctx, '#f0ebc8bb', -1, spread, 4.5, .85, -.7 * side);
-        wash(ctx, '#efebccaa', 1, spread, 3.2, .69, -1.22 * side);
-    }
-    brush(ctx, ink, .9, 3, 0, -2, 0, -8, 1.2);
-    wash(ctx, '#496c61', 3, 0, 1.2, 1.05);
-    wash(ctx, glint, 2.8, -.5, .66, .35);
+    blossom(ctx, t);
+    damselfly(ctx, insectTime);
 }
 
 function swifts(ctx, t) {
@@ -336,7 +416,7 @@ function meadow(ctx, t) {
     }
 }
 
-export function paintLife(ctx, width, height, time, tall, bankScale, grassScale) {
+export function paintLife(ctx, width, height, time, tall, bankScale, grassScale, insectTime = time) {
     ctx.save();
     ctx.scale(width / (tall ? 640 : 1680), height / (tall ? 1160 : 984));
     ctx.lineCap = 'round';
@@ -345,7 +425,7 @@ export function paintLife(ctx, width, height, time, tall, bankScale, grassScale)
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(scale, scale);
-        draw(ctx, time);
+        draw(ctx, time, insectTime);
         ctx.restore();
     }
     function onPlane(scale, draw, x, y) {
