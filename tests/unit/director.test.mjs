@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {reframe} from '../../src/worlds/exploration.js';
-import {journey, itinerary, subjects, insectClock} from '../../src/worlds/director.js';
+import {journey, itinerary, subjects, insectClock, position} from '../../src/worlds/director.js';
 
 const home = {zoom:1, x:0, y:0};
 test('automatic framing stays inside the painting and returns to the exact overview', () => {
@@ -85,5 +85,40 @@ test('insect time eases into and out of one slow-motion observation without skip
     const elsewhere = insectClock();
     for (let i = 1; i <= 120; i++) {
         assert(Math.abs(elsewhere(.05, {zoom:9, x:0, y:0}, aspect)-i*.05) < 1e-8);
+    }
+});
+
+test('the full shoal and flower share the frame before the macro approach', () => {
+    for (const aspect of [.4, .45, 390/844, 9/16, 16/9, 21/9]) {
+        const start = journey(home, 'shoal', aspect).frame(1, 16);
+        for (const variation of [-1, 1]) {
+            const mid = journey(start, 'lilies', aspect, variation).frame(.5, 28);
+            if (aspect >= .45 && aspect <= 2/3) {
+                assert(mid.y + .241*mid.zoom < 0, 'the sun clears the controls');
+            }
+            for (const [name, radius] of [['shoal', 56], ['lilies', 26]]) {
+                const p = position(name, aspect);
+                const x = mid.x + p.x * mid.zoom;
+                const margin = radius * p.scale * mid.zoom / aspect;
+                assert(x > margin && x < 1-margin, name + ' cropped at aspect ' + aspect);
+            }
+        }
+    }
+});
+
+test('a manual crop resumes smoothly even near the edges and at shallow zoom', () => {
+    for (const zoom of [1.01, 2, 5, 10]) {
+        const from = {zoom, x:1-zoom, y:0};
+        for (const name of ['bank', 'lilies', 'shoal']) {
+            const move = journey(from, name, 390/844, .6);
+            const first = move.frame(.001, 0);
+            const last = move.frame(.999, 0);
+            const end = move.frame(1, 0);
+            for (const axis of ['x','y','zoom']) {
+                assert(Math.abs(first[axis]-from[axis]) < .00001);
+                assert(Math.abs(end[axis]-last[axis]) < .00001);
+            }
+            assert.notDeepEqual(move.frame(.2, 1), from);
+        }
     }
 });

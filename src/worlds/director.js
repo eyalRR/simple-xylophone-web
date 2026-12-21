@@ -18,7 +18,7 @@ const overview = {zoom: 1, x: 0, y: 0};
 const depths = {shoal: 3.65, lilies: 4.1, landing: 3, shallows: 3.9, bank: 3.6, meadow: 3.9, swifts: 2.2};
 const bound = (v, zoom) => Math.min(0, Math.max(1 - zoom, v));
 
-function position(name, aspect) {
+export function position(name, aspect) {
     const tall = aspect <= 2/3;
     const [w,h] = tall ? [640,1160] : [1680,984];
     const [x,y] = subjects[name][Number(tall)];
@@ -83,9 +83,16 @@ export function journey(from, name, aspect, variation = 0) {
     const distance = target ? Math.hypot(target.x-startX, target.y-startY) : 0;
     const crossing = zoom > 1 && from.zoom > 1;
     const seconds = macro || from.zoom > 6 ? 24 : crossing ? Math.min(35, 13 + distance*34) : 16 + 3 * Math.abs(variation);
-    // Widen enough to show both landmarks as the focus passes between them.
-    const bridge = Math.min(from.zoom, portrait ? 2.05 : 2.45);
-    const lift = crossing ? Math.min(.86, distance*1.5, (from.zoom-1)*.65) : 0;
+    // Leave swimming room for the outgoing school before committing to
+    // the flower. Long crossings widen more than short local glides.
+    const span = target ? Math.max(Math.abs(target.x-startX), Math.abs(target.y-startY)) : 0;
+    const sharedDepth = Math.max(1.16, Math.min(3.2, (portrait ? .435 : .49) / span));
+    // In a narrow portrait crop, keep the sun above the controls during
+    // the handoff. Retain extra space for the fish on very narrow screens.
+    const lakePass = crossing && macro && aspect <= 2/3 && span < .43;
+    const panorama = lakePass ? Math.min(1.5, 3.34*aspect) : sharedDepth;
+    const bridge = crossing ? Math.min(from.zoom, zoom, panorama) : 1;
+    const bend = crossing && !macro ? .021 * variation : 0;
     function frame(progress, time) {
         if (progress <= 0) return from;
         if (!name && (progress >= 1 || from.zoom === 1)) return overview;
@@ -94,11 +101,11 @@ export function journey(from, name, aspect, variation = 0) {
         // shore on long traverses, keeping the travel inside the artwork.
         // Bring the lily into view before pushing through the last few metres.
         const k = ease(u);
-        const focus = macro && crossing ? ease(u/.72) : k;
+        const focus = macro && crossing ? ease(u/.89) : k;
         const arc = 4*k*(1-k);
-        const z = macro && crossing
-            ? from.zoom * (bridge/from.zoom)**ease(u/.4) * (zoom/bridge)**ease((u-.32)/.68)
-            : Math.max(1, from.zoom * (zoom/from.zoom)**k - lift*arc);
+        const z = crossing && bridge < Math.min(from.zoom, zoom)
+            ? from.zoom * (bridge/from.zoom)**ease(u/.51) * (zoom/bridge)**ease((u-.41)/.59)
+            : from.zoom * (zoom/from.zoom)**k;
         let x = target?.x ?? startX, y = target?.y ?? startY;
         if (macro) {
             x += (portrait ? 5 : 14) * target.scale / aspect;
@@ -117,16 +124,21 @@ export function journey(from, name, aspect, variation = 0) {
             x += fish.x * weight / aspect;
             y += fish.y * weight;
         }
-        // Interpolate the crop in image space, keeping the point of interest
-        // stationary during a push in or a pull back to the original view.
-        const travel = from.zoom === 1 && zoom > 1 ? (1-1/z)/(1-1/zoom) : focus;
+        // Interpolate inside the available pan range rather than clamping
+        // the camera into a hard stop at the edge of the painting.
+        function offset(start, end, bow) {
+            const headroom = 1 - 1/z;
+            const last = (end-.5) / (1-1/zoom);
+            const first = crossing ? (start-.5) / Math.max(headroom, 1-1/from.zoom) : last;
+            const anchor = first + (Math.max(-.5, Math.min(.5,last))-first)*focus;
+            const curve = bow * arc * Math.max(0, 1-4*anchor*anchor);
+            return bound((1-z) * (.5+anchor+curve), z);
+        }
         if (!name) {
             const pull = (z-1)/(from.zoom-1);
             return {zoom:z, x:bound(from.x*pull,z), y:bound(from.y*pull,z)};
         }
-        const cx = startX + (x-startX)*travel;
-        const cy = startY + (y-startY)*travel - .022*arc;
-        return {zoom:z, x:bound(.5-cx*z,z), y:bound(.5-cy*z,z)};
+        return {zoom:z, x:offset(startX,x,lakePass ? .07 : bend), y:offset(startY,y,lakePass ? .08 : -.03 + bend)};
     }
     return {seconds, frame};
 }
