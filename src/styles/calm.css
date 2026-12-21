@@ -245,3 +245,40 @@
 
 #calm #calm-overview[hidden] { display: none; }
 #calm #calm-overview { color: var(--ink); }
+
+/* The camera sits beside the glass strip so hiding it leaves no empty slot. */
+#calm #calm-camera {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 4px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--studio-glass-fill, #f4fff0db);
+  border: 1px solid var(--studio-glass-border, #ffffffb8);
+  box-shadow: 0 3px 16px #142f242b;
+  opacity: 0;
+  pointer-events: none;
+}
+#calm #calm-camera[hidden],
+#calm-camera[aria-pressed="true"] .camera-play,
+#calm-camera[aria-pressed="false"] .camera-pause { display: none; }
+#calm:has(.calm-switch.awake) #calm-camera,
+#calm #calm-camera:focus-visible,
+#calm #calm-camera:hover {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #calm #calm-camera { transition: opacity .3s ease; }
+}
+
+/* Keep the control strip still when the camera sets off by itself. */
+#calm.touring #calm-overview {
+  position: absolute;
+  right: calc(100% + 60px);
+  background: var(--studio-glass-fill, #f4fff0db);
+}
+#calm.touring:not(:has(.calm-switch.awake)) #calm-overview:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}

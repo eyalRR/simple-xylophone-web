@@ -808,3 +808,44 @@ for (const blocked of [false, true]) {
         }
     });
 }
+
+test('automatic valley camera yields to touch, respects reduced motion and remembers pause', () =>
+    inStudio(ordinaryDay, async page => {
+        const camera = page.locator('#calm-camera');
+        await page.evaluate(() => {
+            window.views = [];
+            document.querySelector('#world-stage canvas').addEventListener('valleyview', e => views.push(e.detail));
+        });
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#instrument-area.departed').waitFor({state:'attached'});
+        await page.waitForFunction(() => views.some(v => v.zoom > 1.01), null, {timeout:22000});
+        const session = await page.context().newCDPSession(page);
+        const touch = (type, xs) => session.send('Input.dispatchTouchEvent', {
+            type, touchPoints: xs.map((x,id) => ({id,x,y:410})),
+        });
+        await touch('touchStart', [140,240]);
+        const frozen = await page.evaluate(() => views.at(-1));
+        await page.waitForTimeout(350);
+        assert.deepEqual(await page.evaluate(() => views.at(-1)), frozen);
+        await touch('touchMove', [130,250]);
+        await touch('touchEnd', []);
+        await page.waitForFunction(z => views.at(-1).zoom > z, frozen.zoom);
+        const zoom = await page.evaluate(() => views.at(-1).zoom);
+        assert(Math.abs(zoom / frozen.zoom - 1.2) < .001);
+        await camera.click();
+        assert.equal(await camera.getAttribute('aria-pressed'), 'false');
+        await page.keyboard.press('+');
+        await page.waitForFunction(z => views.at(-1).zoom > z, zoom);
+        await page.keyboard.press('Home');
+        await page.waitForFunction(() => views.at(-1).zoom === 1);
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await camera.waitFor({state:'hidden'});
+        await page.emulateMedia({reducedMotion:'no-preference'});
+        await camera.waitFor({state:'visible'});
+        await page.reload();
+        for (const key of 'agda') await page.keyboard.press(key);
+        await camera.waitFor({state:'visible'});
+        assert.equal(await camera.getAttribute('aria-pressed'), 'false');
+        await page.keyboard.press('ArrowLeft');
+        await camera.waitFor({state:'hidden'});
+    }, {touch:true, timeout:30000}));

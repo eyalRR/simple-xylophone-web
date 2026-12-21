@@ -15,6 +15,7 @@ export function initWorlds(stage) {
         canvas.height = Math.max(1,Math.round(stage.clientHeight * ratio));
     }
     let camera = {zoom: 1, x: 0, y: 0};
+    motion.valleyTime = () => elapsed;
     motion.addEventListener('valleyview', event => {
         camera = event.detail;
         paintMotion();

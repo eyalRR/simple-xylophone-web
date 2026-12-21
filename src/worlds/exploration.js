@@ -1,3 +1,6 @@
+import {itinerary, journey} from './director.js';
+import {cameraControl} from './camera-control.js';
+
 // Normalized screen coordinates, with the origin at the upper left.
 const overview = {zoom: 1, x: 0, y: 0};
 const center = {x: .5, y: .5};
@@ -25,12 +28,75 @@ export function initExploration(root, step, show) {
     reset.textContent = 'לתצפית';
     root.querySelector('.calm-tools').append(reset);
 
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let enabled = true, wake, animation;
+    const recent = [];
+    const preference = 'bamboo.autoCamera';
+    try { enabled = localStorage.getItem(preference) !== 'off'; } catch {}
+    const button = cameraControl(root, () => {
+        root.classList.remove('touring');
+        enabled = !enabled;
+        try { localStorage.setItem(preference, enabled ? 'on' : 'off'); } catch {}
+        show();
+        resume(0);
+    });
+
+    function stop() {
+        clearTimeout(wake);
+        cancelAnimationFrame(animation);
+    }
+
+    function resume(delay = 11000) {
+        stop();
+        button.hidden = !scene || reduced.matches;
+        button.setAttribute('aria-pressed', String(enabled && !reduced.matches));
+        if (!button.hidden && enabled && !document.hidden && !points.size) {
+            wake = setTimeout(start, delay);
+        }
+    }
+
+    function start() {
+        const aspect = root.clientWidth / root.clientHeight;
+        const name = itinerary(aspect, recent);
+        if (!name && view.zoom === 1) {
+            recent.length = 0;
+            resume();
+            return;
+        }
+        root.classList.add('touring');
+        const shot = journey(view, name, aspect, recent.length ? Math.random()*2-1 : 0);
+        let elapsed = 0, last = performance.now();
+        function advance(now) {
+            elapsed += Math.min(80, Math.max(0, now-last));
+            last = now;
+            const progress = elapsed / (1000 * shot.seconds);
+            view = shot.frame(progress, scene.time());
+            reset.hidden = view.zoom === 1;
+            scene.draw(view);
+            if (progress < 1) animation = requestAnimationFrame(advance);
+            else {
+                recent.push(name);
+                if (recent.length > 12) recent.splice(0,3);
+                resume(recent.length === 1 ? 9000 : 8500 + Math.random()*6000);
+            }
+        }
+        animation = requestAnimationFrame(advance);
+    }
+
+    reduced.addEventListener('change', () => {
+        root.classList.remove('touring');
+        resume();
+    });
+    document.addEventListener('visibilitychange', () => resume());
+
     function draw() {
         pendingFrame = 0;
         scene?.draw(view);
     }
 
     function setView(next) {
+        resume();
+        root.classList.remove('touring');
         view = next;
         reset.hidden = view.zoom === 1;
         if (!pendingFrame) pendingFrame = requestAnimationFrame(draw);
@@ -63,11 +129,16 @@ export function initExploration(root, step, show) {
 
     root.addEventListener('pointerdown', event => {
         if (event.button !== 0) return;
+        if (scene) {
+            show();
+            resume();
+        }
         if (points.size) swipe = null;
         if (event.target.closest('button') || points.size >= 2) return;
         if (!points.size && view.zoom === 1) {
             swipe = {x: event.clientX, y: event.clientY, time: performance.now()};
         }
+        stop();
         points.set(event.pointerId, {x: event.clientX, y: event.clientY});
         root.setPointerCapture(event.pointerId);
     });
@@ -92,6 +163,7 @@ export function initExploration(root, step, show) {
 
     root.addEventListener('pointerup', event => {
         if (!points.delete(event.pointerId) || points.size) return;
+        resume();
         const start = swipe;
         swipe = null;
         if (!start) return;
@@ -103,11 +175,12 @@ export function initExploration(root, step, show) {
     });
     for (const type of ['pointercancel', 'lostpointercapture']) {
         root.addEventListener(type, event => {
-            if (points.delete(event.pointerId)) swipe = null;
+            if (points.delete(event.pointerId)) { swipe = null; resume(); }
         });
     }
-    window.addEventListener('blur', clear);
-    window.addEventListener('resize', clear);
+    for (const type of ['blur', 'resize']) {
+        window.addEventListener(type, () => { clear(); resume(); });
+    }
 
     root.addEventListener('wheel', event => {
         if (!scene || event.target.closest('button')) return;
@@ -131,6 +204,9 @@ export function initExploration(root, step, show) {
     });
 
     return function attach(next) {
+        stop();
+        root.classList.remove('touring');
+        recent.length = 0;
         clear();
         cancelAnimationFrame(pendingFrame);
         scene?.dispose();
@@ -138,5 +214,6 @@ export function initExploration(root, step, show) {
         view = overview;
         reset.hidden = true;
         draw();
+        resume();
     };
 }

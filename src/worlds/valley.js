@@ -230,6 +230,7 @@ export function createValley(root) {
     scene.addEventListener('webglcontextrestored', refresh);
     return {
         draw,
+        time: wildlife.valleyTime,
         dispose() {
             stopWarmup();
             resize.disconnect();

@@ -1,3 +1,5 @@
+import {subjects, fishPosition} from './director.js';
+
 // All measurements are in the original illustration's space. The same marks
 // are present at every viewing distance, even when they resolve to a single dot.
 const {sin, cos, PI} = Math;
@@ -86,7 +88,8 @@ function carp(ctx, t, phase, color, size) {
     const angle = t * .19 + phase;
     const heading = Math.atan2(12 * cos(angle), -43 * sin(angle));
     ctx.save();
-    ctx.translate(43 * cos(angle), 12 * sin(angle));
+    const {x, y} = fishPosition(t, phase);
+    ctx.translate(x, y);
     wash(ctx, '#325e5738', -2, 3, 11 * size, 2.6 * size, heading);
     ctx.rotate(heading);
     ctx.scale(size, size);
@@ -113,9 +116,11 @@ function carp(ctx, t, phase, color, size) {
     wash(ctx, '#325248af', 7, 1.42, .59, .45);
     wash(ctx, '#325248af', 7, -1.42, .59, .45);
     ctx.restore();
-    const x = 43 * cos(angle), y = 12 * sin(angle) + 2.7 * sin(t + phase);
+    ctx.save();
+    ctx.translate(0, 2.7 * sin(t + phase));
     brush(ctx, '#d9e4c191', .44, x - 10, y, x - 3, y - .6, x + 5, y);
     brush(ctx, '#93b8aa99', .92, x - 4, y + 2, x, y + 1.7, x + 12, y + 2);
+    ctx.restore();
 }
 
 function shoal(ctx, t) {
@@ -353,12 +358,12 @@ export function paintLife(ctx, width, height, time, tall, bankScale, grassScale)
         place(draw, x, y);
         ctx.restore();
     }
-    place(landing, tall ? 465 : 956, tall ? 604 : 512, .64);
-    place(shallows, tall ? 187 : 557, tall ? 840 : 734, .86);
-    onPlane(grassScale, meadow, tall ? 384 : 953, tall ? 931 : 813);
-    onPlane(tall ? grassScale : bankScale, bank, tall ? 139 : 406, tall ? 919 : 661);
-    place(lilies, tall ? 276 : 728, tall ? 786 : 690);
-    place(shoal, tall ? 450 : 1120, tall ? 729 : 650);
-    place(swifts, tall ? 421 : 1160, tall ? 223 : 166);
+    place(landing, ...subjects.landing[Number(tall)], .64);
+    place(shallows, ...subjects.shallows[Number(tall)], .86);
+    onPlane(grassScale, meadow, ...subjects.meadow[Number(tall)]);
+    onPlane(tall ? grassScale : bankScale, bank, ...subjects.bank[Number(tall)]);
+    place(lilies, ...subjects.lilies[Number(tall)]);
+    place(shoal, ...subjects.shoal[Number(tall)]);
+    place(swifts, ...subjects.swifts[Number(tall)]);
     ctx.restore();
 }
