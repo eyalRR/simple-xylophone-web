@@ -1,3 +1,5 @@
+import {landing} from './landing.js';
+import {meadow} from './meadow.js';
 import {subjects, fishPosition} from './director.js';
 
 // All measurements are in the original illustration's space. The same marks
@@ -31,6 +33,12 @@ function egret(ctx, t) {
     ctx.strokeStyle = ink;
     brush(ctx, ink, .85, -2, -10, -2, -4, -3, 0);
     brush(ctx, ink, .85, 2, -10, 2, -4, 4, -.2);
+    for (const side of [-1,1]) {
+        const foot = side < 0 ? -3 : 4;
+        wash(ctx, '#4c6357', side * 2, -5.3, .53, .62);
+        brush(ctx, '#e4c585aa', .31, foot, -.3, foot + 1, -.6, foot + 2, -.1);
+        brush(ctx, '#567569', .21, foot, -.2, foot - .8, -.2, foot - 1, .3);
+    }
     ctx.fillStyle = '#b7cbc1';
     ctx.fill(body);
     ctx.fillStyle = '#d8e0c9';
@@ -41,6 +49,12 @@ function egret(ctx, t) {
         const x = -14 + i * 1.3;
         brush(ctx, i % 2 ? '#809f9670' : '#fff2cdab', .2 + .13 * sin(i),
             x, -9.7 + .55 * sin(i), x + 4, -10.5, x + 7, -12 - i * .28);
+    }
+    // Scapulars overlap the longer, shaded flight feathers.
+    for (let i = 0; i < 6; i++) {
+        const x = -7 + 1.5 * i, y = -12 - 1.6 * sin(i * .45);
+        brush(ctx, '#8aa79e82', .23, x, y, x + .3, y + 1.6, x + 2, y + .1);
+        brush(ctx, '#fff3dacc', .21, x + .1, y, x + .5, y + 1.1, x + 1.8, y);
     }
     // The long neck folds at the shoulder when the bird studies the water.
     ctx.translate(6, -13);
@@ -56,7 +70,13 @@ function egret(ctx, t) {
     wash(ctx, '#e1e2c9', 6.75, -23, 3, 2);
     ctx.fillStyle = '#a37f4e';
     ctx.fill(beak);
-    wash(ctx, ink, 7.45, -23.3, .57, .5);
+    brush(ctx, '#efd384', .36, 8, -23.68, 11, -22.96, 15, -21.65);
+    brush(ctx, '#70593c', .15, 8.1, -22.92, 12, -22, 16.6, -21);
+    brush(ctx, '#fff6dd', .35, 8.4, -24.1, 5, -26, 1, -22 + .36 * sin(t));
+    brush(ctx, '#9bb7a6', .28, 4.3, -22.6, 4.8, -21.3, 7.2, -21.6);
+    wash(ctx, '#d0ad65', 7.45, -23.3, .78, .73);
+    wash(ctx, ink, 7.45, -23.3, .5, .47);
+    wash(ctx, '#fff9d8', 7.59, -23.47, .15, .13);
     ctx.restore();
 }
 
@@ -77,7 +97,11 @@ function bank(ctx, t) {
         const tip = -5 - 8 * (.5 + .5 * cos(i * 14));
         const lean = 4 * sin(i * 2.4) + sin(t * .85 + i * .1);
         brush(ctx, i % 3 ? '#526e56bc' : '#bfb77e', .68, base, .4, base, tip * .6, base + lean, tip);
-        if (i % 4 === 0) wash(ctx, '#988a5f', base + lean, tip, .65, 2, lean * .09);
+        if (i % 4 === 0) {
+            wash(ctx, '#988a5f', base + lean, tip, .65, 2, lean * .09);
+            brush(ctx, '#e6c88dac', .21, base + lean, tip - 1.6, base + lean + .6, tip, base + lean, tip + 1);
+        }
+        wash(ctx, '#82916298', base + lean * .49, tip * .51, .43, 2.7, .21 * lean);
     }
 }
 
@@ -101,20 +125,39 @@ function carp(ctx, t, phase, color, size) {
     ctx.quadraticCurveTo(-14, beat * 3, -16, beat * 3 + 2.7);
     ctx.quadraticCurveTo(-13, beat, -8, 0);
     ctx.fill();
-    ctx.fill(carpBody);
-    ctx.fill(fin);
-    for (let i = 0; i < 9; i++) {
-        const x = i * 1.32 - 5;
-        const y = .7 * sin(i * 8);
-        brush(ctx, i % 3 ? '#ffedbf62' : '#34554d4d', .36,
-            x, y - 1, x - 1.5, y, x, y + 1);
+    for (let ray = -2; ray <= 2; ray++) {
+        brush(ctx, '#f3dfaa70', .17, -10, 0, -13, beat + ray * .25, -15.4, beat * 2.8 + ray);
     }
-    ctx.scale(1, -1);
-    ctx.fill(fin);
-    wash(ctx, '#ffedbea3', 4, .8, 2.35, 1.7);
-    wash(ctx, '#fff1c655', -2, -.9, 2.6, 1.05, -.3);
-    wash(ctx, '#325248af', 7, 1.42, .59, .45);
-    wash(ctx, '#325248af', 7, -1.42, .59, .45);
+    for (const side of [-1,1]) {
+        ctx.save();
+        ctx.scale(1,side);
+        ctx.rotate(beat * .085);
+        ctx.fillStyle = color;
+        ctx.fill(fin);
+        brush(ctx, '#ffe6a980', .17, 2, 2, 1, 3.7, -2.2, 4.7);
+        brush(ctx, '#ffe6a980', .15, 1, 2, 0, 3.5, -2.3, 4.2);
+        ctx.restore();
+    }
+    ctx.fillStyle = color;
+    ctx.fill(carpBody);
+    ctx.save();
+    ctx.clip(carpBody);
+    wash(ctx, '#ffedbe9a', 4, -.8, 2.35, 1.7, phase);
+    wash(ctx, '#fff1c655', -2, .9, 2.6, 1.05, .3);
+    brush(ctx, '#3f695a59', .67, -9, .5, 2, 3, 8, 1.9);
+    for (let i = 0; i < 22; i++) {
+        const u = Math.floor(i/3)*1.5 - 6 + (i%3 === 1 ? .7 : 0);
+        const v = (i%3 - 1)*1.05 + .12 * sin(i*8 + phase);
+        brush(ctx, i%4 ? '#ffedbf70' : '#34554d4d', .18,
+            u, v - .62, u - 1.25, v, u, v + .62);
+    }
+    brush(ctx, '#fff2c19e', .24, -7, -.5, -1, -1.5, 3, -.7);
+    ctx.restore();
+    for (const side of [-1,1]) {
+        brush(ctx, '#38594d72', .2, 4.9, .34 * side, 3.8, 1.9 * side, 5.7, 2.15 * side);
+        wash(ctx, '#325248cf', 7, 1.42 * side, .51, .42);
+        wash(ctx, glint, 7.19, 1.4 * side, .16, .13);
+    }
     ctx.restore();
     ctx.save();
     ctx.translate(0, 2.7 * sin(t + phase));
@@ -259,56 +302,26 @@ function swifts(ctx, t) {
         const x = 47 * sin(flight);
         const y = 8 * cos(flight) + 2 * sin(t * .65) + 6 * i;
         const wing = 2.4 + 1.9 * sin(t * 6 + i) * Math.pow(cos(t * .6), 6);
-        brush(ctx, '#47685db3', .84, x - 5, y - wing, x - 1, y - 2.4, x, y);
-        brush(ctx, '#47685db3', .84, x, y, x + 2, y - 2.4, x + 6, y - wing * .71);
-    }
-}
-
-// Distant landing, tucked into the wooded bank. The gaps in the reflection
-// follow the lake's surface even when the camera is still.
-const roof = new Path2D('M-15 -7 Q-6 -9 -1 -15 Q5 -9 15 -7 Q5 -6 -15 -7');
-function landing(ctx, t) {
-    wash(ctx, '#68836d8c', 1, -.7, 21, 1.4);
-    for (const x of [-10, -5, 6, 10]) {
-        brush(ctx, '#536f5ce0', .84, x, -1, x, -5, x, -9);
-        brush(ctx, '#ead5a488', .23, x + .4, -1, x + .4, -5, x + .4, -9);
-    }
-    ctx.fillStyle = '#60796a';
-    ctx.fill(roof);
-    brush(ctx, '#e6dcb2', .55, -14, -7.6, -5, -9, -1, -15);
-    brush(ctx, '#486854', .75, -15, -7.8, -2, -5.6, 15, -7.8);
-    brush(ctx, '#6c7360', .7, -1, -14, -1, -16, -1, -17);
-    for (let i = -3; i <= 3; i++) {
-        brush(ctx, '#adc0a675', .26, -1 + i, -12 + Math.abs(i), i * 2, -9, i * 3, -7);
-    }
-    brush(ctx, '#644e3f', .28, -1, -7, -1, -6, -1, -4.8);
-    wash(ctx, '#d1bf91', -1, -4.8, 1.1, 1.6);
-    wash(ctx, '#fae2a0', -1.3, -5, .42, .85);
-    brush(ctx, '#78664c', .34, -1, -3.5, -.8, -3, -.9, -2.5);
-    brush(ctx, '#586f59', .8, -11, -2, 0, -2, 12, -2);
-    for (let i = 0; i < 5; i++) {
-        const x = 9 + i * 4;
-        brush(ctx, '#756f59', .72, x, .1, x, 2, x, 3 + i * .7);
-    }
-    brush(ctx, '#9e916d', 1.15, 7, -.6, 20, 3, 29, 4);
-    brush(ctx, glint, .32, 7, -1, 20, 2.4, 29, 3.5);
-    for (let i = 0; i < 57; ++i) {
-        const x = 45 * sin(i * 4.6) + 2 * sin(t * .52 + i);
-        const y = 3 + 26 * Math.pow(.5 + .5 * cos(i * 8.4), 2);
-        const length = 2 + 7 * (.5 + .5 * sin(i * 7.8));
-        brush(ctx, i % 4 ? '#5b806c31' : '#ece4b67c', .24 + .19 * cos(i),
-            x, y, x + length * .4, y + .42 * sin(t + i), x + length, y);
-    }
-    for (let i = 0; i < 12; ++i) {
-        const x = sin(8 * i) * 6 + sin(t * .54 + i);
-        const y = 2.6 + i * .84;
-        brush(ctx, i % 3 ? '#5b806c50' : '#f6db9f80', .55, x - 4, y, x, y - .3, x + 2, y);
-    }
-    for (let i = 0; i < 13; i++) {
-        const x = -17 + sin(i * 46) * 6;
-        const h = 2 + 9 * (.5 + .5 * sin(i * 2.1));
-        brush(ctx, '#5d7966a6', .45, x, 0, x, -h / 2, x + 1, -h);
-        wash(ctx, i % 2 ? '#6e8a70dc' : '#98a57ac9', x + 1, -h, 2.6, 2.3);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(.22 * sin(flight));
+        // Swept leading edges and a forked tail remain visible during glides.
+        for (const side of [-1,1]) {
+            ctx.save();
+            ctx.scale(side, side === 1 ? .78 : 1);
+            ctx.beginPath();
+            ctx.moveTo(.1, .4);
+            ctx.bezierCurveTo(2.6, -1.7, 3, -wing, 5.8, -wing);
+            ctx.quadraticCurveTo(2.2, -wing - 1.3, 0, -.46);
+            ctx.fillStyle = '#47685dd1';
+            ctx.fill();
+            brush(ctx, '#71907d9c', .14, 1, -1.4, 3.2, -wing, 4.7, -wing);
+            brush(ctx, ink, .26, 0, .4, .3, 1, .78, 1.64);
+            ctx.restore();
+        }
+        wash(ctx, '#3c5e54', 0, -.2, .68, 1.37);
+        wash(ctx, '#d8dac4', 0, -.3, .38, .72);
+        ctx.restore();
     }
 }
 
@@ -332,87 +345,13 @@ function shallows(ctx, t) {
         const x = 30 * sin(4 * i) + 6 * cos(t * .34 + i);
         const y = -6 + 6 * cos(i * 9) + 1.6 * sin(t * .75 + i);
         brush(ctx, '#476f64a8', .54, x - 4, y + sin(t * 4 + i), x - 1, y, x, y);
+        wash(ctx, '#365c534f', x - 1.1, y + 1.6, 2.65, .69);
         wash(ctx, '#476f64df', x, y, 2.38, .85);
+        brush(ctx, '#c1daad94', .16, x - 2, y, x, y - .95, x + 1.9, y - .28);
+        brush(ctx, '#325e5794', .15, x + .85, y - .4, x + .23, y, x + .86, y + .6);
         wash(ctx, '#e1d99c', x + .4, y - .18, .87, .25);
         wash(ctx, '#34564d', x + 1.43, y, .25, .26);
         brush(ctx, '#577f69c4', .58, x - 2, y, x - 3, y, x - 4, y - 1.2 + sin(t * 4 + i));
-    }
-}
-
-const pelt = new Path2D('M-6 -3 C-3 -6 1 -8 4 -5.9 Q7 -4 6 -1.5 Q5 .4 1 -.4 L-3 -.2 Q-4 -1 -6 -3');
-const muzzle = new Path2D('M-9 -2 Q-7 -5.9 -4 -6 C-1 -6 -1 -2 -4 -1 Q-7 -.45 -9 -2');
-function fieldMouse(ctx, t) {
-    ctx.save();
-    ctx.translate(17, 1);
-    ctx.scale(1.23, 1.23);
-    brush(ctx, '#947e61', .65, 0, -.8, 8, 1, 15, -3);
-    wash(ctx, '#556e535e', 0, 0, 8, 1);
-    ctx.fillStyle = '#786b50';
-    ctx.fill(pelt);
-    ctx.save();
-    ctx.clip(pelt);
-    wash(ctx, '#c6a270c7', -.2, -5, 5.7, 3.1, -.24);
-    brush(ctx, '#644f3b80', .5, 1, -.4, -1, -4.5, 3.1, -4.1);
-    for (let i = 1; i <= 75; i++) {
-        const x = 5.8 * sin(i * 17.4);
-        const y = -3.6 + 3 * cos(i * 9.12);
-        brush(ctx, i % 3 ? '#f8dca057' : '#634d4077', .16, x, y, x + .6, y - .1, x + 1, y + x * .14);
-    }
-    ctx.restore();
-    ctx.rotate(.14 * Math.pow(.5 + .5 * sin(t * .98), 6));
-    ctx.fillStyle = '#9a805d';
-    ctx.fill(muzzle);
-    brush(ctx, '#ead5a699', .64, -8.4, -1.9, -6.6, -.9, -4.7, -1.6);
-    wash(ctx, '#79674e', -4.6, -5.6, 1.55, 1.84, .39);
-    wash(ctx, '#c29d78', -4.9, -5.6, 1.03, 1.25);
-    wash(ctx, '#3f5042', -6.6, -3.4, .59, .62);
-    wash(ctx, '#f4e4b8', -6.7, -3.6, .18, .2);
-    wash(ctx, '#4c5345', -8.65, -1.9, .55, .4);
-    for (const tilt of [-1, 1]) brush(ctx, '#f9e8c8ad', .17, -7, -2, -9, -2, -11, -2 + tilt);
-    ctx.restore();
-}
-
-function meadow(ctx, t) {
-    // A broken band of grass crosses the paws and continues past the tail.
-    for (let i = 0; i < 12; i++) {
-        wash(ctx, '#49664e1a', 17 + 9 * sin(i), 1 + cos(i * 5), 3 + 2 * sin(i), .81, -.11);
-    }
-    fieldMouse(ctx, t);
-    for (let i = 0; i < 29; i++) {
-        const x = 20 + 12 * sin(i * 4.81);
-        const h = 2.4 + 1.8 * sin(i * 11);
-        const y = 2 + cos(4 * i);
-        const dx = 2 * cos(i) + .37 * sin(t * .85);
-        brush(ctx, i % 3 ? '#547554af' : '#d6c387bd', .32, x, y, x + dx * .35, y - h, x + dx, y - h);
-    }
-    for (let i = 0; i < 80; i++) {
-        const x = 83 * sin(i * 49.3) + 11 * cos(i * 4);
-        const y = 13 * cos(i * 3.7) + 3 - .14 * x + 6 * sin(.1 * x);
-        const lean = 4 * cos(i * 4.2) + .56 * sin(t * .75 + x * .08);
-        const h = 2 + 5 * (.5 + .5 * sin(i * 11));
-        brush(ctx, i % 4 ? '#58765069' : '#e6d29eac', .42, x, y, x + lean * .27, y - 4, x + lean, y - h);
-    }
-    for (let i = 0; i < 33; ++i) {
-        const x = 58 * cos(i * 16.4) + 18 * sin(i * 6);
-        const y = 15 * sin(i * 3.82) - .17 * x + 6 * sin(.1 * x);
-        const h = 3 + 13 * (.5 + .5 * cos(i * 3));
-        const bend = 3 * sin(i * 11) + .85 * sin(t * .8 + x * .05);
-        brush(ctx, '#5b775aab', .48, x, y, x, y - h * .75, x + bend, y - h);
-        const side = sin(i * 7.5);
-        wash(ctx, '#6d8969b8', x + 1.4 * side, y - 2.5, .43 + .24 * cos(i), 1.6 + .85 * side, .68 * side);
-        brush(ctx, '#b8bc8287', .21, x, y - 1, x + side, y - 3, x + 2.7 * side, y - 4);
-        if (i % 5 === 1) {
-            for (let k = 0; k < 5; k++) {
-                wash(ctx, k % 2 ? '#d1b47f' : '#dfcf9b', x + bend + .55 * sin(4 * k),
-                    y - h + k * .95, .58, 1.18, .53 * sin(4 * k));
-            }
-        }
-        if (i % 3) continue;
-        for (let j = 0; j < 5; j++) {
-            const a = 2 * PI * j / 5 + i + .17 * sin(i + j);
-            wash(ctx, '#eee3bade', x + bend + sin(a), y - h + cos(a) * (.7 + .3 * sin(i)), .58, .86 + .31 * cos(i + j), -a);
-        }
-        wash(ctx, '#bb925d', x + bend, y - h, .62, .57);
     }
 }
 
@@ -425,7 +364,10 @@ export function paintLife(ctx, width, height, time, tall, bankScale, grassScale,
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(scale, scale);
-        draw(ctx, time, insectTime);
+        const {a,d,e,f} = ctx.getTransform();
+        if (e+105*a >= 0 && e-105*a <= ctx.canvas.width && f+80*d >= 0 && f-80*d <= ctx.canvas.height) {
+            draw(ctx, time, insectTime);
+        }
         ctx.restore();
     }
     function onPlane(scale, draw, x, y) {
@@ -447,3 +389,5 @@ export function paintLife(ctx, width, height, time, tall, bankScale, grassScale,
     place(swifts, ...subjects.swifts[Number(tall)]);
     ctx.restore();
 }
+
+export {brush, wash, glint, ink};
