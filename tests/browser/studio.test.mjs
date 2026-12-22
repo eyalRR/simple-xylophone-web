@@ -241,6 +241,24 @@ test('calm shortcut, sound restoration and recording guard', () =>
         assert.equal(await page.locator('#calm-sound svg').count(), 1);
     }));
 
+test('the bamboo overview keeps its original picture and wildlife canvas across the fold', () =>
+    inStudio(ordinaryDay, async page => {
+        const stage = page.locator('#world-stage');
+        const initial = await stage.evaluateHandle(node => [...node.children]);
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#instrument-area.departed').waitFor({state: 'attached'});
+        const sameLayers = () => stage.evaluate((node, layers) =>
+            node.children.length === layers.length && layers.every((item, i) => item === node.children[i]), initial);
+        assert(await sameLayers());
+        assert.equal(await page.locator('.calm-switch.awake').count(), 0);
+        await page.keyboard.press('=');
+        await page.locator('#calm-overview').waitFor();
+        await page.waitForFunction(() => document.querySelectorAll('#world-stage canvas').length === 3);
+        await page.keyboard.press('Home');
+        await page.waitForFunction(() => document.querySelectorAll('#world-stage canvas').length === 1);
+        assert(await sameLayers());
+    }, {setup: page => page.emulateMedia({reducedMotion: 'reduce'})}));
+
 test('calm mode changes landscape by arrows, keys and swipe, and crossfades its sound', () =>
     inStudio(ordinaryDay, async page => {
         const current = () => page.locator('.studio-worlds .env-btn.active').getAttribute('data-env');
@@ -790,3 +808,66 @@ for (const blocked of [false, true]) {
         }
     });
 }
+
+test('automatic valley camera yields to touch, respects reduced motion and remembers pause', () =>
+    inStudio(ordinaryDay, async page => {
+        const camera = page.locator('#calm-camera');
+        await page.evaluate(() => {
+            window.views = [];
+            document.querySelector('#world-stage canvas').addEventListener('valleyview', e => views.push(e.detail));
+        });
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#instrument-area.departed').waitFor({state:'attached'});
+        await page.waitForFunction(() => views.some(v => v.zoom > 1.01), null, {timeout:22000});
+        const session = await page.context().newCDPSession(page);
+        const touch = (type, xs) => session.send('Input.dispatchTouchEvent', {
+            type, touchPoints: xs.map((x,id) => ({id,x,y:410})),
+        });
+        await touch('touchStart', [140,240]);
+        const frozen = await page.evaluate(() => views.at(-1));
+        await page.waitForTimeout(350);
+        assert.deepEqual(await page.evaluate(() => views.at(-1)), frozen);
+        await touch('touchMove', [130,250]);
+        await touch('touchEnd', []);
+        await page.waitForFunction(z => views.at(-1).zoom > z, frozen.zoom);
+        const zoom = await page.evaluate(() => views.at(-1).zoom);
+        assert(Math.abs(zoom / frozen.zoom - 1.2) < .001);
+        await camera.click();
+        assert.equal(await camera.getAttribute('aria-pressed'), 'false');
+        await page.keyboard.press('+');
+        await page.waitForFunction(z => views.at(-1).zoom > z, zoom);
+        await page.waitForFunction(() => {
+            const detail = document.querySelector('#world-stage canvas:nth-last-child(2)');
+            return detail?.width > 1 && detail.style.opacity === '1' && getComputedStyle(detail).opacity === '1';
+        });
+        // Continue pinching through a reversal without waiting for a settled view.
+        const beforePinch = await page.evaluate(() => views.at(-1).zoom);
+        await touch('touchStart', [170,210]);
+        for (let span=24; span<=168; span+=4) {
+            await touch('touchMove', [190-span,190+span]);
+        }
+        await page.waitForFunction(z => views.at(-1).zoom > 7*z, beforePinch);
+        const detail = page.locator('#world-stage canvas:nth-last-child(2)');
+        await page.waitForFunction(() => document.querySelector('#world-stage canvas:nth-last-child(2)').style.opacity === '1');
+        let sharp = 0;
+        for (let span=166; span>=110; span-=2) {
+            await touch('touchMove', [190-span,190+span]);
+            if (await detail.evaluate(c => Number(c.style.opacity) > .9)) sharp++;
+        }
+        assert(sharp > 14, 'keep detail visible during a moving pinch');
+        await touch('touchEnd', []);
+        await page.keyboard.press('Home');
+        await page.waitForFunction(() => views.at(-1).zoom === 1);
+        await page.waitForTimeout(500);
+        assert.equal(await page.locator('#world-stage canvas[style*="opacity: 1"]').count(), 0);
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await camera.waitFor({state:'hidden'});
+        await page.emulateMedia({reducedMotion:'no-preference'});
+        await camera.waitFor({state:'visible'});
+        await page.reload();
+        for (const key of 'agda') await page.keyboard.press(key);
+        await camera.waitFor({state:'visible'});
+        assert.equal(await camera.getAttribute('aria-pressed'), 'false');
+        await page.keyboard.press('ArrowLeft');
+        await camera.waitFor({state:'hidden'});
+    }, {touch:true, timeout:30000}));

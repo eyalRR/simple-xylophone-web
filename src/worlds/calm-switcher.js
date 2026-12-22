@@ -1,9 +1,10 @@
+import {createValley} from './valley.js';
+import {initExploration} from './exploration.js';
+
 // Changing landscape from inside calm mode: a horizontal swipe anywhere, two edge arrows
 // and the arrow keys. The arrows and the landscape dots rest fully transparent and only
 // surface for a moment after the player touches or moves, so the scene stays undisturbed.
 // The page is right to left: the next landscape sits to the left, as in the picker.
-const SWIPE_DISTANCE = 48;
-const SWIPE_TIME = 600;
 const AWAKE_MS = 2500;
 
 export function initCalmSwitcher({root, currentWorld, switchWorld}) {
@@ -14,7 +15,21 @@ export function initCalmSwitcher({root, currentWorld, switchWorld}) {
     const panel = root.querySelector('.calm-switch');
     const dots = [...panel.querySelectorAll('.calm-dots i')];
     const caption = panel.querySelector('.calm-world-name');
-    let idle, intro, swipe;
+    let idle;
+    const area = document.querySelector('#instrument-area');
+    const attach = initExploration(root, step, show);
+    function enterValley() {
+        if (!root.hidden && currentWorld() === 'bamboo' && area.classList.contains('departed')) {
+            attach(createValley(root));
+        }
+    }
+    // Follow the actual last animation frame, including reduced motion and reversed folds.
+    const fold = new MutationObserver(() => {
+        if (area.classList.contains('departed')) {
+            fold.disconnect();
+            enterValley();
+        }
+    });
 
     function show(ms = AWAKE_MS) {
         panel.classList.add('awake');
@@ -33,8 +48,10 @@ export function initCalmSwitcher({root, currentWorld, switchWorld}) {
     function step(delta) {
         const index = update();
         const next = worlds[(index + delta + worlds.length) % worlds.length];
+        attach(null);
         switchWorld(next.key, delta > 0 ? 'left' : 'right');
         update();
+        enterValley();
         show();
     }
 
@@ -50,35 +67,17 @@ export function initCalmSwitcher({root, currentWorld, switchWorld}) {
         event.preventDefault();
     });
 
-    root.addEventListener('pointerdown', event => {
-        show();
-        if (event.target.closest('button')) return;
-        swipe = {id: event.pointerId, x: event.clientX, y: event.clientY, time: performance.now()};
-    });
-    root.addEventListener('pointermove', () => show());
-    root.addEventListener('pointerup', event => {
-        if (swipe?.id !== event.pointerId) return;
-        const dx = event.clientX - swipe.x;
-        const dy = event.clientY - swipe.y;
-        const quick = performance.now() - swipe.time < SWIPE_TIME;
-        swipe = null;
-        // Dragging the scene to the right pulls in its left neighbour, the next landscape.
-        if (quick && Math.abs(dx) >= SWIPE_DISTANCE && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx > 0 ? 1 : -1);
-    });
-    root.addEventListener('pointercancel', () => { swipe = null; });
-
     return {
-        // Surface the control once, after the instrument has left the stage.
-        enter(delay) {
+        enter() {
+            if (area.classList.contains('departed')) enterValley();
+            else fold.observe(area, {attributes: true, attributeFilter: ['class']});
             update();
-            clearTimeout(intro);
-            intro = setTimeout(() => show(3000), delay);
         },
         exit() {
-            clearTimeout(intro);
             clearTimeout(idle);
             panel.classList.remove('awake');
-            swipe = null;
+            fold.disconnect();
+            attach(null);
         },
     };
 }

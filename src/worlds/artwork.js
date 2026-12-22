@@ -64,7 +64,7 @@
         return top;
     }
 
-    function ridge(c, points, colors, bottom, r, texture = 12) {
+    function ridge(c, points, colors, bottom, r, texture = 12, mist = false) {
         const top = outline(points, texture*.45, r);
         poly(c, [...top, [top.at(-1)[0],bottom],[top[0][0],bottom]], grad(c,Math.min(...points.map(p=>p[1])),bottom,colors));
         c.save();
@@ -73,14 +73,15 @@
             const [x,y] = top[Math.floor(r()*top.length)];
             const d = r() * Math.min(105,bottom-y);
             const length = 3 + r()*texture;
+            if (mist) c.globalAlpha = .32;
             stroke(c, [[x,y+d],[x-length*.45,y+d+length*.5],[x-length*.9,y+d+length]], i%3 ? 'rgba(51,66,65,.064)' : 'rgba(255,246,211,.16)', .7+r()*2);
         }
         c.restore();
         return top;
     }
 
-    function paper(c, key) {
-        const tile = document.createElement('canvas');
+    function paper(c, key, width = W, height = H) {
+        const tile = typeof document === 'undefined' ? new OffscreenCanvas(160,160) : document.createElement('canvas');
         tile.width = tile.height = 160;
         const g = tile.getContext('2d');
         const img = g.createImageData(160,160);
@@ -96,7 +97,7 @@
             stroke(g,[[x,y],[x+r()*3,y+r()*2]],'rgba(83,68,48,.07)',.6);
         }
         c.fillStyle = c.createPattern(tile, 'repeat');
-        c.fillRect(0,0,W,H);
+        c.fillRect(0,0,width,height);
     }
 
     function washCloud(c,x,y,w,h,r,opacity) {
@@ -113,11 +114,11 @@
         c.restore();
     }
 
-    function sky(c,key,r) {
+    function sky(c,key,r,x) {
         const s=settings[key];
         c.fillStyle=grad(c,0,474,s.sky);
         c.fillRect(0,0,W,H);
-        const [x,y,radius,tint]=s.sun;
+        const [,y,radius,tint]=s.sun;
         const halo=c.createRadialGradient(x,y,radius*.65,x,y,radius*3);
         halo.addColorStop(0,'rgba(255,234,188,.28)'); halo.addColorStop(1,'rgba(255,234,188,0)');
         c.fillStyle=halo; c.fillRect(x-radius*3,y-radius*3,radius*6,radius*6);
@@ -135,8 +136,8 @@
         for(let i=0;i<15;i++) washCloud(c,r()*W,30+r()*245,72+r()*310,6+r()*25,r,key==='alpine'?.43:.73);
     }
 
-    function reflections(c,key,y,r) {
-        const {water,glint,sun}=settings[key];
+    function reflections(c,key,y,r,sunX) {
+        const {water,glint}=settings[key];
         c.fillStyle=grad(c,y,H,water); c.fillRect(0,y,W,H-y);
         // Reflected headlands and occasional broad patches of moving-sky color.
         for(let i=0;i<1550;i++) {
@@ -144,7 +145,7 @@
             const depth=(py-y)/(H-y);
             const px=r()*W;
             const length=(1+r()*19)*(0.4+depth*1.9);
-            const inside=Math.abs(px-sun[0]) < 13+(py-y)*.48+r()*25;
+            const inside=Math.abs(px-sunX) < 13+(py-y)*.48+r()*25;
             c.globalAlpha=inside ? .11+r()*.28 : .08+r()*.17;
             oval(c,px,py,length,.25+depth*.9,inside || i%3 ? glint : settings[key].ink);
         }
@@ -152,25 +153,81 @@
     }
 
     function bambooMountains(c,r) {
-        ridge(c, [[-5,310],[78,269],[132,279],[195,231],[227,221],[267,247],[350,225],[407,240],[469,217],[507,226],[567,199],[615,215],[675,211],[723,232],[785,200],[817,194],[851,219],[904,217],[969,242],[1039,219],[1102,238],[1191,196],[1282,221],[1405,189]], ['#b5c8b4','#c9d5bd'],434,r);
-        ridge(c, [[-2,250],[64,271],[106,306],[186,291],[225,255],[256,200],[278,177],[296,174],[325,214],[351,258],[397,273],[437,241],[467,201],[484,194],[505,219],[516,251],[559,278],[598,294],[644,283],[695,300],[746,286],[779,262],[800,225],[827,215],[852,224],[885,270],[921,287],[957,275],[993,225],[1012,186],[1030,172],[1052,176],[1071,196],[1094,251],[1126,272],[1180,248],[1240,231],[1290,250],[1404,208]], ['#93b3a1','#c3d0b5'],435,r,15);
-        ridge(c, [[-3,302],[46,290],[85,295],[125,270],[150,235],[174,223],[203,239],[239,294],[280,323],[338,315],[377,289],[400,281],[426,307],[457,328],[511,334],[573,316],[615,320],[675,339],[730,338],[792,330],[846,344],[904,336],[940,307],[981,299],[1016,329],[1067,328],[1122,298],[1170,245],[1192,229],[1214,234],[1254,290],[1303,308],[1362,279],[1402,262]], ['#789d8d','#b9cbb2'],439,r,15);
+        ridge(c, [[-5,310],[78,269],[132,279],[195,231],[227,221],[267,247],[350,225],[407,240],[469,217],[507,226],[567,199],[615,215],[675,211],[723,232],[785,200],[817,194],[851,219],[904,217],[969,242],[1039,219],[1102,238],[1191,196],[1282,221],[1405,189]], ['#b5c8b4','#c9d5bd'],434,r,12,true);
+        ridge(c, [[-2,250],[64,271],[106,306],[186,291],[225,255],[256,200],[278,177],[296,174],[325,214],[351,258],[397,273],[437,241],[467,201],[484,194],[505,219],[516,251],[559,278],[598,294],[644,283],[695,300],[746,286],[779,262],[800,225],[827,215],[852,224],[885,270],[921,287],[957,275],[993,225],[1012,186],[1030,172],[1052,176],[1071,196],[1094,251],[1126,272],[1180,248],[1240,231],[1290,250],[1404,208]], ['#93b3a1','#c3d0b5'],435,r,15,true);
+        ridge(c, [[-3,302],[46,290],[85,295],[125,270],[150,235],[174,223],[203,239],[239,294],[280,323],[338,315],[377,289],[400,281],[426,307],[457,328],[511,334],[573,316],[615,320],[675,339],[730,338],[792,330],[846,344],[904,336],[940,307],[981,299],[1016,329],[1067,328],[1122,298],[1170,245],[1192,229],[1214,234],[1254,290],[1303,308],[1362,279],[1402,262]], ['#789d8d','#b9cbb2'],439,r,15,true);
     }
 
-    function broadTree(c,x,y,s,palette,r) {
+    // Reuse uneven clusters of pigment, with a different contour on each branch.
+    const crowns = new Array(12);
+    function crown(i) {
+        if (crowns[i]) return crowns[i];
+        const fleck = generator(183 + i);
+        const path = new Path2D();
+        path.moveTo(1, 0);
+        for (let j = 1; j <= 16; j++) {
+            const a = TAU * j / 16;
+            const edge = j === 16 ? 1 : .76 + .31 * fleck();
+            const rim = .9 + .42 * fleck();
+            path.quadraticCurveTo(rim * Math.cos(a - .2), rim * Math.sin(a - .2),
+                edge * Math.cos(a), edge * Math.sin(a));
+        }
+        path.closePath();
+        crowns[i] = path;
+        return path;
+    }
+
+    function broadTree(c,x,y,s,palette,r,twig) {
+        c.save();
+        if (twig) {
+            c.translate(x,y);
+            c.transform(.62+twig()*.67,0,twig()*.39-.18,.64+twig()*.78,0,0);
+            c.translate(-x,-y);
+        }
         stroke(c, [[x,y],[x-1*s,y-12*s],[x-3*s,y-22*s]],palette[0],2.3*s);
         for(let i=0;i<9;i++) {
             const a=r()*TAU;
             const rx = Math.cos(a)*6*s, ry= Math.sin(a)*5*s;
-            oval(c,x+rx,y-17*s+ry,4*s+r()*5*s,4*s+r()*5*s,palette[1+Math.floor(r()*(palette.length-1))],-.2);
+            const w = (4 + r()*5)*s, h = (4 + r()*5)*s;
+            const tint = palette[1+Math.floor(r()*(palette.length-1))];
+            if (!twig) {
+                oval(c,x+rx,y-17*s+ry,w,h,tint,-.2);
+                continue;
+            }
+            c.save();
+            c.translate(x+rx,y-17*s+ry);
+            c.scale(w,h);
+            c.rotate(a);
+            c.fillStyle = tint;
+            c.fill(crown(Math.floor(a / TAU * crowns.length)));
+            c.restore();
         }
+        if (twig) {
+            for (let side of [-1,1]) {
+                const tip = y - (13+twig()*9)*s;
+                const end = x + side*(4+twig()*8)*s;
+                stroke(c, [[x,y-5*s],[x+side*2*s,y-10*s],[end,tip]],'#536d597d',.65*s);
+                for (let j=0;j<8;j++) {
+                    const u = end + (twig()-.5)*s*11;
+                    const v = tip + (twig()-.5)*s*9;
+                    const length = s*(1+twig()*3), radius = s*(.65+twig());
+                    const angle = twig()-.5;
+                    oval(c,u,v,length,radius,j%3?'#67836975':'#c8c58c65',angle);
+                    oval(c,u+length*.7,v+radius,length*.56,radius*.6,'#57795e54',angle+.35);
+                    oval(c,u-length*.4,v-radius,length*.44,radius*.48,'#e5db9f63',angle-.48);
+                }
+            }
+        }
+        c.restore();
     }
 
-    function woodedBank(c, points, colors, r, bottom, size) {
-        const top=ridge(c,points,colors,bottom,r,8);
+    function woodedBank(c, points, colors, r, bottom, size, foliage = false) {
+        const twig = generator(735 + bottom);
+        const top=ridge(c,points,colors,bottom,r,8,foliage);
         for(let i=0; i < top.length*.62; i++) {
             const [x,y]=top[Math.floor(r()*top.length)];
-            broadTree(c,x,y+3,size*(.38+r()*.7),colors,r);
+            const height = size*(.38+r()*.7);
+            broadTree(c,x,y+3,height,colors,r,foliage ? twig : null);
         }
     }
 
@@ -185,6 +242,15 @@
             c.beginPath(); c.moveTo(d,ly);
             c.quadraticCurveTo(d+13,ly+side*3,ex,ey);
             c.quadraticCurveTo(d+4,ey-side*4,d,ly); c.fill();
+            c.save();
+            c.clip();
+            c.beginPath();
+            c.moveTo(d,ly);
+            c.quadraticCurveTo(d+9,(ly+ey)*.5-side*2,ex,ey);
+            c.strokeStyle='#d5dca471';
+            c.lineWidth=.54;
+            c.stroke();
+            c.restore();
         }
         c.restore();
     }
@@ -342,11 +408,12 @@
         return top;
     }
 
-    function banks(c,key,r,left,right) {
+    function banks(c,key,r,left,right,layer) {
         if(key==='bamboo') {
-            woodedBank(c,[[-5,393],[82,360],[143,362],[207,345],[263,353],[302,371],[367,377],[424,394],[492,404],[538,414],[577,421]],['#7e9880','#8fa488','#a1b091','#8b9e80'],r,424,.59);
-            woodedBank(c,[[713,423],[754,416],[811,417],[846,402],[894,398],[944,383],[1002,384],[1057,365],[1115,368],[1171,348],[1241,342],[1315,314],[1404,321]],['#7d9780','#98a889','#a1ad8b','#839b81'],r,427,.8);
+            woodedBank(c,[[-5,393],[82,360],[143,362],[207,345],[263,353],[302,371],[367,377],[424,394],[492,404],[538,414],[577,421]],['#7e9880','#8fa488','#a1b091','#8b9e80'],r,424,.59,true);
+            woodedBank(c,[[713,423],[754,416],[811,417],[846,402],[894,398],[944,383],[1002,384],[1057,365],[1115,368],[1171,348],[1241,342],[1315,314],[1404,321]],['#7d9780','#98a889','#a1ad8b','#839b81'],r,427,.8,true);
             for(let i=0;i<4;i++) rocks(c,495+i*39,425+r()*2,.38+r()*.16,r,['#97a291','#b6bba5']);
+            if (layer) c = layer('banks');
             const ltop=island(c,[[-6,482],[81,477],[131,489],[190,493],[238,516],[334,544],[375,557],[314,560],[244,551],[214,564],[195,598],[115,622],[57,631],[-5,653]],r,['#7f9a79','#688877']);
             // Close banks are narrow at mid-height and widen towards the lower corners.
             const rtop=island(c,[[1406,465],[1356,459],[1262,479],[1196,493],[1126,497],[1089,507],[1137,510],[1195,526],[1216,542],[1201,556],[1140,570],[1092,593],[1026,606],[984,621],[1017,629],[1118,618],[1210,638],[1319,683],[1406,703]],r,['#91a386','#779681']);
@@ -358,6 +425,7 @@
             }
             for(let i=0;i<6;i++) rocks(c,120+i*32,501+i*5+(r()-.5)*11,.35+r()*.85,r,['#788d7d','#a6ad90']);
             for(let i=0;i<7;i++) rocks(c,1106+i*28,509-(i-2)*2.4+r()*6,.38+r()*.8,r,['#839782','#b3b79a']);
+            if (layer) c = layer('grove');
             bambooClump(c,95,490,.9,1,r);bambooClump(c,20,501,1.13,1,r);
             bambooClump(c,1312,474,.92,-1,r);bambooClump(c,1384,481,1.16,-1,r);
         } else if(key==='alpine') {
@@ -438,19 +506,38 @@
         return {scale,x,y,left:-x/scale,right:(w-x)/scale};
     }
 
-    function scene(canvas,key) {
-        const c=canvas.getContext('2d',{alpha:false});
-        const {scale,x,y,left,right}=viewport(canvas);
+    function scene(canvas,key,layer,projection) {
+        let c=canvas.getContext('2d',{alpha:false});
+        const {scale,x,y,left,right}=viewport(projection?.source ?? canvas);
         const r=generator(settings[key].seed);
-        c.save(); c.setTransform(scale,0,0,scale,x,y);
-        sky(c,key,r);
+        function beginPlane(name) {
+            c.save();
+            const frame = projection?.frame(name);
+            if (frame) {
+                const factor = frame.width / projection.source.width;
+                c.setTransform(scale * factor, 0, 0, scale * factor,
+                    frame.x + x * factor, frame.y + y * factor);
+            } else c.setTransform(scale,0,0,scale,x,y);
+        }
+        beginPlane('lake');
+        // Keep a margin around the disk on narrow phones, in both the
+        // original preview and the live layers used during a camera pass.
+        const sunX = key === 'bamboo' && right-left < 700 ? 793 : settings[key].sun[0];
+        sky(c,key,r,sunX);
         const waterline={bamboo:420,sunset:369,alpine:432,sakura:421}[key];
         if(key==='bamboo') bambooMountains(c,r);
         else if(key==='sunset') coast(c,r);
         else if(key==='alpine') alpineRidges(c,r);
         else sakuraHills(c,r);
-        reflections(c,key,waterline,r);
-        banks(c,key,r,left,right);
+        reflections(c,key,waterline,r,sunX);
+        // Keep one random stream for both the baked illustration and the depth planes.
+        const nextLayer = layer && (name => {
+            c.restore();
+            c = layer(name).getContext('2d');
+            beginPlane(name);
+            return c;
+        });
+        banks(c,key,r,left,right,nextLayer);
         if (right-left < 700) {
             // Reframe foreground landmarks for a tall phone viewport.
             if (key === 'bamboo') {
@@ -466,6 +553,7 @@
                 rocks(c,left+14,458,1.1,r,['#858a82','#baa48a']);
             }
         }
+        if (layer) nextLayer('grass');
         // A continuous near bank gives the freestanding instrument a place on shore.
         const turf = {bamboo:['#95a788','#7c947c'],sunset:['#b8a68b','#96947e'],alpine:['#93a0a0','#788889'],sakura:['#a0ac92','#849a85']}[key];
         const lip = outline([[-4,704],[125,693],[290,665],[447,643],[572,650],[700,625],
@@ -485,7 +573,37 @@
                 reed(c,x,y,4+r()**2*45,(r()-.55)*.65,turf,r);
             }
         }
-        paper(c,key);
+        if (key === 'bamboo' && layer) {
+            // Grass grows in drifts along the contour. Use a separate seed so
+            // changing the fine marks cannot move the reeds or the shoreline.
+            const tuft = generator(431);
+            for (let i = 0; i < 105; i++) {
+                const x = left + tuft() * (right - left);
+                const y = 665 + tuft() * 160 + .09 * Math.abs(x - 700);
+                const bend = tuft() * 7 - 3;
+                const spread = 6 + tuft() * 24;
+                oval(c, x, y, spread, 1.2 + tuft() * 3, '#576f5110', -.12);
+                for (let j = 0; j < 13; j++) {
+                    const u = x + (tuft() - .5) * spread * 2;
+                    const v = y + (tuft() - .5) * 8 - .12 * (u - x);
+                    const length = 1 + tuft() ** 2 * 10;
+                    c.beginPath();
+                    c.moveTo(u,v);
+                    c.quadraticCurveTo(u + bend * .24,v - length * .75,
+                        u + bend + tuft() * 3 - 1.5,v - length);
+                    c.strokeStyle = j % 3 ? '#4d6f5147' : '#f6e9b54f';
+                    c.lineWidth = .2 + tuft() * .36;
+                    c.stroke();
+                }
+            }
+        }
+        if (projection?.omitPaper) { c.restore(); return; }
+        if (layer) nextLayer('paper');
+        if (projection) {
+            // Retain fine paper grain instead of enlarging individual noise pixels.
+            c.setTransform(1, 0, 0, 1, 0, 0);
+            paper(c, key, canvas.width, canvas.height);
+        } else paper(c,key);
         c.restore();
     }
 // The herons alternate slow wingbeats and glides; the trailing legs and
@@ -509,7 +627,18 @@
         ctx.beginPath();ctx.moveTo(-2,.2);
         ctx.bezierCurveTo(-5,tip*.75,-10,tip-2,-14,tip-1);
         ctx.quadraticCurveTo(-8,tip*.1,-4,1.2);ctx.fillStyle='#aabaaa';ctx.fill();
-        ctx.strokeStyle='#71867b';ctx.lineWidth=.65;ctx.stroke();
+        ctx.strokeStyle='#71867b';ctx.lineWidth=.48;ctx.stroke();
+        // Layered primary feathers turn with the wing instead of a fixed fan.
+        for (let i=0; i<6; i++) {
+            const dx = -13.8+i*.94;
+            const dy = (tip-1)*(1-i*.107);
+            stroke(ctx,[[-3,-.24],[dx*.79,dy*.48],[dx,dy]],
+                i%2 ? '#546e6690' : '#e4e7cd99', .32);
+        }
+        stroke(ctx,[[-4,.75],[.4,1.5],[4,.5]],'#8e9c8799',.43);
+        stroke(ctx,[[5,-1],[7,-5],[10,-4.7]],'#fff1c6b3',.4);
+        oval(ctx,10.97,-4.22,.4,.36,'#354c42');
+        oval(ctx,11.09,-4.31,.12,.11,'#f5e8ba');
         ctx.restore();
     }
     function sailboat(c, x, y, seconds) {
@@ -534,6 +663,15 @@
         return Math.min(band.bottom - low, Math.max(0, band.top - high));
     }
 
+    // Use the same flight path for painting and predictive camera framing.
+    export function leadHeron(seconds, left, right, band) {
+        const span = right-left+140;
+        return {
+            x: left-70 + (span*.38 + seconds*5.4) % span,
+            y: flightShift('bamboo', band) + 218 + Math.sin(seconds*.37)*3,
+        };
+    }
+
     function wildlife(c, key, seconds, left, right, band) {
         const breeze = settings[key];
         const waterline = {bamboo:420, sunset:369, alpine:432, sakura:421}[key];
@@ -541,7 +679,7 @@
         // Narrow brush strokes catch light on different crests as water passes.
         for (let i = 0; i < 46; i++) {
             const x = 300 + random() * 800;
-            const y = waterline + 3 + random() * 228;
+            const y = waterline + 3 + random() * (key === 'bamboo' ? 180 : 228);
             const phase = random() * TAU;
             const wave = Math.sin(seconds * .64 + phase);
             c.globalAlpha = .08 + .28 * (1 + wave) / 2;
@@ -564,14 +702,18 @@
                 stroke(c,[[x,y-2],[x+1,y+3]],'#715c53',1);
             }
         } else {
+            if (key === 'bamboo') {
+                const lead = leadHeron(seconds, left, right, band);
+                for (let i=0; i<3; i++) {
+                    const y = shift+211 + Math.sin(seconds*.37+i*.9)*3 + 7*Math.abs(i-1);
+                    heron(c,lead.x-i*27,y,.9-i*.14,seconds*1.38-i*1.1);
+                }
+                return;
+            }
             const count = key === 'alpine' ? 5 : 3;
             for (let i=0; i<count; i++) {
                 const x=left-70 + ((right-left+140)*.38 + seconds*(key==='sunset'?7:5.4)) % (right-left+140) - i*18;
                 const y=shift+(key==='alpine'?240:211)+Math.sin(seconds*.37+i*.9)*3 + 7*Math.abs(i-1);
-                if (key === 'bamboo') {
-                    heron(c,x-i*9,y,.9-i*.14,seconds*1.38-i*1.1);
-                    continue;
-                }
                 const size=(i===0?1:.75)*(key==='alpine'?.7:1);
                 const lift=(4+Math.sin(seconds*1.85+i*2)*3.9)*size;
                 c.beginPath(); c.moveTo(x-9*size,y-lift);

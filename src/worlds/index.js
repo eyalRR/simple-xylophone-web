@@ -1,10 +1,13 @@
-import {W, H, settings, viewport, paintWorldPreview, wildlife} from './artwork.js';
+import {insectClock} from './director.js';
+import {paintLife} from './valley-life.js';
+import {planeScale} from './valley.js';
+import {W, H, settings, viewport, paintWorldPreview, wildlife, leadHeron} from './artwork.js';
 
 export function initWorlds(stage) {
     let activeKey = 'bamboo', requestedKey = activeKey;
     let landscape = stage.querySelector('picture');
     let flightBand;
-    let lastFrame = 0, elapsed = 0, animation;
+    let lastView = -Infinity, lastFrame = 0, elapsed = 0, animation;
     const motion = document.createElement('canvas');
     const quiet = matchMedia('(prefers-reduced-motion: reduce)');
     function sizeCanvas(canvas) {
@@ -12,8 +15,16 @@ export function initWorlds(stage) {
         canvas.width = Math.max(1,Math.round(stage.clientWidth * ratio));
         canvas.height = Math.max(1,Math.round(stage.clientHeight * ratio));
     }
-    function paintMotion() {
-        const ctx = motion.getContext('2d');
+    const advanceInsect = insectClock();
+    let insectTime = 0;
+    let camera = {zoom: 1, x: 0, y: 0};
+    motion.valleyTime = () => elapsed;
+    motion.addEventListener('valleyview', event => {
+        camera = event.detail;
+        lastView = performance.now();
+        paintMotion();
+    });
+    function flightView() {
         let view = viewport(motion);
         if (landscape?.tagName === 'PICTURE' && matchMedia(narrowView).matches) {
             const ratio = Math.max(motion.width / 640, motion.height / 1160);
@@ -21,20 +32,51 @@ export function initWorlds(stage) {
             const x = (motion.width - W * scale) / 2;
             view = {scale, x, y:(motion.height-H*scale)/2, left:-x/scale, right:(motion.width-x)/scale};
         }
-        ctx.clearRect(0, 0, motion.width, motion.height);
-        ctx.save();
-        ctx.setTransform(view.scale,0,0,view.scale,view.x,view.y);
-        // Convert CSS pixel limits to the landscape painter's coordinates.
         const sceneY = y => (y * motion.height / stage.clientHeight - view.y) / view.scale;
         const band = flightBand && {top: sceneY(flightBand.top), bottom: sceneY(flightBand.bottom)};
-        wildlife(ctx,activeKey,elapsed,view.left,view.right,band);
+        return {...view, band};
+    }
+    motion.heron = (ahead = 0) => {
+        const {left,right,band,scale,x,y} = flightView();
+        const lead = leadHeron(elapsed+ahead,left,right,band);
+        return {x:(lead.x*scale+x)/motion.width, y:(lead.y*scale+y)/motion.height,
+            unit:scale/motion.width};
+    };
+    function paintMotion() {
+        const ctx = motion.getContext('2d');
+        const view = flightView();
+        ctx.clearRect(0, 0, motion.width, motion.height);
+        // The same canvas and animation clock carry every discovery through the fold.
+        if (activeKey === 'bamboo') {
+            const tall = matchMedia(narrowView).matches;
+            const width = tall ? 640 : 1680;
+            const height = tall ? 1160 : 984;
+            const cover = Math.max(motion.width / width, motion.height / height);
+            const w = width * cover * camera.zoom;
+            const h = height * cover * camera.zoom;
+            ctx.save();
+            ctx.translate((motion.width * camera.zoom - w) / 2 + camera.x * motion.width,
+                (motion.height * camera.zoom - h) / 2 + camera.y * motion.height);
+            paintLife(ctx, w, h, elapsed, tall, planeScale('banks', camera.zoom), planeScale('grass', camera.zoom), insectTime);
+            ctx.restore();
+        }
+        ctx.save();
+        const scale = view.scale * camera.zoom;
+        ctx.setTransform(scale, 0, 0, scale, view.x * camera.zoom + motion.width * camera.x,
+            view.y * camera.zoom + motion.height * camera.y);
+        wildlife(ctx,activeKey,elapsed,view.left,view.right,view.band);
         ctx.restore();
     }
     function tick(time) {
-        if (time-lastFrame >= 48) {
-            elapsed += Math.min(.1,(time-lastFrame)/1000);
+        // The camera repaints wildlife with each view. Keep its flight clock
+        // current between those draws without painting the same frame twice.
+        const moving = time-lastView < 32;
+        if (moving || time-lastFrame >= (camera.zoom > 5 ? 15 : 48)) {
+            const dt = Math.max(0,Math.min(.1,(time-lastFrame)/1000));
+            elapsed += dt;
+            insectTime = advanceInsect(dt, camera, stage.clientWidth/stage.clientHeight);
             lastFrame=time;
-            paintMotion();
+            if (!moving) paintMotion();
         }
         animation=requestAnimationFrame(tick);
     }
