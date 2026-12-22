@@ -49,6 +49,10 @@ export function insectClock() {
     };
 }
 
+function approachSeconds(aspect, view) {
+    return aspect <= 2/3 && view.zoom > 12 ? 26 : 18;
+}
+
 // Only completed observations consume a place in the round. An interrupted
 // approach is eligible again. A flock must remain visible through the hold.
 export function createDirector(random = Math.random) {
@@ -59,7 +63,8 @@ export function createDirector(random = Math.random) {
             const {x,y} = position(name, aspect);
             return x > .015 && x < .985 && y > .015 && y < .985;
         });
-        const arrival = flight(18), departure = flight(29);
+        const approach = approachSeconds(aspect,view);
+        const arrival = flight(approach), departure = flight(approach+11);
         if (sinceFlight >= 6 && arrival.x > Math.max(.16, 70*arrival.unit) && departure.x < .92 &&
             departure.x > arrival.x && arrival.y > .035 && arrival.y < .96) return 'herons';
 
@@ -101,7 +106,8 @@ export function journey(from, name, aspect, variation = 0, flight) {
     const portrait = aspect < 1;
     const trackingFish = name === 'shoal';
     const flying = name === 'herons';
-    const target = flying ? flight(18) : name && position(name, aspect);
+    const approach = approachSeconds(aspect,from);
+    const target = flying ? flight(approach) : name && position(name, aspect);
     const width = (name && !flying) ? aspect / target.scale : 0;
     const depth = flying ? Math.min(9, 1/(target.unit*99))
         : macro ? Math.min(14, width/53)
@@ -113,7 +119,7 @@ export function journey(from, name, aspect, variation = 0, flight) {
     const startX = (.5 - from.x) / from.zoom, startY = (.5 - from.y) / from.zoom;
     const distance = target ? Math.hypot(target.x-startX, target.y-startY) : 0;
     const crossing = zoom > 1 && from.zoom > 1;
-    const seconds = flying ? 18 : macro ? 24 : crossing ? Math.min(35, 21 + distance*19)
+    const seconds = flying ? approach : macro ? 24 : crossing ? Math.min(35, 21 + distance*19)
         : 15 + 2*Math.log(Math.max(zoom, from.zoom));
     // Leave swimming room for the outgoing school before committing to
     // the flower. Long crossings widen more than short local glides.
@@ -137,7 +143,9 @@ export function journey(from, name, aspect, variation = 0, flight) {
         // shore on long traverses, keeping the travel inside the artwork.
         // Bring the lily into view before pushing through the last few metres.
         const k = ease(u);
-        const focus = macro && crossing ? ease(u/.89) : crossing ? ease(u/.85) : k;
+        // Open the meadow out before tilting up to the flock.
+        const rising = flying && approach > 18;
+        const focus = rising ? ease((u-.22)/.56) : macro && crossing ? ease(u/.89) : crossing ? ease(u/.85) : k;
         const arc = 4*k*(1-k);
         const z = crossing && bridge < Math.min(from.zoom, zoom)
             ? from.zoom * (bridge/from.zoom)**ease(u/.51) * (zoom/bridge)**ease((u-.41)/.59)
@@ -146,7 +154,7 @@ export function journey(from, name, aspect, variation = 0, flight) {
         if (flying) {
             // Aim ahead until the flock enters. Follow the leader at full
             // depth with room in front of its bill and for the trailing bird.
-            const ahead = 18*(1-u);
+            const ahead = seconds*(1-u);
             const bird = flight(ahead-lag);
             // Project back from the known arrival, never across a wrap.
             x = bird.x - bird.unit*(21 + 5.4*ahead*ease(u));
@@ -189,7 +197,7 @@ export function journey(from, name, aspect, variation = 0, flight) {
             const last = (end-.5) / (1-1/zoom);
             const first = crossing ? (start-.5) / Math.max(headroom, 1-1/from.zoom) : last;
             const anchor = first + (Math.max(-.5, Math.min(.5,last))-first)*focus;
-            const curve = bow * arc * Math.max(0, 1-4*anchor*anchor);
+            const curve = (rising ? 0 : bow) * arc * Math.max(0, 1-4*anchor*anchor);
             return bound((1-z) * (.5+anchor+curve), z);
         }
         if (!name) {

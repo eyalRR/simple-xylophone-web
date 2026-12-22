@@ -7,7 +7,7 @@ export function initWorlds(stage) {
     let activeKey = 'bamboo', requestedKey = activeKey;
     let landscape = stage.querySelector('picture');
     let flightBand;
-    let lastFrame = 0, elapsed = 0, animation;
+    let lastView = -Infinity, lastFrame = 0, elapsed = 0, animation;
     const motion = document.createElement('canvas');
     const quiet = matchMedia('(prefers-reduced-motion: reduce)');
     function sizeCanvas(canvas) {
@@ -21,6 +21,7 @@ export function initWorlds(stage) {
     motion.valleyTime = () => elapsed;
     motion.addEventListener('valleyview', event => {
         camera = event.detail;
+        lastView = performance.now();
         paintMotion();
     });
     function flightView() {
@@ -67,12 +68,15 @@ export function initWorlds(stage) {
         ctx.restore();
     }
     function tick(time) {
-        if (time-lastFrame >= (camera.zoom > 5 ? 15 : 48)) {
-            const dt = Math.min(.1,(time-lastFrame)/1000);
+        // The camera repaints wildlife with each view. Keep its flight clock
+        // current between those draws without painting the same frame twice.
+        const moving = time-lastView < 32;
+        if (moving || time-lastFrame >= (camera.zoom > 5 ? 15 : 48)) {
+            const dt = Math.max(0,Math.min(.1,(time-lastFrame)/1000));
             elapsed += dt;
             insectTime = advanceInsect(dt, camera, stage.clientWidth/stage.clientHeight);
             lastFrame=time;
-            paintMotion();
+            if (!moving) paintMotion();
         }
         animation=requestAnimationFrame(tick);
     }

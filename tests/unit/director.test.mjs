@@ -151,3 +151,25 @@ test('a manual crop resumes smoothly even near the edges and at shallow zoom', (
         }
     }
 });
+
+test('portrait pullback opens before tilting to the flock and respects its departure', () => {
+    const aspect = 390/844;
+    const mouse = journey(home,'meadow',aspect).frame(1,20);
+    let now = 0;
+    const flight = ahead => ({x:.24+.01425*(now+ahead),y:.24,unit:1/(820*aspect)});
+    const shot = journey(mouse,'herons',aspect,0,flight);
+    assert.equal(shot.seconds,26);
+    let prev = mouse;
+    for (let i=1; i<=60*shot.seconds; i++) {
+        now = i/60;
+        const next = shot.frame(now/shot.seconds,now);
+        const ratio = next.zoom/prev.zoom;
+        const dx = next.x+(.5-prev.x)*ratio-.5;
+        const dy = next.y+(.5-prev.y)*ratio-.5;
+        assert(Math.hypot(dx*390,dy*844)<2.5);
+        prev = next;
+    }
+    now = 0;
+    const late = ahead => ({...flight(ahead),x:.44+.01425*ahead});
+    assert.notEqual(createDirector().choose(aspect,now,late,mouse),'herons');
+});
