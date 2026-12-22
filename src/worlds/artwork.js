@@ -597,6 +597,7 @@
                 }
             }
         }
+        if (projection?.omitPaper) { c.restore(); return; }
         if (layer) nextLayer('paper');
         if (projection) {
             // Retain fine paper grain instead of enlarging individual noise pixels.

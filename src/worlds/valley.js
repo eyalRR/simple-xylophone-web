@@ -1,3 +1,4 @@
+import {movingDetail} from './moving-detail.js';
 import {paintWorldPreview} from './artwork.js';
 
 const depth = {lake: 0, banks: .036, grove: .082, grass: .11, paper: 0};
@@ -93,7 +94,7 @@ export function createValley(root) {
     const wildlife = stage.lastElementChild;
     const scene = surface(1, 1);
     const detail = surface(1, 1);
-    let refine, detailWorker, fallback, revision = 0;
+    let refine, live;
     detail.style.opacity = '0';
     function reveal() {
         detail.style.transition = 'opacity .4s ease';
@@ -151,6 +152,14 @@ export function createValley(root) {
         }
         return new Worker('./src/worlds/valley-worker.js', {type:'module'});
     }
+    let workerFailed = false;
+    function attachDetail(thread) {
+        live = movingDetail(detail,thread,() => {
+            live = null;
+            workerFailed = true;
+            draw(view);
+        });
+    }
     function warm() {
         if (document.hidden || view.zoom !== 1) return;
         const {width, height, w, h} = dimensions();
@@ -165,22 +174,8 @@ export function createValley(root) {
         worker.onerror = () => stopWarmup();
         worker.onmessage = ({data}) => {
             if (!worker || view.zoom !== 1) return;
-            detailWorker = worker;
+            attachDetail(worker);
             worker = null;
-            detailWorker.onmessage = ({data:{id,bitmap}}) => {
-                if (id === revision) {
-                    detail.width = bitmap.width;
-                    detail.height = bitmap.height;
-                    detail.getContext('2d').drawImage(bitmap,0,0);
-                    reveal();
-                }
-                bitmap.close();
-            };
-            detailWorker.onerror = () => {
-                detailWorker.terminate();
-                detailWorker = null;
-                fallback?.();
-            };
             layers = data;
             schedule(() => {
                 renderer = makeRenderer(scene);
@@ -200,15 +195,14 @@ export function createValley(root) {
     function draw(next, automatic = false) {
         if (view.zoom === 1 && next.zoom === 1) return;
         stopWarmup();
-        revision++;
-        fallback = null;
-        if (detail.style.opacity === '1') {
+        if (!live && detail.style.opacity === '1') {
             detail.style.transition = automatic ? 'opacity .36s ease' : 'none';
             detail.style.opacity = '0';
         }
         view = next;
         clearTimeout(refine);
         if (next.zoom === 1) {
+            live?.clear();
             scene.remove();
             detail.remove();
             wildlife.dispatchEvent(new CustomEvent('valleyview', {detail: view}));
@@ -239,20 +233,23 @@ export function createValley(root) {
                 width: lake.width * k, height: lake.height * k};
         }
         renderer.paint(Object.entries(layers).map(([name, image]) => ({image, ...planeFrame(name)})));
-        // Keep the lightweight planes responsive while pinching. Replay the
-        // vector paths into a viewport-sized crop once movement settles.
-        refine = setTimeout(() => {
-            const source = {width, height};
-            fallback = () => {
+        // An early pinch may cancel preloading before its worker is ready.
+        if (!live && !workerFailed && window.OffscreenCanvas && window.Worker) {
+            try { attachDetail(createWorker()); } catch { workerFailed = true; }
+        }
+        const source = {width,height};
+        if (live) {
+            const frames = Object.fromEntries(Object.keys(depth).map(key => [key,planeFrame(key)]));
+            live.update({frames,source,w,h,zoom,paper:layers.paper});
+        } else {
+            // Browsers without a worker can still refine at rest.
+            refine = setTimeout(() => {
                 detail.width = w;
                 detail.height = h;
                 paintWorldPreview(detail,'bamboo',() => detail,{source,frame:planeFrame});
                 reveal();
-            };
-            if (!detailWorker) return fallback();
-            const frames = Object.fromEntries(Object.keys(depth).map(key => [key,planeFrame(key)]));
-            detailWorker.postMessage({width:w,height:h,id:revision,frames,source});
-        }, 100);
+            }, 100);
+        }
     }
     const refresh = () => draw(view);
     const resize = new ResizeObserver(refresh);
@@ -265,7 +262,7 @@ export function createValley(root) {
         heron: wildlife.heron,
         dispose() {
             stopWarmup();
-            detailWorker?.terminate();
+            live?.dispose();
             resize.disconnect();
             document.removeEventListener('visibilitychange', refresh);
             scene.removeEventListener('webglcontextrestored', refresh);

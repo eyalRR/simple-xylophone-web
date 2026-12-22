@@ -840,6 +840,22 @@ test('automatic valley camera yields to touch, respects reduced motion and remem
             const detail = document.querySelector('#world-stage canvas:nth-last-child(2)');
             return detail?.width > 1 && detail.style.opacity === '1' && getComputedStyle(detail).opacity === '1';
         });
+        // Continue pinching through a reversal without waiting for a settled view.
+        const beforePinch = await page.evaluate(() => views.at(-1).zoom);
+        await touch('touchStart', [170,210]);
+        for (let span=24; span<=168; span+=4) {
+            await touch('touchMove', [190-span,190+span]);
+        }
+        await page.waitForFunction(z => views.at(-1).zoom > 7*z, beforePinch);
+        const detail = page.locator('#world-stage canvas:nth-last-child(2)');
+        await page.waitForFunction(() => document.querySelector('#world-stage canvas:nth-last-child(2)').style.opacity === '1');
+        let sharp = 0;
+        for (let span=166; span>=110; span-=2) {
+            await touch('touchMove', [190-span,190+span]);
+            if (await detail.evaluate(c => Number(c.style.opacity) > .9)) sharp++;
+        }
+        assert(sharp > 14, 'keep detail visible during a moving pinch');
+        await touch('touchEnd', []);
         await page.keyboard.press('Home');
         await page.waitForFunction(() => views.at(-1).zoom === 1);
         await page.waitForTimeout(500);
