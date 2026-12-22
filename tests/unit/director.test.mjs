@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {reframe} from '../../src/worlds/exploration.js';
-import {journey, itinerary, subjects, insectClock, position} from '../../src/worlds/director.js';
+import {journey, createDirector, subjects, insectClock, position} from '../../src/worlds/director.js';
 
 const home = {zoom:1, x:0, y:0};
 test('automatic framing stays inside the painting and returns to the exact overview', () => {
@@ -13,7 +13,7 @@ test('automatic framing stays inside the painting and returns to the exact overv
             assert(shot.seconds >= 12 && shot.seconds <= 35);
             for (let i=1; i<=200; i++) {
                 const frame = shot.frame(i/200, i*shot.seconds/200);
-                assert(frame.zoom >= 1 && frame.zoom <= (name === 'lilies' || from.zoom > 5 ? 11 : 4.25));
+                assert(frame.zoom >= 1 && frame.zoom <= 25);
                 for (const offset of [frame.x,frame.y]) assert(offset <= 0 && offset >= 1-frame.zoom);
             }
             from = shot.frame(1, shot.seconds);
@@ -22,19 +22,41 @@ test('automatic framing stays inside the painting and returns to the exact overv
     }
 });
 
-test('two nearby observations alternate with a wide view and avoid recent subjects', () => {
-    for (const aspect of [390/844, 16/9]) {
-        const recent = [];
-        for (let i=0; i<30; i++) {
-            const next = itinerary(aspect, recent, () => .5);
-            if (!i) assert.equal(next, 'shoal');
-            if (i%3 === 2) assert.equal(next, null);
-            else {
-                assert(next);
-                assert(!recent.slice(-5).includes(next));
+test('every accessible subject gets a close-up before repeats, even with constant randomness', () => {
+    for (const aspect of [.4,390/844,16/9,844/390]) {
+        const director = createDirector(() => .5);
+        const seen = new Set();
+        const absent = () => ({x:1.1, y:.2, unit:.001});
+        for (let i=0; i<10; i++) {
+            const name = director.choose(aspect, 20*i, absent, home);
+            if (name) {
+                assert(!seen.has(name));
+                seen.add(name);
             }
-            recent.push(next);
+            director.complete(name);
         }
+        assert.equal(seen.size,7);
+    }
+});
+
+test('follow the entire flock and skip a flight about to leave or wrap', () => {
+    for (const aspect of [390/844, 16/9]) {
+        const unit = Math.max(1/1400, 1/(820*aspect));
+        let now = 0;
+        const flight = ahead => ({x:.24+unit*5.4*(now+ahead), y:.24, unit});
+        const director = createDirector();
+        director.complete('meadow');
+        director.complete('landing');
+        assert.equal(director.choose(aspect, 0, flight, home), 'herons');
+        const shot = journey(home,'herons',aspect,0,flight);
+        for (now = 18; now<=28; now+=.1) {
+            const v = shot.frame(now/18,now);
+            const lead = v.x + flight(0).x*v.zoom;
+            assert(lead + 17*unit*v.zoom < 1);
+            assert(lead - 67*unit*v.zoom > 0);
+        }
+        const wrap = t => ({x: t>23 ? .1 : .86, y:.25,unit});
+        assert.notEqual(director.choose(aspect, 0, wrap, home), 'herons');
     }
 });
 
@@ -44,10 +66,9 @@ test('the tracking shot settles even as the fish keep moving', () => {
     assert.deepEqual(shot.frame(1,1), shot.frame(1,9));
 });
 
-test('the first crossing frames the lily before the final push in', () => {
+test('the lake crossing frames the lily before the final push in', () => {
     for (const aspect of [360/800,390/844, 16/9]) {
         const fish = journey(home, 'shoal', aspect).frame(1, 16);
-        assert.equal(itinerary(aspect, ['shoal']), 'lilies');
         const shot = journey(fish, 'lilies', aspect);
         assert.equal(shot.seconds, 24);
         assert(shot.frame(.25, 22).zoom < fish.zoom);

@@ -15,7 +15,7 @@ export function fishPosition(time, phase) {
 }
 
 const overview = {zoom: 1, x: 0, y: 0};
-const depths = {shoal: 3.65, lilies: 4.1, landing: 3, shallows: 3.9, bank: 3.6, meadow: 3.9, swifts: 2.2};
+const depths = {shoal: 9.2, lilies: 14, landing: 24, shallows: 11, bank: 12, meadow: 19, swifts: 9, herons: 9};
 const bound = (v, zoom) => Math.min(0, Math.max(1 - zoom, v));
 
 export function position(name, aspect) {
@@ -49,40 +49,72 @@ export function insectClock() {
     };
 }
 
-// A visit has a quiet approach, a fixed observation, then a neighbouring
-// subject. Pull back between visits so distant crossings stay unhurried.
-export function itinerary(aspect, recent, random = Math.random) {
-    const visible = Object.keys(subjects).filter(name => {
-        const {x,y} = position(name, aspect);
-        return x > .065 && x < .935 && y > .065 && y < .935;
-    });
-    const previous = recent.at(-1);
-    if (previous && recent.length % 3 === 2) return null;
-    const candidates = visible.filter(name => !recent.slice(-5).includes(name));
-    const pool = candidates.length ? candidates : visible.filter(name => name !== previous);
-    if (!recent.length && visible.includes('shoal')) return 'shoal';
-    if (recent.length === 1 && previous === 'shoal' && pool.includes('lilies')) return 'lilies';
-    if (!pool.length) return null;
-    if (!previous) return pool[Math.floor(random()*pool.length)];
-    const start = position(previous, aspect);
-    return pool.map(name => {
-        const p = position(name, aspect);
-        return {name, cost: Math.hypot(p.x-start.x,p.y-start.y) + random()*.14};
-    }).sort((a,b) => a.cost-b.cost)[0].name;
+// Only completed observations consume a place in the round. An interrupted
+// approach is eligible again. A flock must remain visible through the hold.
+export function createDirector(random = Math.random) {
+    const seen = new Set();
+    let last = null, count = 0, sinceFlight = 7;
+    function choose(aspect, time, flight, view) {
+        const visible = Object.keys(subjects).filter(name => {
+            const {x,y} = position(name, aspect);
+            return x > .015 && x < .985 && y > .015 && y < .985;
+        });
+        const arrival = flight(18), departure = flight(29);
+        if (sinceFlight >= 6 && arrival.x > Math.max(.16, 70*arrival.unit) && departure.x < .92 &&
+            departure.x > arrival.x && arrival.y > .035 && arrival.y < .96) return 'herons';
+
+        // A short flight window takes precedence over the usual pullback.
+        if (count >= 2 || last === 'herons') return null;
+        if (visible.every(name => seen.has(name))) seen.clear();
+        const pool = visible.filter(name => !seen.has(name));
+        const start = {x:(.5-view.x)/view.zoom, y:(.5-view.y)/view.zoom};
+        return pool.map(name => {
+            const p = position(name,aspect);
+            const distance = Math.hypot(p.x-start.x,p.y-start.y);
+            const at = time + (count ? 24 : 19);
+            // Match the animation clocks for a head lift, dip or wing beat.
+            const event = name === 'meadow' ? Math.sin(at*.98)
+                : name === 'bank' ? Math.sin(at*.68)
+                : name === 'swifts' ? Math.cos(at*.6)**2
+                : name === 'shoal' ? Math.cos(at*.19+.25) : 0;
+            const priority = name === 'meadow' || name === 'landing' ? .42 : 0;
+            const cost = (count ? distance : 0) - priority - .18*event +
+                random()*.37 + (last === name ? 2 : 0);
+            return {name, cost};
+        }).sort((a,b) => a.cost-b.cost)[0]?.name ?? null;
+    }
+    function complete(name) {
+        if (name === 'herons') sinceFlight = 0;
+        else if (name) {
+            seen.add(name);
+            sinceFlight++;
+        }
+        if (name) last = name;
+        else if (last === 'herons') last = null;
+        count = name ? count+1 : 0;
+    }
+    return {choose, complete};
 }
 
-export function journey(from, name, aspect, variation = 0) {
+export function journey(from, name, aspect, variation = 0, flight) {
     const macro = name === 'lilies';
     const portrait = aspect < 1;
     const trackingFish = name === 'shoal';
-    const depth = macro ? (portrait ? Math.min(9.4, 19*aspect) : 10.6)
-        : trackingFish && aspect > 1.4 ? 4.12 : depths[name];
-    const zoom = name ? depth + variation * .12 : 1;
-    const target = name && position(name, aspect);
+    const flying = name === 'herons';
+    const target = flying ? flight(18) : name && position(name, aspect);
+    const width = (name && !flying) ? aspect / target.scale : 0;
+    const depth = flying ? Math.min(9, 1/(target.unit*99))
+        : macro ? Math.min(14, width/53)
+        : trackingFish ? Math.min(9.2, width/87)
+        : name === 'landing' ? Math.min(24, width/32)
+        : name === 'shallows' ? Math.min(11, width/62)
+        : depths[name];
+    const zoom = name ? Math.max(1.2, depth + variation*.12) : 1;
     const startX = (.5 - from.x) / from.zoom, startY = (.5 - from.y) / from.zoom;
     const distance = target ? Math.hypot(target.x-startX, target.y-startY) : 0;
     const crossing = zoom > 1 && from.zoom > 1;
-    const seconds = macro || from.zoom > 6 ? 24 : crossing ? Math.min(35, 13 + distance*34) : 16 + 3 * Math.abs(variation);
+    const seconds = flying ? 18 : macro ? 24 : crossing ? Math.min(35, 21 + distance*19)
+        : 15 + 2*Math.log(Math.max(zoom, from.zoom));
     // Leave swimming room for the outgoing school before committing to
     // the flower. Long crossings widen more than short local glides.
     const span = target ? Math.max(Math.abs(target.x-startX), Math.abs(target.y-startY)) : 0;
@@ -101,26 +133,48 @@ export function journey(from, name, aspect, variation = 0) {
         // shore on long traverses, keeping the travel inside the artwork.
         // Bring the lily into view before pushing through the last few metres.
         const k = ease(u);
-        const focus = macro && crossing ? ease(u/.89) : k;
+        const focus = macro && crossing ? ease(u/.89) : crossing ? ease(u/.85) : k;
         const arc = 4*k*(1-k);
         const z = crossing && bridge < Math.min(from.zoom, zoom)
             ? from.zoom * (bridge/from.zoom)**ease(u/.51) * (zoom/bridge)**ease((u-.41)/.59)
             : from.zoom * (zoom/from.zoom)**k;
         let x = target?.x ?? startX, y = target?.y ?? startY;
+        if (flying) {
+            // Aim ahead until the flock enters. Follow the leader at full
+            // depth with room in front of its bill and for the trailing bird.
+            const ahead = 18*(1-u);
+            const bird = flight(ahead);
+            // Project back from the known arrival, never across a wrap.
+            x = bird.x - bird.unit*(21 + 5.4*ahead*ease(u));
+            y = bird.y - bird.unit*aspect*2;
+        }
+        if (name === 'meadow') {
+            x += (portrait ? 13 : 10)*target.scale/aspect;
+            y -= 3*target.scale;
+        }
+        if (name === 'landing') {
+            x += (portrait ? 4.8 : 2)*target.scale/aspect;
+            y -= 2.5*target.scale;
+        }
+        if (name === 'bank') y -= 8*target.scale;
+        if (name === 'swifts') {
+            x += 32*target.scale/aspect*Math.sin(time*.135-.18);
+            y += 6*target.scale*Math.cos(time*.135-.18);
+        }
         if (macro) {
-            x += (portrait ? 5 : 14) * target.scale / aspect;
+            x += (portrait ? 0 : 14) * target.scale / aspect;
             y -= (portrait ? .066 : .11) / zoom;
         }
         if (trackingFish) {
             // Set the pavilion above the fish with room for its reflection.
             if (portrait) {
                 y -= .119 / zoom;
-                x += .035 / zoom;
+                x += .012 / zoom;
             }
             // Ease the tracking into a still frame before the observation.
             const fish = fishPosition(time - 1.1, .25);
             const tail = Math.min(1, (1-u)*4);
-            const weight = .42 * target.scale * tail*tail*(3-2*tail);
+            const weight = .42 * target.scale * ease(tail);
             x += fish.x * weight / aspect;
             y += fish.y * weight;
         }
@@ -138,7 +192,7 @@ export function journey(from, name, aspect, variation = 0) {
             const pull = (z-1)/(from.zoom-1);
             return {zoom:z, x:bound(from.x*pull,z), y:bound(from.y*pull,z)};
         }
-        return {zoom:z, x:offset(startX,x,lakePass ? .07 : bend), y:offset(startY,y,lakePass ? .08 : -.03 + bend)};
+        return {zoom:z, x:offset(startX,x,lakePass ? .112 : bend), y:offset(startY,y,lakePass ? .08 : -.03 + bend)};
     }
-    return {seconds, frame};
+    return {seconds, frame, track: flying ? 10 : name === 'swifts' ? 8 : 0};
 }

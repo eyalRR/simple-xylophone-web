@@ -2,7 +2,7 @@ import {position} from '../worlds/director.js';
 
 export const excerpts = {stream:720000, birds:920000, wind:300000};
 const fields = {
-    stream: {level:.245, radius:.16, points:['shoal','lilies','shallows']},
+    stream: {level:.245, radius:.128, points:['shoal','lilies','shallows']},
     birds: {level:.19, radius:.26, points:['landing','swifts','bank']},
     wind: {level:.123, radius:.18, points:['bank','meadow']},
 };

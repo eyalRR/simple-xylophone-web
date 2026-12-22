@@ -626,7 +626,18 @@
         ctx.beginPath();ctx.moveTo(-2,.2);
         ctx.bezierCurveTo(-5,tip*.75,-10,tip-2,-14,tip-1);
         ctx.quadraticCurveTo(-8,tip*.1,-4,1.2);ctx.fillStyle='#aabaaa';ctx.fill();
-        ctx.strokeStyle='#71867b';ctx.lineWidth=.65;ctx.stroke();
+        ctx.strokeStyle='#71867b';ctx.lineWidth=.48;ctx.stroke();
+        // Layered primary feathers turn with the wing instead of a fixed fan.
+        for (let i=0; i<6; i++) {
+            const dx = -13.8+i*.94;
+            const dy = (tip-1)*(1-i*.107);
+            stroke(ctx,[[-3,-.24],[dx*.79,dy*.48],[dx,dy]],
+                i%2 ? '#546e6690' : '#e4e7cd99', .32);
+        }
+        stroke(ctx,[[-4,.75],[.4,1.5],[4,.5]],'#8e9c8799',.43);
+        stroke(ctx,[[5,-1],[7,-5],[10,-4.7]],'#fff1c6b3',.4);
+        oval(ctx,10.97,-4.22,.4,.36,'#354c42');
+        oval(ctx,11.09,-4.31,.12,.11,'#f5e8ba');
         ctx.restore();
     }
     function sailboat(c, x, y, seconds) {
@@ -649,6 +660,15 @@
         if (!band) return 0;
         const [high, low] = flightBounds[key];
         return Math.min(band.bottom - low, Math.max(0, band.top - high));
+    }
+
+    // Use the same flight path for painting and predictive camera framing.
+    export function leadHeron(seconds, left, right, band) {
+        const span = right-left+140;
+        return {
+            x: left-70 + (span*.38 + seconds*5.4) % span,
+            y: flightShift('bamboo', band) + 218 + Math.sin(seconds*.37)*3,
+        };
     }
 
     function wildlife(c, key, seconds, left, right, band) {
@@ -681,14 +701,18 @@
                 stroke(c,[[x,y-2],[x+1,y+3]],'#715c53',1);
             }
         } else {
+            if (key === 'bamboo') {
+                const lead = leadHeron(seconds, left, right, band);
+                for (let i=0; i<3; i++) {
+                    const y = shift+211 + Math.sin(seconds*.37+i*.9)*3 + 7*Math.abs(i-1);
+                    heron(c,lead.x-i*27,y,.9-i*.14,seconds*1.38-i*1.1);
+                }
+                return;
+            }
             const count = key === 'alpine' ? 5 : 3;
             for (let i=0; i<count; i++) {
                 const x=left-70 + ((right-left+140)*.38 + seconds*(key==='sunset'?7:5.4)) % (right-left+140) - i*18;
                 const y=shift+(key==='alpine'?240:211)+Math.sin(seconds*.37+i*.9)*3 + 7*Math.abs(i-1);
-                if (key === 'bamboo') {
-                    heron(c,x-i*9,y,.9-i*.14,seconds*1.38-i*1.1);
-                    continue;
-                }
                 const size=(i===0?1:.75)*(key==='alpine'?.7:1);
                 const lift=(4+Math.sin(seconds*1.85+i*2)*3.9)*size;
                 c.beginPath(); c.moveTo(x-9*size,y-lift);

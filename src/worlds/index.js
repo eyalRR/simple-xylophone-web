@@ -1,7 +1,7 @@
 import {insectClock} from './director.js';
 import {paintLife} from './valley-life.js';
 import {planeScale} from './valley.js';
-import {W, H, settings, viewport, paintWorldPreview, wildlife} from './artwork.js';
+import {W, H, settings, viewport, paintWorldPreview, wildlife, leadHeron} from './artwork.js';
 
 export function initWorlds(stage) {
     let activeKey = 'bamboo', requestedKey = activeKey;
@@ -23,8 +23,7 @@ export function initWorlds(stage) {
         camera = event.detail;
         paintMotion();
     });
-    function paintMotion() {
-        const ctx = motion.getContext('2d');
+    function flightView() {
         let view = viewport(motion);
         if (landscape?.tagName === 'PICTURE' && matchMedia(narrowView).matches) {
             const ratio = Math.max(motion.width / 640, motion.height / 1160);
@@ -32,6 +31,19 @@ export function initWorlds(stage) {
             const x = (motion.width - W * scale) / 2;
             view = {scale, x, y:(motion.height-H*scale)/2, left:-x/scale, right:(motion.width-x)/scale};
         }
+        const sceneY = y => (y * motion.height / stage.clientHeight - view.y) / view.scale;
+        const band = flightBand && {top: sceneY(flightBand.top), bottom: sceneY(flightBand.bottom)};
+        return {...view, band};
+    }
+    motion.heron = (ahead = 0) => {
+        const {left,right,band,scale,x,y} = flightView();
+        const lead = leadHeron(elapsed+ahead,left,right,band);
+        return {x:(lead.x*scale+x)/motion.width, y:(lead.y*scale+y)/motion.height,
+            unit:scale/motion.width};
+    };
+    function paintMotion() {
+        const ctx = motion.getContext('2d');
+        const view = flightView();
         ctx.clearRect(0, 0, motion.width, motion.height);
         // The same canvas and animation clock carry every discovery through the fold.
         if (activeKey === 'bamboo') {
@@ -51,10 +63,7 @@ export function initWorlds(stage) {
         const scale = view.scale * camera.zoom;
         ctx.setTransform(scale, 0, 0, scale, view.x * camera.zoom + motion.width * camera.x,
             view.y * camera.zoom + motion.height * camera.y);
-        // Convert CSS pixel limits to the landscape painter's coordinates.
-        const sceneY = y => (y * motion.height / stage.clientHeight - view.y) / view.scale;
-        const band = flightBand && {top: sceneY(flightBand.top), bottom: sceneY(flightBand.bottom)};
-        wildlife(ctx,activeKey,elapsed,view.left,view.right,band);
+        wildlife(ctx,activeKey,elapsed,view.left,view.right,view.band);
         ctx.restore();
     }
     function tick(time) {

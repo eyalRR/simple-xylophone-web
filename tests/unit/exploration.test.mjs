@@ -19,10 +19,10 @@ test('successive gestures keep the point under the moving midpoint', () => {
 test('valley pan and zoom stay bounded at each corner', () => {
     for (const x of [0, 1]) for (const y of [0, 1]) {
         const edge = {x, y};
-        const close = reframe(initial, 10, edge);
-        assert.equal(close.zoom, 5);
+        const close = reframe(initial, 30, edge);
+        assert.equal(close.zoom, 25);
         const pan = reframe(close, 1, edge, {x: 10*x-5, y: 10*y-5});
-        for (const axis of ['x','y']) assert(pan[axis] >= -4 && pan[axis] <= 0);
+        for (const axis of ['x','y']) assert(pan[axis] >= 1-pan.zoom && pan[axis] <= 0);
         assert.deepEqual(reframe(pan, .01), initial);
     }
 });

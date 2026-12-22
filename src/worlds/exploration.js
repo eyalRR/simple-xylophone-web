@@ -1,15 +1,13 @@
-import {itinerary, journey} from './director.js';
+import {createDirector, journey} from './director.js';
 import {cameraControl} from './camera-control.js';
 
 // Normalized screen coordinates, with the origin at the upper left.
 const overview = {zoom: 1, x: 0, y: 0};
 const center = {x: .5, y: .5};
-const maxZoom = 5;
+const maxZoom = 25;
 
 export function reframe(view, factor, from = center, to = from) {
-    // A gesture can take over a close-up without snapping back to 5x.
-    const limit = view.zoom > maxZoom ? 11 : maxZoom;
-    const zoom = Math.min(limit, Math.max(1, view.zoom * factor));
+    const zoom = Math.min(maxZoom, Math.max(1, view.zoom * factor));
     if (zoom <= 1.000001) return overview;
     const ratio = zoom / view.zoom;
     function move(axis) {
@@ -32,7 +30,7 @@ export function initExploration(root, step, show) {
 
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let enabled = true, wake, animation;
-    const recent = [];
+    let director = createDirector();
     const preference = 'bamboo.autoCamera';
     try { enabled = localStorage.getItem(preference) !== 'off'; } catch {}
     const button = cameraControl(root, () => {
@@ -59,14 +57,14 @@ export function initExploration(root, step, show) {
 
     function start() {
         const aspect = root.clientWidth / root.clientHeight;
-        const name = itinerary(aspect, recent);
+        const name = director.choose(aspect, scene.time(), scene.heron, view);
         if (!name && view.zoom === 1) {
-            recent.length = 0;
+            director.complete(null);
             resume();
             return;
         }
         root.classList.add('touring');
-        const shot = journey(view, name, aspect, recent.length ? Math.random()*2-1 : 0);
+        const shot = journey(view, name, aspect, Math.random()*2-1, scene.heron);
         let elapsed = 0, last = performance.now();
         function advance(now) {
             elapsed += Math.min(80, Math.max(0, now-last));
@@ -75,11 +73,10 @@ export function initExploration(root, step, show) {
             view = shot.frame(progress, scene.time());
             reset.hidden = view.zoom === 1;
             scene.draw(view);
-            if (progress < 1) animation = requestAnimationFrame(advance);
+            if (elapsed < 1000*(shot.seconds+shot.track)) animation = requestAnimationFrame(advance);
             else {
-                recent.push(name);
-                if (recent.length > 12) recent.splice(0,3);
-                resume(name === 'lilies' ? 12000 : recent.length === 1 ? 9000 : 8500 + Math.random()*6000);
+                director.complete(name);
+                resume(shot.track ? 200 : name === 'lilies' ? 12000 : 6500 + Math.random()*3500);
             }
         }
         animation = requestAnimationFrame(advance);
@@ -208,7 +205,7 @@ export function initExploration(root, step, show) {
     return function attach(next) {
         stop();
         root.classList.remove('touring');
-        recent.length = 0;
+        director = createDirector();
         clear();
         cancelAnimationFrame(pendingFrame);
         scene?.dispose();

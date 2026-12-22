@@ -207,6 +207,7 @@ export function createValley(root) {
         // Near planes slide away from the optical centre. Their overscan
         // grows with travel, so the original cut edges stay off screen.
         function planeFrame(name) {
+            if (name === 'paper' && zoom > 1) return {x:0,y:0,width:w,height:h};
             const k = planeScale(name, zoom);
             return {x: (lake.x - w / 2) * k + w / 2, y: (lake.y - h / 2) * k + h / 2,
                 width: lake.width * k, height: lake.height * k};
@@ -231,6 +232,7 @@ export function createValley(root) {
     return {
         draw,
         time: wildlife.valleyTime,
+        heron: wildlife.heron,
         dispose() {
             stopWarmup();
             resize.disconnect();
