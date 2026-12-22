@@ -125,10 +125,14 @@ export function journey(from, name, aspect, variation = 0, flight) {
     const panorama = lakePass ? Math.min(1.5, 3.34*aspect) : sharedDepth;
     const bridge = crossing ? Math.min(from.zoom, zoom, panorama) : 1;
     const bend = crossing && !macro ? .021 * variation : 0;
+    const track = flying ? 10 : name === 'swifts' ? 8 : 0;
     function frame(progress, time) {
         if (progress <= 0) return from;
         if (!name && (progress >= 1 || from.zoom === 1)) return overview;
         const u = Math.min(progress, 1);
+        // Let the subject fly on as the camera coasts to a stop over two seconds.
+        const brake = track ? Math.max(0, Math.min(2, (progress-1)*seconds - track + 2)) : 0;
+        const lag = brake*brake/4;
         // Smooth velocity and acceleration at both ends. Ease away from the
         // shore on long traverses, keeping the travel inside the artwork.
         // Bring the lily into view before pushing through the last few metres.
@@ -143,7 +147,7 @@ export function journey(from, name, aspect, variation = 0, flight) {
             // Aim ahead until the flock enters. Follow the leader at full
             // depth with room in front of its bill and for the trailing bird.
             const ahead = 18*(1-u);
-            const bird = flight(ahead);
+            const bird = flight(ahead-lag);
             // Project back from the known arrival, never across a wrap.
             x = bird.x - bird.unit*(21 + 5.4*ahead*ease(u));
             y = bird.y - bird.unit*aspect*2;
@@ -158,8 +162,8 @@ export function journey(from, name, aspect, variation = 0, flight) {
         }
         if (name === 'bank') y -= 8*target.scale;
         if (name === 'swifts') {
-            x += 32*target.scale/aspect*Math.sin(time*.135-.18);
-            y += 6*target.scale*Math.cos(time*.135-.18);
+            x += 32*target.scale/aspect*Math.sin((time-lag)*.135-.18);
+            y += 6*target.scale*Math.cos((time-lag)*.135-.18);
         }
         if (macro) {
             x += (portrait ? 0 : 14) * target.scale / aspect;
@@ -194,5 +198,5 @@ export function journey(from, name, aspect, variation = 0, flight) {
         }
         return {zoom:z, x:offset(startX,x,lakePass ? .112 : bend), y:offset(startY,y,lakePass ? .08 : -.03 + bend)};
     }
-    return {seconds, frame, track: flying ? 10 : name === 'swifts' ? 8 : 0};
+    return {seconds, frame, track};
 }

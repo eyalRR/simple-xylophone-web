@@ -93,7 +93,12 @@ export function createValley(root) {
     const wildlife = stage.lastElementChild;
     const scene = surface(1, 1);
     const detail = surface(1, 1);
-    let refine;
+    let refine, detailWorker, fallback, revision = 0;
+    detail.style.opacity = '0';
+    function reveal() {
+        detail.style.transition = 'opacity .4s ease';
+        detail.style.opacity = '1';
+    }
     const tallLayout = matchMedia('(max-aspect-ratio: 2/3)');
     let renderer, layers, tall;
     let view = {zoom: 1, x: 0, y: 0};
@@ -139,6 +144,13 @@ export function createValley(root) {
             else job();
         });
     }
+    function createWorker() {
+        if (typeof VALLEY_WORKER === 'string') {
+            const url = URL.createObjectURL(new Blob([VALLEY_WORKER], {type:'text/javascript'}));
+            try { return new Worker(url); } finally { URL.revokeObjectURL(url); }
+        }
+        return new Worker('./src/worlds/valley-worker.js', {type:'module'});
+    }
     function warm() {
         if (document.hidden || view.zoom !== 1) return;
         const {width, height, w, h} = dimensions();
@@ -146,20 +158,29 @@ export function createValley(root) {
         tall = tallLayout.matches;
         if (!window.OffscreenCanvas || !window.Worker) return;
         try {
-            if (typeof VALLEY_WORKER === 'string') {
-                const url = URL.createObjectURL(new Blob([VALLEY_WORKER], {type: 'text/javascript'}));
-                try { worker = new Worker(url); } finally { URL.revokeObjectURL(url); }
-            } else {
-                worker = new Worker('./src/worlds/valley-worker.js', {type: 'module'});
-            }
+            worker = createWorker();
         } catch {
             return; // The synchronous path remains available on the first zoom.
         }
         worker.onerror = () => stopWarmup();
         worker.onmessage = ({data}) => {
             if (!worker || view.zoom !== 1) return;
-            worker.terminate();
+            detailWorker = worker;
             worker = null;
+            detailWorker.onmessage = ({data:{id,bitmap}}) => {
+                if (id === revision) {
+                    detail.width = bitmap.width;
+                    detail.height = bitmap.height;
+                    detail.getContext('2d').drawImage(bitmap,0,0);
+                    reveal();
+                }
+                bitmap.close();
+            };
+            detailWorker.onerror = () => {
+                detailWorker.terminate();
+                detailWorker = null;
+                fallback?.();
+            };
             layers = data;
             schedule(() => {
                 renderer = makeRenderer(scene);
@@ -176,9 +197,15 @@ export function createValley(root) {
     }
     schedule(warm);
 
-    function draw(next) {
+    function draw(next, automatic = false) {
         if (view.zoom === 1 && next.zoom === 1) return;
         stopWarmup();
+        revision++;
+        fallback = null;
+        if (detail.style.opacity === '1') {
+            detail.style.transition = automatic ? 'opacity .36s ease' : 'none';
+            detail.style.opacity = '0';
+        }
         view = next;
         clearTimeout(refine);
         if (next.zoom === 1) {
@@ -191,7 +218,6 @@ export function createValley(root) {
             stage.insertBefore(scene, wildlife);
             stage.insertBefore(detail, wildlife);
         }
-        detail.style.display = 'none';
         const {w, h, width, height} = dimensions();
         if (!w || !h) return;
         prepare(width, height, w, h);
@@ -216,12 +242,16 @@ export function createValley(root) {
         // Keep the lightweight planes responsive while pinching. Replay the
         // vector paths into a viewport-sized crop once movement settles.
         refine = setTimeout(() => {
-            if (detail.width !== w) detail.width = w;
-            if (detail.height !== h) detail.height = h;
-            paintWorldPreview(detail, 'bamboo', () => detail, {
-                source: {width, height}, frame: planeFrame,
-            });
-            detail.style.display = 'block';
+            const source = {width, height};
+            fallback = () => {
+                detail.width = w;
+                detail.height = h;
+                paintWorldPreview(detail,'bamboo',() => detail,{source,frame:planeFrame});
+                reveal();
+            };
+            if (!detailWorker) return fallback();
+            const frames = Object.fromEntries(Object.keys(depth).map(key => [key,planeFrame(key)]));
+            detailWorker.postMessage({width:w,height:h,id:revision,frames,source});
         }, 100);
     }
     const refresh = () => draw(view);
@@ -235,6 +265,7 @@ export function createValley(root) {
         heron: wildlife.heron,
         dispose() {
             stopWarmup();
+            detailWorker?.terminate();
             resize.disconnect();
             document.removeEventListener('visibilitychange', refresh);
             scene.removeEventListener('webglcontextrestored', refresh);

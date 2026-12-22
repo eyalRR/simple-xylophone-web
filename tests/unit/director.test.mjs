@@ -55,6 +55,14 @@ test('follow the entire flock and skip a flight about to leave or wrap', () => {
             assert(lead + 17*unit*v.zoom < 1);
             assert(lead - 67*unit*v.zoom > 0);
         }
+        const step = time => {
+            now = time;
+            return shot.frame(now/shot.seconds,now).x;
+        };
+        const cruise = Math.abs(step(25.9)-step(26));
+        const braking = Math.abs(step(26.9)-step(27));
+        const stop = Math.abs(step(27.9)-step(28));
+        assert(cruise > braking && braking > stop && stop < .04*cruise);
         const wrap = t => ({x: t>23 ? .1 : .86, y:.25,unit});
         assert.notEqual(director.choose(aspect, 0, wrap, home), 'herons');
     }

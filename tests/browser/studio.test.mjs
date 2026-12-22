@@ -836,8 +836,14 @@ test('automatic valley camera yields to touch, respects reduced motion and remem
         assert.equal(await camera.getAttribute('aria-pressed'), 'false');
         await page.keyboard.press('+');
         await page.waitForFunction(z => views.at(-1).zoom > z, zoom);
+        await page.waitForFunction(() => {
+            const detail = document.querySelector('#world-stage canvas:nth-last-child(2)');
+            return detail?.width > 1 && detail.style.opacity === '1' && getComputedStyle(detail).opacity === '1';
+        });
         await page.keyboard.press('Home');
         await page.waitForFunction(() => views.at(-1).zoom === 1);
+        await page.waitForTimeout(500);
+        assert.equal(await page.locator('#world-stage canvas[style*="opacity: 1"]').count(), 0);
         await page.emulateMedia({reducedMotion:'reduce'});
         await camera.waitFor({state:'hidden'});
         await page.emulateMedia({reducedMotion:'no-preference'});

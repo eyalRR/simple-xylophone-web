@@ -72,7 +72,7 @@ export function initExploration(root, step, show) {
             const progress = elapsed / (1000 * shot.seconds);
             view = shot.frame(progress, scene.time());
             reset.hidden = view.zoom === 1;
-            scene.draw(view);
+            scene.draw(view, true);
             if (elapsed < 1000*(shot.seconds+shot.track)) animation = requestAnimationFrame(advance);
             else {
                 director.complete(name);
