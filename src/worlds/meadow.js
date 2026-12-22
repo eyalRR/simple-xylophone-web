@@ -4,18 +4,29 @@ const {sin, cos, PI} = Math;
 const pelt = new Path2D('M-5 -4 C-3 -5.4 .6 -7.8 3.6 -6.3 Q6.5 -5.2 6.1 -2.3 L6.3 -2.5 Q6 -1 4 -.7 Q2 -.2 1 -.7 C-2 -.3 -4 -.9 -5 -4');
 const muzzle = new Path2D('M-9 -2 Q-8 -2.7 -7.5 -3.6 C-6 -6.6 -2 -6.4 -2 -3 Q-2.1 -.9 -5 -1.2 L-4.8 -1 Q-8 -.9 -9 -2');
 const ear = new Path2D('M-.35 .1 C-2.1 -.9 -2 -3.6 .27 -3.42 C2.3 -3.2 1.65 -.8 -.35 .1');
-const tail = new Path2D('M4 -2 C7 .7 10 -1 12 -1.5 C14 -2.5 15 -3.6 12.6 -3.4');
+const tail = new Path2D('M4 -2.2 C7 .23 9 -1.05 11 -1.7 C13 -2.5 14 -3.72 11.56 -3.65 C13.84 -4 13.5 -2.4 11 -1.34 C9 -.58 7 1 4 -1.64Z');
+const innerEar = new Path2D('M-.35 -.27 C-.66 -.67 -1.8 -2.65 -.54 -3.08 C1.1 -3.58 1.49 -1.62 .17 -1.04 Q-.52 -.85 -.35 -.27');
+const haunch = new Path2D('M1.9 -.7 Q-.25 -2.53 1.72 -3.85 Q4.8 -4.9 5.38 -2.5 Q5.24 -1 1.9 -.7');
+const snout = new Path2D('M-9.2 -2.16 Q-8.9 -2.46 -8.43 -2.18 Q-8.62 -1.66 -9.02 -1.84Z');
 
 // Stable, broken dry-brush marks. Each layer is a single stroke operation.
 function fur(x0, width, count) {
     const paths = [new Path2D(), new Path2D(), new Path2D()];
+    // Seeded clumps turn down around the flank, shorter toward the muzzle.
+    let seed = 89111 + count;
+    const random = () => (seed = Math.imul(seed,1664525)+1013904223 >>> 0)/4294967296;
     for (let i = 0; i < count; i++) {
-        const x = x0 + width * ((i * .61803399) % 1);
-        const y = -3.6 + sin(i * 9.12) * 3.3;
-        const lift = .16 * x + .21 * cos(i * 11);
-        const path = paths[i % 3];
-        path.moveTo(x,y);
-        path.quadraticCurveTo(x + .29, y - .16, x + .69 + .19 * sin(i), y + lift * .6);
+        const root = x0 + width * random();
+        const height = -6.7 + 6.2 * random();
+        const angle = root*.122 + .13 * sin(height*2) + .34 * (random()-.5);
+        for (let j=0; j<3; j++) {
+            const x = root + random()*.23, y = height + random()*.24;
+            const length = (.26+.67*random())*(root < -5 ? .64 : 1);
+            const path = paths[(i+j%2)%3];
+            path.moveTo(x,y);
+            path.quadraticCurveTo(x + length*.51, y + length*(angle*.33-.16),
+                x + length, y + length*(angle + .26*(random()-.5)));
+        }
     }
     return paths;
 }
@@ -32,10 +43,10 @@ function coat(ctx, shape, hairs) {
     ctx.fillStyle = pigment;
     ctx.fill(shape);
     ctx.clip(shape);
-    const shades = ['#f6d5958d','#6e523a6a','#f9e6b556'];
+    const shades = ['#f6d59591','#5a3c3068','#f9e6b565'];
     hairs.forEach((path,i) => {
         ctx.strokeStyle = shades[i];
-        ctx.lineWidth = .064 + .025*i;
+        ctx.lineWidth = .032 + .014*i;
         ctx.stroke(path);
     });
     ctx.restore();
@@ -47,10 +58,16 @@ function fieldMouse(ctx, t) {
     ctx.scale(1.23, 1.23);
     wash(ctx, '#465d485e', -.6, -.2, 7.8, .91);
     wash(ctx, '#37493974', -.4, -.31, 5.3, .5);
-    ctx.lineWidth = .39;
-    ctx.strokeStyle = '#87674e';
-    ctx.stroke(tail);
-    brush(ctx, '#deb48d', .15, 8, -.54, 10, -.91, 12, -1.65);
+    ctx.fillStyle = '#87674e';
+    ctx.fill(tail);
+    ctx.save();
+    ctx.clip(tail);
+    for (let i=0; i<12; i++) {
+        const x=8+.34*i, y=-.41-.14*(x-8)-.026*(x-8)**2;
+        brush(ctx, '#e3bb9280',.062,x,y-.26,x+.15,y-.21,x+.12,y+.04);
+    }
+    brush(ctx, '#deb48d', .15, 8, -.66, 10, -1.04, 12, -2.06);
+    ctx.restore();
 
     for (const x of [-4.5, -.3, 2.2]) {
         brush(ctx, '#8a664e', .5, x + .74, -1.83, x + .62, -.2, x - .54, -.22);
@@ -63,7 +80,12 @@ function fieldMouse(ctx, t) {
     ctx.scale(1, 1 + .018 * sin(t * 3.3));
     coat(ctx,pelt,backFur);
     brush(ctx, '#ffe2a584', .18, -.6, -6.1, 2.9, -7.56, 4.94, -5.21);
-    brush(ctx, '#63452f7c', .26, 1.9, -.72, -.38, -4, 3.66, -4.04);
+    const flank = ctx.createRadialGradient(3,-2.4,.28,3,-2.4,2.6);
+    flank.addColorStop(0,'#f2d09573');
+    flank.addColorStop(1,'#68473552');
+    ctx.fillStyle = flank;
+    ctx.fill(haunch);
+    brush(ctx, '#63452f7c', .14, 1.9, -.72, -.38, -4, 3.66, -4.04);
     brush(ctx, '#f1ce8f85', .15, 1.8, -1.7, 1.2, -3.6, 3.1, -3.86);
     brush(ctx, '#9b7957', .53, -2.65, -2.3, -2.8, -1.3, -3.85, -.45);
     ctx.restore();
@@ -81,7 +103,16 @@ function fieldMouse(ctx, t) {
     ctx.rotate(.28 - .34 * (.5 + .5*cos(t*1.55)) ** 34);
     ctx.fillStyle = '#7c624d';
     ctx.fill(ear);
-    wash(ctx, '#cf9c79', -.22, -1.94, 1.09, 1.21, -.13);
+    const blush = ctx.createLinearGradient(-.83,-3.1,.52,-.6);
+    blush.addColorStop(0,'#f1c498');
+    blush.addColorStop(.57,'#c88d70');
+    blush.addColorStop(1,'#835540');
+    ctx.fillStyle = blush;
+    ctx.fill(innerEar);
+    for(let i=0;i<8;i++) {
+        const x = -.34 + .15*i;
+        brush(ctx,'#9e5c4c64',.046,.02,-1.24,x,-2.23,x-.44,-2.95+.23*sin(i*1.7));
+    }
     wash(ctx, '#975f49ad', .04, -1.61, .76, .82);
     brush(ctx, glint, .13, -1.4, -2.5, -.62, -3.92, .82, -3.14);
     brush(ctx, '#ffc495a6', .24, -.04, -.55, -.67, -1.6, .41, -2.09);
@@ -97,12 +128,29 @@ function fieldMouse(ctx, t) {
     wash(ctx, glint, .24, .23, .11, .09);
     ctx.restore();
     const sniff = sin(t*10)*(.03 + .09*listen);
-    wash(ctx, '#59463b', -8.84, -2.05+sniff, .41, .27);
+    brush(ctx,'#795043c0',.085,-8.8,-1.93+sniff,-8.47,-1.41,-7.95,-1.74);
+    ctx.save();
+    ctx.translate(0,sniff);
+    ctx.fillStyle = '#67493d';
+    ctx.fill(snout);
+    wash(ctx,'#362f29',-8.82,-2.06,.11,.063,-.33);
+    ctx.restore();
     wash(ctx, '#e8c29f', -8.94, -2.13+sniff, .14, .075);
     for (let i = -2; i <= 2; i++) {
-        brush(ctx, '#f9e8c8c2', .061, -7.48, -2 + i*.094, -9.4, -2.61 + i*.28, -11.34+.25*i*i, -2+i*.84+sniff);
+        brush(ctx, '#f9e8c8c2', .061, -7.48, -2 + i*.094, -9.4, -2.61 + i*.28, -11.34+.25*i*i, -2+i*.84+sniff+.21*sin(i+3*t));
     }
     ctx.restore();
+}
+
+// Two uneven margins meet at one point, in the same breeze as the seed head.
+function blade(ctx,x,y,lean,h,width,pigment) {
+    const mid = x+lean*.21;
+    ctx.fillStyle = pigment;
+    ctx.beginPath();
+    ctx.moveTo(x-width*.38,y);
+    ctx.quadraticCurveTo(mid-width*.79,y-h*.96,x+lean,y-h);
+    ctx.quadraticCurveTo(mid+width*.58,y-h*.79,x+width*.38,y);
+    ctx.fill();
 }
 
 export function meadow(ctx, t) {
@@ -123,18 +171,21 @@ export function meadow(ctx, t) {
         const y = 13 * cos(i * 3.7) + 3 - .14 * x + 6 * sin(.1 * x);
         const lean = 4 * cos(i * 4.2) + .56 * sin(t * .75 + x * .08);
         const h = 2 + 5 * (.5 + .5 * sin(i * 11));
-        brush(ctx, i % 4 ? '#58765069' : '#e6d29eac', .42, x, y, x + lean * .27, y - 4, x + lean, y - h);
+        blade(ctx,x,y,lean,h,.57+.23*sin(i*4.6),i%4 ? '#5876507c' : '#dfce93ad');
+        if(i%3) blade(ctx,x+.3,y+.16,-lean*.58,h*(.68+.21*sin(i)),.41,'#57774d61');
     }
     for (let i = 0; i < 33; ++i) {
         const x = 58 * cos(i * 16.4) + 18 * sin(i * 6);
         const y = 15 * sin(i * 3.82) - .17 * x + 6 * sin(.1 * x);
         const h = 3 + 13 * (.5 + .5 * cos(i * 3));
         const bend = 3 * sin(i * 11) + .85 * sin(t * .8 + x * .05);
-        brush(ctx, '#5b775aab', .48, x, y, x, y - h * .75, x + bend, y - h);
+        blade(ctx,x,y,bend,h,.48,'#5b775aab');
+        if(i%3===0 || i%5===1)
+            brush(ctx, '#556c4ed0', .14, x,y,x+bend*.21,y-h*.87,x+bend,y-h);
         const side = sin(i * 7.5);
-        wash(ctx, '#6d8969b8', x + 1.4 * side, y - 2.5, .43 + .24 * cos(i), 1.6 + .85 * side, .68 * side);
+        blade(ctx,x,y-.44,2.73*side,3.8+.85*side,.84+.23*cos(i),'#6d8969b8');
         brush(ctx, '#b8bc8287', .21, x, y - 1, x + side, y - 3, x + 2.7 * side, y - 4);
-        if (i % 5 === 1) {
+        if (i % 5 === 1 && i % 3 && h > 6) {
             for (let k = 0; k < 5; k++) {
                 wash(ctx, k % 2 ? '#d1b47f' : '#dfcf9b', x + bend + .55 * sin(4 * k),
                     y - h + k * .95, .58, 1.18, .53 * sin(4 * k));
@@ -143,9 +194,28 @@ export function meadow(ctx, t) {
         if (i % 3) continue;
         for (let j = 0; j < 5; j++) {
             const a = 2 * PI * j / 5 + i + .17 * sin(i + j);
-            wash(ctx, '#eee3bade', x + bend + sin(a), y - h + cos(a) * (.7 + .3 * sin(i)), .58, .86 + .31 * cos(i + j), -a);
+            const u=x+bend+sin(a), v=y-h+cos(a)*(.7+.3*sin(i));
+            wash(ctx, j%2 ? '#eee3bade' : '#fae9bcdd',u,v,.58,.86+.31*cos(i+j),-a);
+            brush(ctx,'#b49464a0',.06,x+bend,y-h,u+.16,v,u+.57*sin(a),v+.57*cos(a));
         }
         wash(ctx, '#bb925d', x + bend, y - h, .62, .57);
+        for(let j=0;j<7;j++) wash(ctx,j%2?'#ead185':'#946f47b0',
+            x+bend+.44*cos(j*2.7),y-h+.34*sin(j*2.7),.12,.14);
+    }
+    // Irregular islands of clover with the shaded undersides nearest the soil.
+    for (const [x,y] of [[-15,5],[-3,13],[7,9],[10,11],[29,6],[32,7],[34,10],[13,18],[4,-4],[49,-8]]) {
+        wash(ctx,'#48654425',x,y,2.7,.66,-.19);
+        for (let j=0; j<3+1.6*sin(x); j++) {
+            const u = x+1.8*sin(j*5+x)+.18*sin(t*.65+y);
+            const v = y-1.7-1.2*cos(j*4+y);
+            brush(ctx,'#56724c93',.105,x,y,x+.11,v+.42,u,v);
+            for (let k=-1; k<=1; k++) {
+                const angle = k*1.3+.4*sin(x+j);
+                const a = u+.46*sin(angle), b = v-.5*cos(angle);
+                wash(ctx,k ? '#65814eb3':'#84964be0',a,b,.4,.62,angle);
+                brush(ctx,'#dbce8a84',.069,u,v,a,b,a+.14*sin(angle),b-.23*cos(angle));
+            }
+        }
     }
     fieldMouse(ctx, t);
     for (let i = 0; i < 34; i++) {
