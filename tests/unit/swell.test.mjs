@@ -4,10 +4,11 @@ import {createBridge, FLOAT} from '../../src/instrument/bridge.js';
 import {layPath} from '../../src/instrument/path.js';
 import {NOTES as notes} from '../../src/instrument/notes.js';
 import {SWELL, swellSource, swellUnder} from '../../src/worlds/swell.js';
+import {screenAt} from '../../src/worlds/framing.js';
 import {fragment} from '../../src/worlds/water-shader.js';
 
-const spots = layPath({width: 412, height: 672, horizon: .23}, {floor: .96});
-const height = SWELL.reduce((sum, [part]) => sum + part, 0);
+const view = {width: 412, height: 672, horizon: .23};
+const spots = layPath(view, {floor: .96});
 const run = (float, seconds, each, start = 0) => {
     const bridge = createBridge(notes, float);
     for (let i = 0; i <= seconds * 30; i++) {
@@ -38,16 +39,32 @@ test('a plank feels the mean height and slope of the water under it', () => {
     assert(Math.abs(felt.tilt - slope / spread) < 1e-4);
 });
 
-test('the bridge moves less than the water, by one number', () => {
+test('one number sets the size of the motion', () => {
     const reach = sway => {
         let most = 0;
-        run({...FLOAT, sway}, 120, planks => { for (const {heave} of planks) most = Math.max(most, Math.abs(heave)); });
+        run({...FLOAT, sway}, 60, planks => { for (const {heave} of planks) most = Math.max(most, Math.abs(heave)); });
         return most;
     };
     const full = reach(1);
-    assert(full > .002 && full < height);
     assert(Math.abs(reach(.5) - full / 2) < full * .01);
     assert.equal(reach(0), 0);
+});
+
+test('a wave travels along the whole bridge, seen but low, and neighbours stay together', () => {
+    const naturals = notes.map((note, index) => ({note, index})).filter(({note}) => !note.isSharp);
+    const y = naturals.map(() => []);
+    run(FLOAT, 60, planks => naturals.forEach(({index}, i) => {
+        y[i].push(screenAt(spots[index].x, planks[index].heave, spots[index].z, view).y);
+    }));
+    const step = i => Math.abs(y[Math.min(i + 1, 14)][0] - y[Math.max(i - 1, 0)][0]) / (Math.min(i + 1, 14) - Math.max(i - 1, 0));
+    naturals.forEach(({note}, i) => {
+        const range = Math.max(...y[i]) - Math.min(...y[i]);
+        assert(range > step(i) * .04 && range < step(i) * .2, `${note.id} moves ${range} of ${step(i)}`);
+        if (i) {
+            const gaps = y[i].map((value, frame) => y[i - 1][frame] - value);
+            assert(Math.max(...gaps) - Math.min(...gaps) < step(i) * .14, note.id + ' parts from its neighbour');
+        }
+    });
 });
 
 test('a struck plank dips, pulls its neighbours along, and settles without a swing', () => {

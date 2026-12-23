@@ -655,7 +655,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
             group.rotation.set(0, Math.atan2(spot.along.x, spot.along.z), 0);
             // Turn over the bar's own length without shearing its scaled body.
             group.rotateX(-heel);
-            group.rotateZ(roll * Math.PI * bar.side);
+            group.rotateZ(roll * Math.PI * bar.side + bridge.planks[index].pitch * afloat);
             const low = tall / (tall + draft);
             for (const {pin, grom} of bar.pins) {
                 pin.rotation.y = release * Math.PI / 2;
