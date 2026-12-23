@@ -8,21 +8,21 @@ const mix = (a, b, t) => a + (b - a) * t;
 export const LEVEL = .15;
 const REACH = 13;
 
-// Keeps the lowest corner of the nearest bars inside the screen.
+// Keeps the nearest bars inside the screen, down to the water their sides stand in.
 export function layPath(view, {top = .335, floor = .985} = {}) {
     let bottom = floor - .05, bars;
     for (let i = 0; i < 4; i++) {
         bars = arrange(view, top, bottom);
-        const lowest = Math.max(...bars.flatMap(bar => corners(bar, view)).map(corner => corner.y));
+        const lowest = Math.max(...bars.flatMap(bar => corners(bar, view, 0)).map(corner => corner.y));
         bottom += floor - lowest / view.height;
     }
     return bars;
 }
 
-export function corners(bar, view) {
+export function corners(bar, view, level = LEVEL) {
     const {along: {x, z}, length, width} = bar;
     return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => screenAt(
-        bar.x + (x * a * length - z * b * width) / 2, LEVEL,
+        bar.x + (x * a * length - z * b * width) / 2, level,
         bar.z + (z * a * length + x * b * width) / 2, view));
 }
 
@@ -54,7 +54,7 @@ function arrange(view, top, bottom) {
         let slant = turn + facing(x, y, view);
         // The room between two neighbours, measured across the bar.
         const step = Math.hypot(after.x - before.x, after.y - before.y) * Math.cos(heading - slant);
-        let length = natural, thickness = step * .84;
+        let length = natural, thickness = step * .82;
         if (note.isSharp) {
             length = natural * .54;
             thickness = step * .78;

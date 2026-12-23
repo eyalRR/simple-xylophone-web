@@ -204,11 +204,11 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
                 .map(({top}) => top);
             path = layPath(pathView, {
                 top: Math.max(.335, (chrome + 26) / height),
-                floor: (Math.min(box.bottom, ...dock) - 12) / height,
+                floor: (Math.min(box.bottom, ...dock) - 18) / height,
             });
             restHorizon = pathView.horizon;
         } else if (!path.length || path.width !== width || path.height !== height) {
-            path = layPath({width, height, horizon: restHorizon ?? .23}, {floor: (box.bottom - 12) / height});
+            path = layPath({width, height, horizon: restHorizon ?? .23}, {floor: (box.bottom - 18) / height});
         }
         Object.assign(path, {width, height});
         camera = pathCamera;

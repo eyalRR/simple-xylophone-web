@@ -4,7 +4,10 @@ import {corners, layPath, LEVEL, pickPath} from '../../src/instrument/path.js';
 import {framing, screenAt, waterlineOf} from '../../src/worlds/framing.js';
 import {NOTES} from '../../src/instrument/notes.js';
 
-const screens = [[320, 568], [360, 640], [390, 844], [412, 915], [768, 1024], [820, 1180]];
+// The room a page gets on phones and tablets, with a browser's bars shown and hidden.
+const screens = [[320, 454], [320, 568], [344, 740], [360, 520], [360, 640], [360, 800], [375, 553], [375, 667],
+    [390, 664], [390, 844], [393, 727], [412, 672], [412, 732], [412, 915], [430, 739], [430, 932], [480, 1040],
+    [600, 960], [768, 1024], [820, 1180]];
 const keys = ['bamboo', 'sunset', 'alpine', 'sakura'];
 
 function laid(width, height, key, floor) {
@@ -21,6 +24,9 @@ test('all 25 bars of the path fit the screen, below the horizon', () => {
         for (const bar of bars) for (const {x, y} of corners(bar, view)) {
             assert(x >= 0 && x <= width, bar.note.id + ' at ' + width);
             assert(y > line && y <= height * .986, bar.note.id + ' at ' + width + ' x ' + height);
+        }
+        for (const bar of bars) for (const {x, y} of corners(bar, view, 0)) {
+            assert(x >= 0 && x <= width && y <= height * .9851, bar.note.id + ' is cut at ' + width + ' x ' + height);
         }
     }
 });
@@ -64,7 +70,7 @@ test('no bar lies over another, and far bars are not skewed', () => {
         const shapes = bars.map(bar => corners(bar, view));
         shapes.forEach((shape, i) => {
             for (let j = i + 1; j < 25; j++) {
-                assert(apart(shape, shapes[j]), `${NOTES[i].id} over ${NOTES[j].id} at ${width}`);
+                assert(apart(shape, shapes[j]), `${NOTES[i].id} over ${NOTES[j].id} at ${width} x ${height}`);
             }
             if (NOTES[i].posIndex < 7) return;
             // A bar may taper into the distance, but its two ends lean by the same amount.
