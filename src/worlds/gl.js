@@ -1,8 +1,10 @@
 // The steps every full-screen shader here needs.
 
 // Smooth noise. The hash works on whole numbers, because each phone rounds fractions in its own
-// way, and a rounding error here shows as steps and squares on the water.
+// way, and a rounding error here shows as steps and squares on the water. A phone keeps only 16
+// bits of a whole number unless it is told otherwise, and then every value comes out the same.
 export const NOISE = `
+precision highp int;
 float hash(ivec2 p) {
     uvec2 q = uvec2(p) * uvec2(1597334673u, 3812015801u);
     uint n = (q.x ^ q.y) * 1597334673u;
