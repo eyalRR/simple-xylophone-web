@@ -4,6 +4,7 @@ import {createFrame} from './frame.js';
 import {createMobileFramer, MIN_KEY_WIDTH} from './mobile-framing.js';
 import {NOTES} from './notes.js';
 import {createBridge} from './bridge.js';
+import {createImmersion} from './immersion.js';
 import {createLinks} from './links.js';
 import {layPath, LEVEL, pickPath} from './path.js';
 import {EYE, FOCAL, screenAt} from '../worlds/framing.js';
@@ -35,7 +36,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
     let path = null, pathView, waiting = false;
     const pathCamera = new THREE.PerspectiveCamera(2 * Math.atan(.5 / FOCAL) * 180 / Math.PI, 1, .1, 120);
     pathCamera.position.set(...EYE);
-    const surface = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const immersion = createImmersion(THREE);
     const stillness = matchMedia('(prefers-reduced-motion: reduce)');
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputEncoding = THREE.sRGBEncoding;
@@ -188,7 +189,8 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
             path = turned ? [] : null;
             for (const rack of racks) rack.show(!turned);
             links.mesh.visible = turned;
-            renderer.clippingPlanes = turned ? [surface] : [];
+            immersion.float(wetted, turned);
+            if (!turned) immersion.update(0, 0);
             refreshBarMaterials(...finish);
             if (!turned) {
                 water?.carry(null);
@@ -365,6 +367,8 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
     });
 
     const links = createLinks(THREE, bars);
+    const wetted = [rubberMat, links.mesh.material, ...bars.flatMap(bar => [bar.sideMat, bar.topMat, bar.metal])];
+    wetted.forEach(immersion.wet);
     const bridge = createBridge(bars.map(({note}) => note));
     scene.add(links.mesh);
 
@@ -626,11 +630,12 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
 
     // The path answers the fold's own timeline. Every bar is released, lifted and turned exactly
     // as in the case, and then goes under the water, from the centre outwards.
-    const raft = {places: new Float32Array(100), sizes: new Float32Array(75)};
+    const raft = {places: new Float32Array(100), sizes: new Float32Array(75), tops: new Float32Array(100)};
     const immersed = new Float32Array(25);
     function applyPath() {
         // The bars let go of the water as the fold releases them.
         const afloat = stillness.matches ? 0 : 1 - ease(foldTime, 0, .6);
+        immersion.update(1, water.clock());
         if (afloat && path.length) bridge.float(path, water.clock());
         bars.forEach((bar, index) => {
             const {note, group} = bar, spot = path[index];
@@ -646,9 +651,9 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
             const tall = .42 * (1 + .035 * (EYE[2] - spot.z));
             const heave = bridge.planks[index].heave * afloat;
             const heel = Math.atan(bridge.planks[index].tilt) * afloat;
-            // Afloat, a bar reaches below the surface, so no wave lifts it clear of the water.
-            const draft = .34 * afloat;
-            const y = tall * (.12 + .3 * release * .2 + 1.05 * lift * (1 - sink) + bar.yOffset * .55) + heave - draft * .119 -
+            // Afloat, most of a bar is under the surface, as heavy wood lies in water.
+            const draft = .5 * afloat, sunk = .115 * tall * afloat;
+            const y = tall * (.12 + .3 * release * .2 + 1.05 * lift * (1 - sink) + bar.yOffset * .55) + heave - draft * .119 - sunk -
                 sink * (tall * .3 + spot.width);
             group.position.set(spot.x, y, spot.z);
             group.scale.set(wide, tall + draft, round);
@@ -673,6 +678,8 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
             }
             raft.places.set([spot.x, spot.z, spot.along.x, spot.along.z], index * 4);
             raft.sizes.set([spot.length / 2, spot.width / 2, (1 - sink) * (1 - .55 * lift)], index * 3);
+            const {r, g, b} = bar.sideMat.color;
+            raft.tops.set([r * .34, g * .34, b * .34, Math.max(0, y + .119 * (tall + draft))], index * 4);
             // Each bar leaves a ring where it breaks the surface.
             if (Math.abs(sink - immersed[index]) < .5 && (sink > .35) !== (immersed[index] > .35)) {
                 const at = screenAt(spot.x, 0, spot.z, pathView);

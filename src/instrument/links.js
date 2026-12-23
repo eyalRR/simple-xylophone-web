@@ -18,7 +18,7 @@ export function createLinks(THREE, bars) {
     const lengths = [];
     let count, layout;
     const end = (out, bar, across, along) =>
-        bar.group.localToWorld(out.set(across * bar.barWidth, .05, along * bar.barLength));
+        bar.group.localToWorld(out.set(across * bar.barWidth, .09, along * bar.barLength));
 
     // A rope keeps its length: when its ends come closer it hangs lower, and it never stretches.
     function rope(index, thick) {

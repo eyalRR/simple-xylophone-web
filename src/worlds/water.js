@@ -189,6 +189,7 @@ export function createWater(stage, {tall: isTall, changed, heard = () => null}) 
         if (raft) {
             gl.uniform4fv(at.raft, raft.places);
             gl.uniform3fv(at.raftSize, raft.sizes);
+            gl.uniform4fv(at.raftTop, raft.tops);
         }
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }

@@ -5,7 +5,7 @@ import {EYE, groundAt, screenAt} from '../worlds/framing.js';
 // the light. It is the same instrument turned a quarter: low notes near, high notes far, and
 // the accidentals on the left. Each bar is designed on the screen and then laid on the water.
 const mix = (a, b, t) => a + (b - a) * t;
-export const LEVEL = .15;
+export const LEVEL = .10;
 const REACH = 13;
 
 // Keeps the nearest bars inside the screen, down to the water their sides stand in.
