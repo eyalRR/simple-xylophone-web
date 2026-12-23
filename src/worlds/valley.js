@@ -1,6 +1,7 @@
 import {movingDetail} from './moving-detail.js';
 import {paintWorldPreview} from './artwork.js';
 import {createWorker} from './painter.js';
+import {createShot} from './shot.js';
 
 const depth = {lake: 0, banks: .036, grove: .082, grass: .11, paper: 0};
 export function planeScale(name, zoom) {
@@ -186,6 +187,32 @@ export function createValley(root, world) {
     }
     schedule(warm);
 
+    // How the painting lies under a view. Near planes slide away from the optical centre. Their
+    // overscan grows with travel, so the original cut edges stay off screen.
+    function planesAt({zoom, x, y}, {w, h, width, height}) {
+        const scale = Math.max(w / width, h / height);
+        const lake = {
+            width: width * scale * zoom,
+            height: height * scale * zoom,
+            x: (w - width * scale) * zoom / 2 + x * w,
+            y: (h - height * scale) * zoom / 2 + y * h,
+        };
+        return name => {
+            if (name === 'paper' && zoom > 1) return {x:0,y:0,width:w,height:h};
+            const k = planeScale(name, zoom);
+            return {x: (lake.x - w / 2) * k + w / 2, y: (lake.y - h / 2) * k + h / 2,
+                width: lake.width * k, height: lake.height * k};
+        };
+    }
+
+    // A still picture of any view, painted once and laid over the scene. Null when this browser
+    // cannot paint it aside, or the paper is not ready yet.
+    function shot(view) {
+        const size = dimensions();
+        if (!layers?.paper || workerFailed || !size.w || !size.h || tall !== tallLayout.matches) return null;
+        return createShot({stage, wildlife, world, view, paper: layers.paper, size, planesAt});
+    }
+
     function draw(next, automatic = false) {
         if (view.zoom === 1 && next.zoom === 1) return;
         stopWarmup();
@@ -209,23 +236,9 @@ export function createValley(root, world) {
         const {w, h, width, height} = dimensions();
         if (!w || !h) return;
         prepare(width, height, w, h);
-        const scale = Math.max(w / width, h / height);
-        const {zoom, x, y} = view;
-        const lake = {
-            width: width * scale * zoom,
-            height: height * scale * zoom,
-            x: (w - width * scale) * zoom / 2 + x * w,
-            y: (h - height * scale) * zoom / 2 + y * h,
-        };
+        const {zoom} = view;
+        const planeFrame = planesAt(view, {w, h, width, height});
         wildlife.dispatchEvent(new CustomEvent('valleyview', {detail: view}));
-        // Near planes slide away from the optical centre. Their overscan
-        // grows with travel, so the original cut edges stay off screen.
-        function planeFrame(name) {
-            if (name === 'paper' && zoom > 1) return {x:0,y:0,width:w,height:h};
-            const k = planeScale(name, zoom);
-            return {x: (lake.x - w / 2) * k + w / 2, y: (lake.y - h / 2) * k + h / 2,
-                width: lake.width * k, height: lake.height * k};
-        }
         renderer.paint(Object.entries(layers).map(([name, image]) => ({image, ...planeFrame(name)})));
         // An early pinch may cancel preloading before its worker is ready.
         if (!live && !workerFailed && window.OffscreenCanvas && window.Worker) {
@@ -252,10 +265,13 @@ export function createValley(root, world) {
     scene.addEventListener('webglcontextrestored', refresh);
     return {
         draw,
-        time: wildlife.valleyTime,
+        shot,
         world,
         flight: wildlife.flight,
+        direct: wildlife.direct,
+        listen: view => wildlife.dispatchEvent(new CustomEvent('valleylisten', {detail: view})),
         dispose() {
+            wildlife.direct(null);
             stopWarmup();
             live?.dispose();
             resize.disconnect();

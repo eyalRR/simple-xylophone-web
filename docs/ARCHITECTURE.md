@@ -10,7 +10,7 @@ Simple Xylophone Web runs in the browser. The HTML shell and local assets work f
 | `src/audio` | Owns the Web Audio context, mallet samples, instrument choice, ambience, and output connections. The context starts on user interaction. Playback features use the engine clock and their session's output. |
 | `src/holidays` | Resolves the nearest supported event in Israel from the Jerusalem civil date through two days ahead. The current event determines the available songs. The picker and score scheduler handle countdown, pause, and resume. |
 | `src/recordings` | Captures manual strikes, validates and saves takes, lists recordings, and schedules their replay. |
-| `src/worlds` | Switches prepared landscape images, paints a fallback if a replacement image cannot load, and animates water and wildlife. Motion follows document visibility and the browser's reduced-motion preference. Calm keeps each landscape as quiet as it was painted. Curious mode adds creatures, the exploration camera and the deep-zoom scene. |
+| `src/worlds` | Switches prepared landscape images, paints a fallback if a replacement image cannot load, and animates water and wildlife. Motion follows document visibility and the browser's reduced-motion preference. Calm keeps each landscape as quiet as it was painted. Curious mode adds creatures, the exploration camera, the film and the deep-zoom scene. |
 
 ## Living water
 
@@ -32,7 +32,7 @@ The path has no case, so the bars follow `barPose` from the fold's timeline and 
 
 While playing, `play-life.js` places creatures around the instrument, and `valley-life.js` draws the same ones in the landscape. `framing().lift` moves each between its two places. The egret on the highest bar has its own canvas in `perch.js`, above the instrument and out of reach of touches.
 
-`director.js` lists what each painting has to show, in its wide and tall versions. Travellers such as the boat take their place from the scene's clock. `valley.js` and its worker repaint any landscape at any distance. A repaint for the camera may add finer marks, but never draws from the shared random stream, so the prepared pictures stay the same.
+`film.js` directs the scenes, by the rules in [DIRECTION.md](DIRECTION.md). `director.js` lists what each painting has to show and frames each subject. Travellers such as the boat take their place from the scene's clock. `shot.js` paints a still close-up aside and lays it over the wide view, so nothing travels between them. `exploration.js` runs the film and hands the camera to the player on any touch. Each creature has its own clock in `index.js`, and rests until the film calls it or the player comes closer. `valley.js` and its worker repaint any landscape at any distance. A repaint for the camera may add finer marks, but never draws from the shared random stream, so the prepared pictures stay the same.
 
 ## Audio and transport
 
@@ -44,7 +44,7 @@ Holiday playback and recording share the explicit transport coordinator. Claimin
 
 - `xylophone:take:v1:<id>` stores one JSON object with `id`, `created`, `duration`, and `notes`. Each note is `[elapsedMilliseconds, pitch, recordedInstrument]`. Replay follows the current instrument selection. Keep the key and data format readable across releases.
 - `xylophone:last-holiday-song:<holidayId>` stores the last played song ID to vary future suggestions.
-- `bamboo.curious` remembers the choice between calm (`off`, the default) and curious (`on`). `bamboo.autoCamera` remembers whether the camera moves by itself in curious mode.
+- `bamboo.curious` remembers the choice between calm (`off`, the default) and curious (`on`). Whether the film plays is not stored: it starts on every arrival.
 - A holiday score uses BPM and note tuples `[pitch, startBeat, durationBeats, velocity]`. One beat represents a quarter note. The catalog groups scores by stable holiday ID.
 
 The date lookup and take decoder can be tested directly. The browser suite verifies how the packaged HTML, feature controllers, and audio graph work together.

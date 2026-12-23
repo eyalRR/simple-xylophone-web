@@ -1,6 +1,6 @@
 import {landing} from './landing.js';
 import {meadow} from './meadow.js';
-import {subjects, fishPosition} from './director.js';
+import {subjects, fishPosition, ease} from './director.js';
 
 // All measurements are in the original illustration's space. The same marks
 // are present at every viewing distance, even when they resolve to a single dot.
@@ -28,7 +28,10 @@ const body = new Path2D('M-14 -11 Q-2 -12 2 -16 Q10 -19 9 -13 C7 -7 -2 -6 -9 -10
 const feathers = new Path2D('M-15 -10 C-6 -11 -3 -18 5 -15 Q8 -12 2 -10 L-6 -9 L-4 -10 Z');
 const beak = new Path2D('M7 -24 L17 -21 L7 -22 Z');
 
-function egret(ctx, t) {
+// `act` runs from 0 to 1 while a creature plays its scene. Without it, each keeps its own rhythm.
+const during = (act, from, to) => ease((act - from) / (to - from));
+
+function egret(ctx, t, act) {
     ctx.save();
     ctx.strokeStyle = ink;
     brush(ctx, ink, .85, -2, -10, -2, -4, -3, 0);
@@ -58,7 +61,10 @@ function egret(ctx, t) {
     }
     // The long neck folds at the shoulder when the bird studies the water.
     ctx.translate(6, -13);
-    ctx.rotate(.11 + .44 * Math.pow(.5 + .5 * sin(t * .68), 7));
+    // In its scene it bows once, waits, and looks up again.
+    const bow = act === undefined ? Math.pow(.5 + .5 * sin(t * .68), 7)
+        : during(act, .22, .5) * (1 - during(act, .68, .84));
+    ctx.rotate(.11 + .44 * bow);
     ctx.translate(-6, 13);
     ctx.beginPath();
     ctx.moveTo(6, -13);
@@ -80,10 +86,10 @@ function egret(ctx, t) {
     ctx.restore();
 }
 
-function bank(ctx, t) {
+function bank(ctx, t, _, act) {
     wash(ctx, '#536d5f66', -1, -.4, 10, 1.1);
     brush(ctx, '#374f424d', 1.6, -12, 1, -5, -.3, 5, 0);
-    egret(ctx, t);
+    egret(ctx, t, act);
     for (let i = 0; i < 24; i++) {
         const x = 11 * sin(7.9 * i);
         const y = .8 + sin(i * 3.6);
@@ -107,12 +113,12 @@ function bank(ctx, t) {
 
 const carpBody = new Path2D('M-11 0 C-5 -2 5 -5 9 -1 Q11 1 7 2 Q2 4 -5 1 Z');
 const fin = new Path2D('M3 1 Q1 5 -3 5 L-1 1 Z');
-function carp(ctx, t, phase, color, size) {
+function carp(ctx, t, phase, color, size, swim) {
     // Follow a shallow oval, turning the entire fish along the tangent.
     const angle = t * .19 + phase;
-    const heading = Math.atan2(12 * cos(angle), -43 * sin(angle));
+    const heading = swim?.heading ?? Math.atan2(12 * cos(angle), -43 * sin(angle));
     ctx.save();
-    const {x, y} = fishPosition(t, phase);
+    const {x, y} = swim ?? fishPosition(t, phase);
     ctx.translate(x, y);
     wash(ctx, '#325e5738', -2, 3, 11 * size, 2.6 * size, heading);
     ctx.rotate(heading);
@@ -166,12 +172,19 @@ function carp(ctx, t, phase, color, size) {
     ctx.restore();
 }
 
-function shoal(ctx, t) {
-    carp(ctx, t, .25, '#a77450a3', 1.5);
+// In their scene the fish pass through the frame, one after another.
+function passing(act, lag) {
+    if (act === undefined) return;
+    const x = -185 - lag + 430 * act;
+    return {x, y: 9 * sin(x * .021 + lag), heading: Math.atan(.19 * cos(x * .021 + lag))};
+}
+
+function shoal(ctx, t, _, act) {
+    carp(ctx, t, .25, '#a77450a3', 1.5, passing(act, 0));
     ctx.translate(-7, -10);
-    carp(ctx, t, 1.1, '#426a61a6', 1.02);
+    carp(ctx, t, 1.1, '#426a61a6', 1.02, passing(act, 34));
     ctx.translate(19, 34);
-    carp(ctx, t, -.42, '#906b48a8', .87);
+    carp(ctx, t, -.42, '#906b48a8', .87, passing(act, 52));
     for (let i = 0; i < 22; i++) {
         const x = -12 + 61 * sin(i * 27) + 5 * sin(t + i);
         const y = -12 + 33 * cos(i * 2.14);
@@ -210,12 +223,24 @@ function blossom(ctx, t) {
     ctx.restore();
 }
 
-function damselfly(ctx, t) {
-    const x = 15 + 8 * sin(.68 * t) + 2 * cos(t * 1.7);
-    const y = -14 + 3 * cos(t * 1.3);
+// In its scene the damselfly comes in low, settles on the flower, waits, and leaves.
+const visit = [[0, -125, -34], [.2, -16, -19], [.3, -5, -9.4], [.7, -5, -9.4], [.8, 8, -21], [1, 135, -50]];
+function visiting(act) {
+    const i = Math.max(1, visit.findIndex(([at]) => at >= act));
+    const [from, x0, y0] = visit[i - 1], [to, x1, y1] = visit[i];
+    const k = i === 1 ? sin((act / to) * PI / 2) : i === visit.length - 1 ? 1 - cos((act - from) / (to - from) * PI / 2)
+        : ease((act - from) / (to - from));
+    const rest = during(act, .27, .33) * (1 - during(act, .67, .71));
+    return {x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k, rest};
+}
+
+function damselfly(ctx, t, act) {
+    const guest = act === undefined ? null : visiting(act), rest = guest?.rest ?? 0;
+    const x = guest ? guest.x + (1 - rest) * 1.6 * cos(t * 1.7) : 15 + 8 * sin(.68 * t) + 2 * cos(t * 1.7);
+    const y = guest ? guest.y + (1 - rest) * 1.4 * cos(t * 1.3) : -14 + 3 * cos(t * 1.3);
     wash(ctx, '#32575438', x - 3, -1, 6.1, .79, -.11);
     ctx.translate(x, y);
-    ctx.rotate(-.18 + .15 * sin(t));
+    ctx.rotate(-.18 + .15 * sin(t) * (1 - rest));
     ctx.scale(1.33, 1.33);
     // The hind wings lag the front pair. Foreshortening and sweep rotate
     // around the wing roots while the thorax stays level.
@@ -226,8 +251,10 @@ function damselfly(ctx, t) {
             ctx.save();
             ctx.translate(rear ? .24 : 1.4, 0);
             ctx.scale(1, side);
-            ctx.rotate((rear ? .58 : -.09) + .16 * sin(phase));
-            ctx.scale(1, (.74 + .24 * cos(phase)) * (rear ? 1.1 : 1));
+            // Settled wings only open and close with its breath.
+            const wings = rest ? cos(phase) + (sin(t * .8) - cos(phase)) * rest : cos(phase);
+            ctx.rotate((rear ? .58 : -.09) + .16 * sin(phase) * (1 - rest));
+            ctx.scale(1, (.74 + .24 * wings) * (rear ? 1.1 : 1));
             ctx.fillStyle = rear ? '#f4eec89c' : '#e5efdcb3';
             ctx.fill(wing);
             ctx.strokeStyle = '#ffebbbdd';
@@ -254,7 +281,7 @@ function damselfly(ctx, t) {
     }
 }
 
-function lilies(ctx, t, insectTime) {
+function lilies(ctx, t, insectTime, act) {
     // Low broken rings spread from the stems, independent of the insect clock.
     for (let i = 0; i < 3; i++) {
         const phase = (t / 11 + i / 3) % 1;
@@ -293,10 +320,12 @@ function lilies(ctx, t, insectTime) {
         ctx.restore();
     }
     blossom(ctx, t);
-    damselfly(ctx, insectTime);
+    damselfly(ctx, insectTime, act);
 }
 
-function swifts(ctx, t) {
+function swifts(ctx, t, _, act) {
+    // In their scene they come from one side and leave by the other.
+    if (act !== undefined) ctx.translate(-185 + 370 * act, 14 * sin(act * PI));
     for (let i = 0; i < 2; i++) {
         const flight = t * .135 - i * .36;
         const x = 47 * sin(flight);
@@ -325,7 +354,7 @@ function swifts(ctx, t) {
     }
 }
 
-function shallows(ctx, t) {
+function shallows(ctx, t, _, act) {
     // Broken submerged shadows follow the slope of a small gravel shelf.
     for (let i = 0; i < 42; i++) {
         const x = 48 * sin(7.2 * i) + 12 * cos(i * 13);
@@ -342,7 +371,7 @@ function shallows(ctx, t) {
         brush(ctx, '#e5d9ab77', .44, x - r * .6, y, x, y - r * .6, x + r * .7, y - .4);
     }
     for (let i = 0; i < 7; i++) {
-        const x = 30 * sin(4 * i) + 6 * cos(t * .34 + i);
+        const x = 30 * sin(4 * i) + 6 * cos(t * .34 + i) + (act === undefined ? 0 : -145 + 290 * act);
         const y = -6 + 6 * cos(i * 9) + 1.6 * sin(t * .75 + i);
         brush(ctx, '#476f64a8', .54, x - 4, y + sin(t * 4 + i), x - 1, y, x, y);
         wash(ctx, '#365c534f', x - 1.1, y + 1.6, 2.65, .69);
@@ -369,7 +398,8 @@ const mix = (a, b, t) => a + (b - a) * t;
 
 // `resting` gives a creature's place on the canvas while the instrument is played. With the
 // gaze it moves out to its own place in the painting. The others appear with the banks.
-export function paintLife(ctx, {world, width, height, time, insectTime = time, tall, planes, alpha = 1, shore = 1, lift = 1, resting}) {
+// `time` may give each creature its own clock, and `presence` says who is there to be seen.
+export function paintLife(ctx, {world, width, height, time, insectTime = time, tall, planes, alpha = 1, shore = 1, lift = 1, resting, presence, actor, act}) {
     ctx.save();
     ctx.scale(width / (tall ? 640 : 1680), height / (tall ? 1160 : 984));
     ctx.lineCap = 'round';
@@ -377,7 +407,7 @@ export function paintLife(ctx, {world, width, height, time, insectTime = time, t
         if (!subjects[world][name]) continue;
         let [x, y] = subjects[world][name][Number(tall)], scale = size;
         const rest = lift < 1 && resting?.(name);
-        const opacity = alpha * (rest ? mix(rest.alpha, 1, lift) : shore);
+        const opacity = alpha * (rest ? mix(rest.alpha, 1, lift) : shore) * (presence?.(name) ?? 1);
         if (opacity <= 0) continue;
         ctx.save();
         ctx.globalAlpha = .78 * opacity;
@@ -397,12 +427,13 @@ export function paintLife(ctx, {world, width, height, time, insectTime = time, t
         ctx.translate(x, y);
         ctx.scale(scale, scale);
         const {a,d,e,f} = ctx.getTransform();
-        if (e+105*a >= 0 && e-105*a <= ctx.canvas.width && f+80*d >= 0 && f-80*d <= ctx.canvas.height) {
-            draw(ctx, time, insectTime);
+        const reach = name === actor ? 260 : 105;
+        if (e+reach*a >= 0 && e-reach*a <= ctx.canvas.width && f+80*d >= 0 && f-80*d <= ctx.canvas.height) {
+            draw(ctx, typeof time === 'function' ? time(name) : time, insectTime, name === actor ? act : undefined);
         }
         ctx.restore();
     }
     ctx.restore();
 }
 
-export {brush, wash, glint, ink, carp, egret, lilies};
+export {creatures, brush, wash, glint, ink, carp, egret, lilies};

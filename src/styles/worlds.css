@@ -51,3 +51,6 @@
     #world-stage .living-water.ready { animation: water-arrival .9s ease-out; }
 }
 @keyframes water-arrival { from { filter: opacity(0); } }
+
+/* A close-up lies over the whole scene and dissolves back into it. */
+#world-stage .film-shot { position: absolute; inset: 0; z-index: 3; overflow: hidden; will-change: opacity, transform; }

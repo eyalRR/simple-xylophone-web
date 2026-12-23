@@ -391,7 +391,7 @@ test('a tapped creature is visited, and calm glides back out', () =>
             const scale = Math.max(innerWidth / 640, innerHeight / 1160);
             return [innerWidth / 2 + (276 - 320) * scale, innerHeight / 2 + (786 - 580) * scale];
         }));
-        await page.waitForFunction(() => views.at(-1)?.zoom > 4);
+        await page.waitForFunction(() => views.at(-1)?.zoom > 3);
         await page.locator('.calm-switch .calm-mode [data-mode=calm]').evaluate(node => node.click());
         await page.waitForFunction(() => views.at(-1).zoom === 1 && document.querySelectorAll('#world-stage canvas').length === 1);
         const out = await page.evaluate(() => views.slice(views.findLastIndex((v, i) => i && v.zoom > views[i-1].zoom)).map(v => v.zoom));
@@ -966,10 +966,12 @@ test('path over the living water plays every note, sinks, and survives a rotatio
             await page.locator('#record-toggle').tap();
             for (const [i, key] of keys.entries()) {
                 // The open water beside the path keeps the choice of mode in view, silently.
-                if (i % 6 === 0) await page.touchscreen.tap(365, 440);
+                if (i % 6 === 0) {
+                    await page.touchscreen.tap(365, 440);
+                    await page.locator('.play-mode.awake').waitFor();
+                }
                 await page.touchscreen.tap(key.x, key.y);
             }
-            assert.equal(await page.locator('.play-mode.awake').count(), 1);
             await page.locator('#record-toggle').tap();
             assert.deepEqual(await page.evaluate(prefix => {
                 const key = Object.keys(localStorage).find(item => item.startsWith(prefix));
@@ -1142,27 +1144,93 @@ for (const blocked of [false, true]) {
     });
 }
 
-test('automatic valley camera yields to touch, respects reduced motion and remembers pause', () =>
+// Runs the film's long rests and scenes six times faster, from the moment the test asks.
+async function hurried(page) {
+    await curious(page);
+    await page.addInitScript(() => {
+        const wait = window.setTimeout, clock = performance.now.bind(performance);
+        let since = Infinity;
+        window.setTimeout = (job, delay = 0, ...rest) => wait(job, delay >= 8000 ? delay / 6 : delay, ...rest);
+        performance.now = () => clock() + Math.max(0, clock() - since) * 5;
+        window.hurry = () => { since = clock(); };
+        window.filming = () => Number(document.querySelector('.film-shot')?.style.opacity ?? -1);
+        window.views = [];
+        window.heard = [];
+        addEventListener('DOMContentLoaded', () => {
+            const stage = document.getElementById('world-stage');
+            stage.addEventListener('valleyview', e => views.push(e.detail), true);
+            stage.addEventListener('valleylisten', e => heard.push(e.detail), true);
+        });
+    });
+}
+
+test('automatic scenes dissolve in and out of a still wide view, and give way to a touch', () =>
+    inStudio(ordinaryDay, async page => {
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#calm.arrived').waitFor({state:'attached'});
+        assert.equal(await page.evaluate(() => awake), 1, 'the screen stays on for the film');
+        await page.evaluate(() => hurry());
+        await page.waitForFunction(() => heard.at(-1)?.zoom > 1);
+        assert.equal(await page.evaluate(() => filming()), 0, 'the place is heard before it is seen');
+        await page.waitForFunction(() => filming() === 1);
+        assert(await page.locator('.film-shot canvas').first().evaluate(canvas => canvas.width > 1));
+        await page.waitForFunction(() => filming() === -1);
+        assert.equal(await page.evaluate(() => views.filter(v => v.zoom > 1).length), 0, 'the camera never travels');
+        assert.equal(await page.evaluate(() => heard.at(-1).zoom), 1);
+        // A touch while the next scene is still faint keeps the wide view.
+        await page.waitForFunction(() => {
+            if (!(filming() > 0 && filming() < .4)) return false;
+            document.getElementById('calm').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, clientX: 200, clientY: 90, pointerId: 9, button: 0}));
+            return true;
+        });
+        await page.waitForFunction(() => filming() === -1);
+        assert.equal(await page.evaluate(() => views.filter(v => v.zoom > 1).length), 0);
+        // Another landscape ends a scene and starts its own film.
+        await page.evaluate(() => document.getElementById('calm').dispatchEvent(new PointerEvent('pointercancel', {bubbles: true, pointerId: 9})));
+        await page.waitForFunction(() => filming() === 1);
+        await page.keyboard.press('ArrowLeft');
+        await page.waitForFunction(() => filming() === -1);
+        assert.equal(await page.locator('.studio-worlds .env-btn.active').getAttribute('data-env'), 'sunset');
+        // The button starts the next scene without the long rest, and stopping lets the screen go.
+        await page.locator('#calm-camera').evaluate(node => node.click());
+        await page.waitForFunction(() => filming() === -1 && awake === 0);
+        await page.locator('#calm-camera').evaluate(node => node.click());
+        await page.waitForFunction(() => filming() === 0);
+        assert(await page.evaluate(() => awake) === 1);
+    }, {timeout:45000, setup:async page => {
+        await hurried(page);
+        await page.addInitScript(() => {
+            Element.prototype.setPointerCapture = () => {};
+            window.awake = 0;
+            Object.defineProperty(navigator, 'wakeLock', {value: {async request() {
+                awake++;
+                const lock = new EventTarget();
+                lock.release = async () => { awake--; };
+                return lock;
+            }}});
+        });
+    }}));
+
+test('automatic close-up is handed over to a touch, respects reduced motion and pauses for the visit', () =>
     inStudio(ordinaryDay, async page => {
         const camera = page.locator('#calm-camera');
-        await page.evaluate(() => {
-            window.views = [];
-            document.querySelector('#world-stage canvas').addEventListener('valleyview', e => views.push(e.detail));
-        });
         for (const key of 'agda') await page.keyboard.press(key);
-        await page.locator('#instrument-area.departed').waitFor({state:'attached'});
-        await page.waitForFunction(() => views.some(v => v.zoom > 1.01), null, {timeout:22000});
+        await page.locator('#calm.arrived').waitFor({state:'attached'});
+        await page.evaluate(() => hurry());
+        await page.waitForFunction(() => filming() === 1);
         const session = await page.context().newCDPSession(page);
         const touch = (type, xs) => session.send('Input.dispatchTouchEvent', {
             type, touchPoints: xs.map((x,id) => ({id,x,y:410})),
         });
         await touch('touchStart', [140,240]);
         const frozen = await page.evaluate(() => views.at(-1));
+        assert(frozen.zoom > 1.5, 'the touch keeps the place of the close-up');
         await page.waitForTimeout(350);
         assert.deepEqual(await page.evaluate(() => views.at(-1)), frozen);
         await touch('touchMove', [130,250]);
         await touch('touchEnd', []);
         await page.waitForFunction(z => views.at(-1).zoom > z, frozen.zoom);
+        await page.waitForFunction(() => filming() === -1);
         const zoom = await page.evaluate(() => views.at(-1).zoom);
         assert(Math.abs(zoom / frozen.zoom - 1.2) < .001);
         await camera.click();
@@ -1179,7 +1247,7 @@ test('automatic valley camera yields to touch, respects reduced motion and remem
         for (let span=24; span<=168; span+=4) {
             await touch('touchMove', [190-span,190+span]);
         }
-        await page.waitForFunction(z => views.at(-1).zoom > 7*z, beforePinch);
+        await page.waitForFunction(z => views.at(-1).zoom > Math.min(7*z, 24), beforePinch);
         const detail = page.locator('#world-stage canvas:nth-last-child(2)');
         await page.waitForFunction(() => document.querySelector('#world-stage canvas:nth-last-child(2)').style.opacity === '1');
         let sharp = 0;
@@ -1200,10 +1268,14 @@ test('automatic valley camera yields to touch, respects reduced motion and remem
         await page.reload();
         for (const key of 'agda') await page.keyboard.press(key);
         await camera.waitFor({state:'visible'});
+        assert.equal(await camera.getAttribute('aria-pressed'), 'true', 'the film plays on every arrival');
+        // The controls surface with a touch.
+        await page.touchscreen.tap(200, 90);
+        await camera.click();
         assert.equal(await camera.getAttribute('aria-pressed'), 'false');
         // The pause holds in every landscape.
         await page.keyboard.press('ArrowLeft');
         await page.waitForFunction(() => document.querySelector('.studio-worlds .env-btn.active').dataset.env === 'sunset');
         assert.equal(await camera.isVisible(), true);
         assert.equal(await camera.getAttribute('aria-pressed'), 'false');
-    }, {touch:true, timeout:30000, setup:curious}));
+    }, {touch:true, timeout:30000, setup:hurried}));

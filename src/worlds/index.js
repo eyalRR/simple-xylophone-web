@@ -1,5 +1,6 @@
 import {insectClock} from './director.js';
-import {paintLife} from './valley-life.js';
+import {paintAct} from './landmarks.js';
+import {creatures, paintLife} from './valley-life.js';
 import {paintExtras, perched, restingPlace} from './play-life.js';
 import {planeScale} from './valley.js';
 import {createWater} from './water.js';
@@ -24,7 +25,6 @@ export function initWorlds(stage, onWater = () => {}) {
     // The extra creatures belong to curious mode. They fade in and out with it.
     let curious = false, curiosity = 0;
     let perch, perchTime = 0;
-    motion.valleyTime = () => elapsed;
     motion.addEventListener('valleyview', event => {
         camera = event.detail;
         water?.follow(camera);
@@ -60,10 +60,39 @@ export function initWorlds(stage, onWater = () => {}) {
         return {x:(lead.x*scale+x)/motion.width, y:(lead.y*scale+y)/motion.height,
             unit:scale/motion.width};
     };
+    // In the landscape every creature rests until the film calls it or the player comes closer.
+    // `direction` is the running scene, an empty one between scenes, or null while playing.
+    let direction = null;
+    const clocks = Object.fromEntries(Object.keys(creatures).map(name => [name, {time: 0, speed: 1}]));
+    const summoned = name => !direction || camera.zoom > 1 || direction.name === name;
+    // A still fish is part of the painting. A still bird in the sky is not, so it waits outside.
+    const presence = name => name === 'swifts' ? clocks.swifts.speed : 1;
+    function advanceClocks(dt) {
+        for (const [name, clock] of Object.entries(clocks)) {
+            const target = Number(summoned(name));
+            clock.speed += (target - clock.speed) * (1 - Math.exp(-dt / 1.4));
+            if (Math.abs(target - clock.speed) < .004) clock.speed = target;
+            clock.time += dt * clock.speed;
+        }
+    }
+    motion.direct = next => {
+        direction = next;
+        if (quiet.matches || document.hidden) paintMotion();
+    };
+    // The creatures of a close-up, on its own canvas and from its own still camera.
+    motion.paintScene = (canvas, view, scene) => {
+        if (canvas.width !== motion.width) canvas.width = motion.width;
+        if (canvas.height !== motion.height) canvas.height = motion.height;
+        paintView(canvas, view, scene, true);
+    };
     function paintMotion() {
-        const ctx = motion.getContext('2d');
+        paintView(motion, camera, direction);
+        perchTime = elapsed;
+    }
+    function paintView(canvas, camera, scene, closeUp = false) {
+        const ctx = canvas.getContext('2d');
         const view = flightView();
-        ctx.clearRect(0, 0, motion.width, motion.height);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
         // The same canvas and animation clock carry every discovery through the fold.
         if (curiosity > 0) {
             const tall = matchMedia(narrowView).matches;
@@ -90,19 +119,23 @@ export function initWorlds(stage, onWater = () => {}) {
             ctx.translate((motion.width * camera.zoom - w) / 2 + camera.x * motion.width,
                 view.y * camera.zoom + camera.y * motion.height);
             paintLife(ctx, {
-                world: activeKey, width: w, height: h, time: elapsed, insectTime, tall,
+                world: activeKey, width: w, height: h, time: name => clocks[name].time, insectTime, tall,
                 planes: {banks: planeScale('banks', camera.zoom), grass: planeScale('grass', camera.zoom)},
-                alpha: curiosity, shore: water?.banks() ?? 1, lift, resting,
+                alpha: curiosity, shore: water?.banks() ?? 1, lift, resting, presence,
+                actor: closeUp ? scene.name : null, act: scene?.act,
             });
+            if (scene?.name) {
+                ctx.globalAlpha = curiosity;
+                paintAct(ctx, {world: activeKey, width: w, height: h, tall, time: elapsed, ...scene, wide: !closeUp});
+            }
             ctx.restore();
         }
         ctx.save();
         const scale = view.scale * camera.zoom;
         ctx.setTransform(scale, 0, 0, scale, view.x * camera.zoom + motion.width * camera.x,
             view.y * camera.zoom + motion.height * camera.y);
-        perch?.paint(elapsed, Math.max(0, elapsed - perchTime), perched(activeKey) ? curiosity : 0);
-        perchTime = elapsed;
-        wildlife(ctx,activeKey,elapsed,view.left,view.right,view.band,1-(water?.presence() ?? 0));
+        if (!closeUp) perch?.paint(elapsed, Math.max(0, elapsed - perchTime), perched(activeKey) ? curiosity : 0);
+        wildlife(ctx,activeKey,elapsed,view.left,view.right,view.band,closeUp ? 1 : 1-(water?.presence() ?? 0));
         ctx.restore();
     }
     function tick(time) {
@@ -113,7 +146,8 @@ export function initWorlds(stage, onWater = () => {}) {
             const dt = Math.max(0,Math.min(.1,(time-lastFrame)/1000));
             elapsed += dt;
             curiosity = Math.max(0, Math.min(1, curiosity + (curious ? dt : -dt) / 1.4));
-            insectTime = advanceInsect(dt, camera, stage.clientWidth/stage.clientHeight, activeKey);
+            advanceClocks(dt);
+            insectTime = advanceInsect(dt * clocks.lilies.speed, camera, stage.clientWidth/stage.clientHeight, activeKey);
             lastFrame=time;
             if (!moving) paintMotion();
         }
