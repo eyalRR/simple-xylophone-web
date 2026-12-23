@@ -12,6 +12,14 @@ Simple Xylophone Web runs in the browser. The HTML shell and local assets work f
 | `src/recordings` | Captures manual strikes, validates and saves takes, lists recordings, and schedules their replay. |
 | `src/worlds` | Switches prepared landscape images, paints a fallback if a replacement image cannot load, and animates water and wildlife. Motion follows document visibility and the browser's reduced-motion preference. In calm mode the valley keeps its glints and passing herons. Curious mode adds the other creatures, the exploration camera and the deep-zoom scene. |
 
+## Living water
+
+`src/worlds/water.js` covers the prepared picture with the same painting and a WebGL 2 lake. The landscape worker paints two layers with the code that made the pictures: the open lake with the far shore, and everything standing in front of it. The shader animates the lake, reflects both layers, and answers every strike with a wave from the bar's place on the screen.
+
+`framing.js` places the painting for a gaze between the water at the player's feet (0) and the whole landscape (1). At 1 it matches the picture's cover fit exactly, so the exploration camera starts from the same frame. Wildlife uses the same placement. `calm.js` lifts the gaze while the fold ends and lowers it with the returning instrument. The fold's own timeline is unchanged.
+
+The picture stays underneath. It is what players see without WebGL 2, on a software renderer, after a lost context, or when workers are unavailable. The water lowers its resolution before it drops frames, and draws every other frame while nothing is moving.
+
 ## Audio and transport
 
 A manual strike plays the selected sample and updates the view. During a recording it also appends the pitch and timestamp to the current take.

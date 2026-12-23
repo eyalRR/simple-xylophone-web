@@ -226,6 +226,12 @@ export class SoundEngine {
         this.#foldVoice(freq, {instrument: this.instrument, gain: .16 * .62, cutoff: 3000, length: .9, pan});
     }
 
+    // A soft, muffled note for a finger on the water in calm mode.
+    waterTouch(freq, pan) {
+        if (this.ctx?.state !== 'running') return;
+        this.#foldVoice(freq, {instrument: 'xylophone', gain: .13, cutoff: 1500, length: 1.6, pan});
+    }
+
     foldKnock() {
         const ctx = this.ctx;
         if (ctx?.state !== 'running') return;

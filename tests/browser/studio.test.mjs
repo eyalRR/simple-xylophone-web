@@ -79,6 +79,33 @@ async function curious(page) {
     await page.addInitScript(() => localStorage.setItem('bamboo.curious', 'on'));
 }
 
+// Living water declines software rendering. Allow it here, and keep a log of its waves.
+async function livingWater(page) {
+    await page.addInitScript(() => {
+        const getContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, options) {
+            if (!options?.failIfMajorPerformanceCaveat) return getContext.call(this, type, options);
+            const gl = getContext.call(this, type, {...options, failIfMajorPerformanceCaveat: false});
+            const names = new Map(), locate = gl.getUniformLocation, set = gl.uniform4fv, one = gl.uniform1f;
+            window.testWater = {canvas: this, waves: 0, banks: 0};
+            gl.getUniformLocation = function (program, name) {
+                const location = locate.call(this, program, name);
+                names.set(location, name);
+                return location;
+            };
+            gl.uniform4fv = function (location, values) {
+                window.testWater.waves = values.filter((v, i) => i % 4 === 2 && v < 1e5).length;
+                return set.call(this, location, values);
+            };
+            gl.uniform1f = function (location, value) {
+                if (['banks', 'night'].includes(names.get(location))) window.testWater[names.get(location)] = value;
+                return one.call(this, location, value);
+            };
+            return gl;
+        };
+    });
+}
+
 async function trackAudio(page) {
     await page.addInitScript(() => {
         const outputs = new Map();
@@ -387,6 +414,50 @@ test('calm mode keeps the selected landscape in the offline package', () =>
         await page.locator('#calm-exit').click();
         assert(await page.locator('#instrument-area').isVisible());
     }, {url: pathToFileURL(resolve('dist/index.html')).href}));
+
+for (const packaged of [false, true]) {
+    test('water answers strikes and touches, and shows the whole painting in calm mode' + (packaged ? ' from disk' : ''), async () => {
+        const webgl = await chromium.launch({
+            channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
+            args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+        });
+        try {
+            await inStudio(ordinaryDay, async page => {
+                const waves = () => page.evaluate(() => window.testWater.waves);
+                await page.locator('.living-water.ready').waitFor({state: 'attached'});
+                assert.equal(await page.evaluate(() => window.testWater.banks), 0, 'open water while playing');
+                await page.keyboard.press('g');
+                await page.waitForFunction(() => window.testWater.waves === 1);
+                await page.locator('#btn-instrument').click();
+                for (const key of 'agda') await page.keyboard.press(key);
+                await page.locator('#calm.arrived').waitFor({state: 'attached'});
+                await page.waitForFunction(() => window.testWater.banks === 1);
+                assert.equal(await page.locator('#instrument-area').isVisible(), false);
+                const before = await waves();
+                await page.touchscreen.tap(200, 500);
+                await page.waitForFunction(n => window.testWater.waves > n, before);
+                const after = await waves();
+                await page.touchscreen.tap(200, 100);
+                await page.touchscreen.tap(200, 780);
+                await page.waitForTimeout(300);
+                assert(await waves() <= after, 'the sky and the grass are not water');
+                await page.keyboard.press('ArrowLeft');
+                await page.locator('#world-stage img[src*="sunset-"]').waitFor({state: 'attached'});
+                await page.keyboard.press('Escape');
+                await page.waitForFunction(() => window.testWater.banks === 0 && !document.getElementById('instrument-area').inert);
+                // A landscape chosen before the first water is painted gets its own water.
+                await page.reload();
+                await page.evaluate(() => document.querySelector('[data-env=alpine]').click());
+                await page.locator('.living-water.ready').waitFor({state: 'attached'});
+                await page.waitForTimeout(1500);
+                assert.equal(await page.evaluate(() => window.testWater.night), 1);
+            }, {browserInstance: webgl, timeout: 40000, touch: true, setup: livingWater,
+                ...(packaged ? {url: pathToFileURL(resolve('dist/index.html')).href} : {})});
+        } finally {
+            await webgl.close();
+        }
+    });
+}
 
 test('old recording uses selected timbre and switches on future strikes', () =>
     inStudio(ordinaryDay, async page => {

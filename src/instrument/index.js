@@ -23,6 +23,11 @@ export function initInstrument({container, setFlightBand, instrument, labelMode,
             three?.setFold(time);
             compact.setFold(time);
         },
+        // Where the bar is on the screen, so the water can answer from the same place.
+        place(note) {
+            const spot = compact.place(note.id);
+            return spot ?? three?.place(note.index);
+        },
         animateNote(note) {
             compact.flash(note.id);
             three?.animateNote(note.index);

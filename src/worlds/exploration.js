@@ -17,7 +17,7 @@ export function reframe(view, factor, from = center, to = from) {
     return {zoom, x: move('x'), y: move('y')};
 }
 
-export function initExploration(root, step, show) {
+export function initExploration(root, step, show, touchWater) {
     const points = new Map();
     let scene, swipe, tap, pendingFrame;
     let view = overview;
@@ -143,6 +143,8 @@ export function initExploration(root, step, show) {
         if (!points.size && view.zoom === 1) {
             swipe = {x: event.clientX, y: event.clientY, time: performance.now()};
         }
+        // Without the camera a touch reaches the water itself.
+        if (!scene) touchWater(event.clientX, event.clientY);
         if (!points.size) tap = {x: event.clientX, y: event.clientY, time: performance.now()};
         stop();
         points.set(event.pointerId, {x: event.clientX, y: event.clientY});

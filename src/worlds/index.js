@@ -1,9 +1,11 @@
 import {insectClock} from './director.js';
 import {paintLife} from './valley-life.js';
 import {planeScale} from './valley.js';
+import {createWater} from './water.js';
 import {W, H, settings, viewport, paintWorldPreview, wildlife, leadHeron} from './artwork.js';
 
 export function initWorlds(stage) {
+    const narrowView = '(max-aspect-ratio: 2/3)';
     let activeKey = 'bamboo', requestedKey = activeKey;
     let landscape = stage.querySelector('picture');
     let flightBand;
@@ -24,6 +26,7 @@ export function initWorlds(stage) {
     motion.valleyTime = () => elapsed;
     motion.addEventListener('valleyview', event => {
         camera = event.detail;
+        water?.follow(camera);
         lastView = performance.now();
         paintMotion();
     });
@@ -34,6 +37,13 @@ export function initWorlds(stage) {
             const scale = ratio * (1160 / H);
             const x = (motion.width - W * scale) / 2;
             view = {scale, x, y:(motion.height-H*scale)/2, left:-x/scale, right:(motion.width-x)/scale};
+        }
+        const placed = water?.place();
+        if (placed) {
+            // Birds, boats and creatures move with the painting as the gaze lifts.
+            const ratio = motion.width / stage.clientWidth;
+            const scale = placed.scale * ratio, x = placed.x * ratio;
+            view = {scale, x, y: placed.y * ratio, left: -x / scale, right: (motion.width - x) / scale};
         }
         const sceneY = y => (y * motion.height / stage.clientHeight - view.y) / view.scale;
         const band = flightBand && {top: sceneY(flightBand.top), bottom: sceneY(flightBand.bottom)};
@@ -50,25 +60,26 @@ export function initWorlds(stage) {
         const view = flightView();
         ctx.clearRect(0, 0, motion.width, motion.height);
         // The same canvas and animation clock carry every discovery through the fold.
-        if (activeKey === 'bamboo' && curiosity > 0) {
-            const partial = curiosity < 1;
+        // They live along the banks, so they come into view with them.
+        const visible = curiosity * (water?.banks() ?? 1);
+        if (activeKey === 'bamboo' && visible > 0) {
+            const partial = visible < 1;
             const ctx = partial ? fading.getContext('2d') : motion.getContext('2d');
             if (partial) Object.assign(fading, {width: motion.width, height: motion.height});
             const tall = matchMedia(narrowView).matches;
             const width = tall ? 640 : 1680;
             const height = tall ? 1160 : 984;
-            const cover = Math.max(motion.width / width, motion.height / height);
-            const w = width * cover * camera.zoom;
-            const h = height * cover * camera.zoom;
+            const w = view.scale * W * camera.zoom * width / (tall ? W * 1160 / H : width);
+            const h = view.scale * H * camera.zoom;
             ctx.save();
             ctx.translate((motion.width * camera.zoom - w) / 2 + camera.x * motion.width,
-                (motion.height * camera.zoom - h) / 2 + camera.y * motion.height);
+                view.y * camera.zoom + camera.y * motion.height);
             paintLife(ctx, w, h, elapsed, tall, planeScale('banks', camera.zoom), planeScale('grass', camera.zoom), insectTime);
             ctx.restore();
             if (partial) {
                 const target = motion.getContext('2d');
                 target.save();
-                target.globalAlpha = curiosity;
+                target.globalAlpha = visible;
                 target.drawImage(fading, 0, 0);
                 target.restore();
             }
@@ -77,7 +88,7 @@ export function initWorlds(stage) {
         const scale = view.scale * camera.zoom;
         ctx.setTransform(scale, 0, 0, scale, view.x * camera.zoom + motion.width * camera.x,
             view.y * camera.zoom + motion.height * camera.y);
-        wildlife(ctx,activeKey,elapsed,view.left,view.right,view.band);
+        wildlife(ctx,activeKey,elapsed,view.left,view.right,view.band,1-(water?.presence() ?? 0));
         ctx.restore();
     }
     function tick(time) {
@@ -103,7 +114,6 @@ export function initWorlds(stage) {
             paintMotion();
         }
     }
-    const narrowView = '(max-aspect-ratio: 2/3)';
     function makePicture(key) {
         const picture = document.createElement('picture');
         const source = document.createElement('source');
@@ -117,6 +127,11 @@ export function initWorlds(stage) {
         return picture;
     }
 
+    const water = createWater(stage, {
+        tall: () => matchMedia(narrowView).matches,
+        changed() { lastView = performance.now(); paintMotion(); },
+    });
+    if (water) stage.append(water.canvas);
     stage.append(motion);
     const resize = new ResizeObserver(() => { sizeCanvas(motion); paintMotion(); });
     resize.observe(stage);
@@ -139,6 +154,9 @@ export function initWorlds(stage) {
             next = document.createElement('canvas');
             sizeCanvas(next); paintWorldPreview(next,key);
         }
+        // Before the first water is ready, the picture does not wait for it.
+        const painted = water?.show(key);
+        if (water?.ready()) await painted;
         if (requestedKey !== key || key === activeKey) return;
         const previous = landscape;
         landscape = next;
@@ -169,5 +187,16 @@ export function initWorlds(stage) {
         paintMotion();
     }
 
-    return {setWorld, setFlightBand, setCurious};
+    void water?.show(activeKey);
+    return {
+        setWorld, setFlightBand, setCurious,
+        // Without living water the picture always shows whole, as it was painted.
+        canLookUp: () => Boolean(water?.ready()),
+        lookUp(gaze) {
+            water?.lookUp(gaze);
+            lastView = performance.now();
+            paintMotion();
+        },
+        ripple: (x, y, pitch) => water?.strike(x, y, pitch) ?? false,
+    };
 }

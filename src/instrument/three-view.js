@@ -377,6 +377,12 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
         triggerMalletAt(strikePos);
     }
 
+    function place(index) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        const {x, y} = bars[index].group.getWorldPosition(new THREE.Vector3()).project(camera);
+        return {x: rect.left + (1 + x) / 2 * rect.width, y: rect.top + (1 - y) / 2 * rect.height};
+    }
+
     const domEl = renderer.domElement;
 
     domEl.addEventListener('pointerdown', (e) => {
@@ -551,5 +557,5 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
         renderer.shadowMap.needsUpdate = true;
         requestInstrumentFrame();
     }
-    return {setFold, animateNote, refreshBarMaterials, setTheme, updateViewport};
+    return {setFold, animateNote, place, refreshBarMaterials, setTheme, updateViewport};
 }
