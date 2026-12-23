@@ -1166,6 +1166,7 @@ test('automatic scenes dissolve in and out of a still wide view, and give way to
     inStudio(ordinaryDay, async page => {
         for (const key of 'agda') await page.keyboard.press(key);
         await page.locator('#calm.arrived').waitFor({state:'attached'});
+        assert.equal(await page.evaluate(() => awake), 1, 'the screen stays on for the film');
         await page.evaluate(() => hurry());
         await page.waitForFunction(() => heard.at(-1)?.zoom > 1);
         assert.equal(await page.evaluate(() => filming()), 0, 'the place is heard before it is seen');
@@ -1188,10 +1189,24 @@ test('automatic scenes dissolve in and out of a still wide view, and give way to
         await page.keyboard.press('ArrowLeft');
         await page.waitForFunction(() => filming() === -1);
         assert.equal(await page.locator('.studio-worlds .env-btn.active').getAttribute('data-env'), 'sunset');
-        await page.waitForFunction(() => filming() === 1);
+        // The button starts the next scene without the long rest, and stopping lets the screen go.
+        await page.locator('#calm-camera').evaluate(node => node.click());
+        await page.waitForFunction(() => filming() === -1 && awake === 0);
+        await page.locator('#calm-camera').evaluate(node => node.click());
+        await page.waitForFunction(() => filming() === 0);
+        assert(await page.evaluate(() => awake) === 1);
     }, {timeout:45000, setup:async page => {
         await hurried(page);
-        await page.addInitScript(() => { Element.prototype.setPointerCapture = () => {}; });
+        await page.addInitScript(() => {
+            Element.prototype.setPointerCapture = () => {};
+            window.awake = 0;
+            Object.defineProperty(navigator, 'wakeLock', {value: {async request() {
+                awake++;
+                const lock = new EventTarget();
+                lock.release = async () => { awake--; };
+                return lock;
+            }}});
+        });
     }}));
 
 test('automatic close-up is handed over to a touch, respects reduced motion and remembers pause', () =>

@@ -1,5 +1,6 @@
 import {closeUp, ease, glide, subjectAt} from './director.js';
 import {createFilm, RULES, sceneAt} from './film.js';
+import {createAwake} from './awake.js';
 import {cameraControl} from './camera-control.js';
 
 // Normalized screen coordinates, with the origin at the upper left.
@@ -32,7 +33,8 @@ export function initExploration(root, step, show, touchWater) {
 
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let enabled = true, wake, animation;
-    let film = createFilm('bamboo'), shot;
+    let film = createFilm('bamboo'), shot, due = 0;
+    const keepAwake = createAwake();
     const preference = 'bamboo.autoCamera';
     try { enabled = localStorage.getItem(preference) !== 'off'; } catch {}
     const button = cameraControl(root, () => {
@@ -40,7 +42,8 @@ export function initExploration(root, step, show, touchWater) {
         enabled = !enabled;
         try { localStorage.setItem(preference, enabled ? 'on' : 'off'); } catch {}
         show();
-        resume(enabled ? film.rest() : 0);
+        // Asked for by hand, the first sign does not wait for a whole rest.
+        resume(RULES.asked);
     });
     const aspect = () => root.clientWidth / root.clientHeight;
     const seconds = since => (performance.now() - since) / 1000;
@@ -72,16 +75,23 @@ export function initExploration(root, step, show, touchWater) {
         stop();
         button.hidden = !scene || reduced.matches;
         button.setAttribute('aria-pressed', String(enabled && !reduced.matches));
-        if (!button.hidden && enabled && !document.hidden && !points.size) {
+        const playing = !button.hidden && enabled;
+        keepAwake(playing);
+        due = performance.now() + rest * 1000;
+        if (playing && !document.hidden && !points.size) {
             wake = setTimeout(view.zoom > 1 ? withdraw : roll, rest * 1000);
         }
     }
+
+    // Losing focus or a new screen shape stops a scene, but is not a touch: the rest goes on.
+    const carryOn = () => resume(shot ? film.rest() : Math.max(RULES.retry, (due - performance.now()) / 1000));
 
     // One scene, from the first sign in the wide view until the wide view is alone again.
     function roll() {
         const plan = film.next(aspect(), scene.flight);
         shot = plan && scene.shot(plan.view);
-        if (!shot) return resume(film.rest());
+        // Slower phones may still be preparing the painting.
+        if (!shot) return resume(plan ? RULES.retry : film.rest());
         const began = performance.now();
         function advance() {
             const moment = {name: plan.name, ...sceneAt(seconds(began))};
@@ -248,7 +258,7 @@ export function initExploration(root, step, show, touchWater) {
         });
     }
     for (const type of ['blur', 'resize']) {
-        window.addEventListener(type, () => { clear(); resume(); });
+        window.addEventListener(type, () => { clear(); carryOn(); });
     }
 
     root.addEventListener('wheel', event => {

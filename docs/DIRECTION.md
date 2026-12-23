@@ -13,7 +13,7 @@ These rules are not crossed. `src/worlds/film.js` holds their numbers in one pla
 7. **Always know where you are.** A subject fills at most a third of the frame's width.
 8. **Sound never jumps.** In the valley the place is heard before it is seen, and fades before the picture does. The other landscapes keep one steady sound.
 9. **The film settles down with the viewer.** Rests grow from 45 seconds to two minutes.
-10. **The viewer is above the director.** Any touch stops the film at once. It returns only after a full minute of quiet.
+10. **The viewer is above the director.** Any touch stops the film at once. It returns only after a full minute of quiet, or when the viewer presses the camera button. While the film plays the phone's screen stays on, where the browser allows it.
 
 Every subject has one action with a beginning and an end: fish cross the frame, the egret bows once, the damselfly lands and leaves. Places without a creature act through light, smoke or petals.
 

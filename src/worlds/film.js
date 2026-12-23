@@ -7,6 +7,8 @@ export const RULES = {
     restGrowth: 15,      // each rest is longer than the one before
     longestRest: 120,
     quiet: 60,           // after a touch, before the film may begin again
+    asked: 3,            // when the viewer starts the film by hand
+    retry: 5,            // before asking again for a picture that is not ready
     sign: 15,            // something stirs in the wide view before the picture changes
     sound: 5,            // the place is heard this long before it is seen up close
     dissolve: 5,
