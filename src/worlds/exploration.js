@@ -1,4 +1,5 @@
-import {createDirector, journey, subjectAt} from './director.js';
+import {closeUp, ease, glide, subjectAt} from './director.js';
+import {createFilm, RULES, sceneAt} from './film.js';
 import {cameraControl} from './camera-control.js';
 
 // Normalized screen coordinates, with the origin at the upper left.
@@ -31,7 +32,7 @@ export function initExploration(root, step, show, touchWater) {
 
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let enabled = true, wake, animation;
-    let director = createDirector();
+    let film = createFilm('bamboo'), shot;
     const preference = 'bamboo.autoCamera';
     try { enabled = localStorage.getItem(preference) !== 'off'; } catch {}
     const button = cameraControl(root, () => {
@@ -39,50 +40,99 @@ export function initExploration(root, step, show, touchWater) {
         enabled = !enabled;
         try { localStorage.setItem(preference, enabled ? 'on' : 'off'); } catch {}
         show();
-        resume(0);
+        resume(enabled ? film.rest() : 0);
     });
+    const aspect = () => root.clientWidth / root.clientHeight;
+    const seconds = since => (performance.now() - since) / 1000;
 
     function stop() {
         clearTimeout(wake);
         cancelAnimationFrame(animation);
+        if (!shot) return;
+        shot.fade(1.2);
+        shot = null;
+        scene.direct({});
+        scene.listen(view);
     }
 
-    function resume(delay = 11000) {
+    // The player always comes before the film. A touch during a close-up keeps its place and
+    // hands over the camera. A touch while it is still faint returns to the wide view.
+    function takeOver() {
+        const state = shot?.state();
+        if (state?.opacity > .5 && view.zoom === 1) {
+            view = reframe(shot.view, state.push);
+            reset.hidden = false;
+            scene.draw(view, true);
+        }
+        stop();
+    }
+
+    function resume(rest = RULES.quiet) {
         if (leaving) return;
         stop();
         button.hidden = !scene || reduced.matches;
         button.setAttribute('aria-pressed', String(enabled && !reduced.matches));
         if (!button.hidden && enabled && !document.hidden && !points.size) {
-            wake = setTimeout(() => start(), delay);
+            wake = setTimeout(view.zoom > 1 ? withdraw : roll, rest * 1000);
         }
     }
 
-    // A tapped creature is visited at a brisker pace than the ones the director picks.
-    function start(asked) {
-        const aspect = root.clientWidth / root.clientHeight;
-        const name = asked ?? director.choose(aspect, scene.time(), scene.flight, view);
-        if (!name && view.zoom === 1) {
-            director.complete(null);
-            resume();
-            return;
+    // One scene, from the first sign in the wide view until the wide view is alone again.
+    function roll() {
+        const plan = film.next(aspect(), scene.flight);
+        shot = plan && scene.shot(plan.view);
+        if (!shot) return resume(film.rest());
+        const began = performance.now();
+        function advance() {
+            const moment = {name: plan.name, ...sceneAt(seconds(began))};
+            // A picture that is not ready in time is never shown half painted.
+            if (moment.opacity > 0 && !shot.ready()) return resume(film.rest());
+            scene.direct(moment);
+            shot.paint(moment);
+            const {zoom, x, y} = plan.view, near = 1 + (zoom - 1) * moment.listen;
+            scene.listen({zoom: near, x: x * (near - 1) / (zoom - 1 || 1), y: y * (near - 1) / (zoom - 1 || 1)});
+            if (moment.done) {
+                film.complete(plan.name);
+                resume(film.rest());
+            } else animation = requestAnimationFrame(advance);
         }
-        const shot = journey(view, name, aspect, Math.random()*2-1, scene.flight, scene.world);
-        if (reduced.matches) return setView(shot.frame(1, scene.time()));
+        advance();
+    }
+
+    // After a long quiet up close, the film returns to the whole place with a dissolve of its own.
+    function withdraw() {
+        shot = scene.shot(view);
+        if (!shot) return;
+        let began;
+        function advance() {
+            if (!began && shot.ready()) began = performance.now();
+            const time = began ? seconds(began) : 0;
+            if (time > 1 && view.zoom > 1) {
+                view = overview;
+                reset.hidden = true;
+                scene.draw(view);
+            }
+            const opacity = ease(time) * (1 - ease((time - 1) / RULES.dissolve));
+            shot.paint({opacity, push: 1});
+            if (time > 1 + RULES.dissolve) resume(film.rest());
+            else animation = requestAnimationFrame(advance);
+        }
+        advance();
+    }
+
+    // The player asked to come closer. This is the only time the camera travels.
+    function visit(name) {
+        const move = glide(view, closeUp(name, aspect(), scene.world, scene.flight, 6));
+        if (reduced.matches) return setView(move.frame(1));
         root.classList.add('touring');
-        let elapsed = 0, last = performance.now();
-        function advance(now) {
-            const pace = asked && elapsed < 1000 * shot.seconds ? 2.4 : 1;
-            elapsed += pace * Math.min(80, Math.max(0, now-last));
-            last = now;
-            const progress = elapsed / (1000 * shot.seconds);
-            view = shot.frame(progress, scene.time());
+        const began = performance.now();
+        function advance() {
+            const progress = seconds(began) / move.seconds;
+            view = move.frame(progress);
             reset.hidden = view.zoom === 1;
             scene.draw(view, true);
-            if (elapsed < 1000*(shot.seconds+shot.track)) animation = requestAnimationFrame(advance);
-            else {
-                director.complete(name);
-                resume(shot.track ? 200 : name === 'lilies' ? 12000 : 6500 + Math.random()*3500);
-            }
+            if (progress < 1) animation = requestAnimationFrame(advance);
+            else resume();
         }
         animation = requestAnimationFrame(advance);
     }
@@ -134,6 +184,7 @@ export function initExploration(root, step, show, touchWater) {
     root.addEventListener('pointerdown', event => {
         if (event.button !== 0) return;
         if (leaving) attach(null);
+        takeOver();
         if (scene) {
             show();
             resume();
@@ -176,11 +227,11 @@ export function initExploration(root, step, show, touchWater) {
         swipe = tap = null;
         if (scene && touch && performance.now() - touch.time < 500 &&
             Math.hypot(event.clientX - touch.x, event.clientY - touch.y) < 9) {
-            const name = subjectAt(normalized(touch.x, touch.y), view,
-                root.clientWidth / root.clientHeight, 30 / root.clientHeight, scene.world, scene.flight);
-            if (name) {
+            const name = subjectAt(normalized(touch.x, touch.y), view, aspect(), 30 / root.clientHeight, scene.world, scene.flight);
+            // From afar the swifts are not in the sky yet.
+            if (name && (name !== 'swifts' || view.zoom > 1)) {
                 stop();
-                start(name);
+                visit(name);
                 return;
             }
         }
@@ -204,6 +255,7 @@ export function initExploration(root, step, show, touchWater) {
         if (!scene || leaving || event.target.closest('button')) return;
         event.preventDefault();
         if (points.size) return;
+        takeOver();
         swipe = tap = null;
         const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? root.clientHeight : 1;
         // Trackpad pinch arrives as ctrl+wheel, in the opposite direction to ordinary scrolling.
@@ -214,6 +266,7 @@ export function initExploration(root, step, show, touchWater) {
 
     document.addEventListener('keydown', event => {
         if (!scene || leaving || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (['Home', '0', '+', '=', '-'].includes(event.key)) takeOver();
         if (event.key === 'Home' || event.key === '0') home();
         else if (event.key === '+' || event.key === '=') setView(reframe(view, 1.25));
         else if (event.key === '-') setView(reframe(view, 1 / 1.25));
@@ -225,15 +278,16 @@ export function initExploration(root, step, show, touchWater) {
         stop();
         leaving = false;
         root.classList.remove('touring');
-        director = createDirector(Math.random, next?.world);
         clear();
         cancelAnimationFrame(pendingFrame);
         scene?.dispose();
         scene = next;
+        scene?.direct({});
+        film = createFilm(scene?.world);
         view = overview;
         reset.hidden = true;
         draw();
-        resume();
+        resume(film.rest());
     }
 
     // Back to calm: glide out to the whole landscape before the scene goes.
@@ -244,13 +298,13 @@ export function initExploration(root, step, show, touchWater) {
         leaving = true;
         button.hidden = reset.hidden = true;
         root.classList.remove('touring');
-        const shot = journey(view, null, root.clientWidth / root.clientHeight);
+        const way = glide(view, overview);
         let progress = 0, last = performance.now();
         function advance(now) {
             progress += Math.min(80, Math.max(0, now - last)) / 3200;
             last = now;
             if (progress >= 1) return attach(null);
-            view = shot.frame(progress, scene.time());
+            view = way.frame(progress);
             scene.draw(view, true);
             animation = requestAnimationFrame(advance);
         }

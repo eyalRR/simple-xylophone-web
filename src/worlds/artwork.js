@@ -526,7 +526,7 @@
             const head=outline([[1403,288],[1365,305],[1308,306],[1253,326],[1187,329],[1158,340],[1070,343],[1014,359],[963,358],[929,369],[900,375]],4,r);
             poly(c,[...head,[929,380],[1018,376],[1041,375],[1157,371],[1248,370],[1403,359]],'#9b9085');
             for(let i=0;i<140;i++) {
-                const [x,y]=head[Math.floor(r()*head.length)]; stroke(c,[[x,y],[x-3,y+3+r()*5]],'#b9a58d',.8);
+                const [x,y]=head[Math.floor(r()*head.length)]; stroke(c,[[x,y],[x-3,y+3+r()*5]],close?'#b9a58d8c':'#b9a58d',close?.28:.8);
             }
             lighthouse(c,1109,344,.67);
             if (layer) c = layer('banks');

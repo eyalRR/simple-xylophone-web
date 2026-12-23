@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {valleyMix} from '../../src/audio/valley-sound.js';
-import {journey, position} from '../../src/worlds/director.js';
+import {closeUp, position} from '../../src/worlds/director.js';
 
 const home = {zoom:1, x:0, y:0};
 test('the overview keeps only the original stream', () => {
@@ -12,9 +12,9 @@ test('the overview keeps only the original stream', () => {
 
 test('both paintings bring forward the sound of the subject in frame', () => {
     for (const aspect of [390/844,16/9]) {
-        const at = name => valleyMix(journey(home,name,aspect).frame(1,0), aspect);
+        const at = name => valleyMix(closeUp(name,aspect), aspect);
         const water = at('lilies'), grass = at('meadow'), sky = at('swifts');
-        assert(water.stream.gain > 2*grass.stream.gain);
+        assert(water.stream.gain > 1.7*grass.stream.gain);
         assert(grass.wind.gain > water.wind.gain);
         assert(sky.birds.gain > sky.stream.gain);
         assert(water.stream.cutoff > sky.stream.cutoff);

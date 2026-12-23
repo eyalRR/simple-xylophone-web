@@ -15,7 +15,8 @@ const audio = new SoundEngine();
 const transport = createTransport();
 const stage = document.getElementById('world-stage');
 const worlds = initWorlds(stage, () => instrument.resettle());
-stage.addEventListener('valleyview', event => {
+// The place is heard from where the player or the film looks, and the film listens ahead.
+for (const type of ['valleyview', 'valleylisten']) stage.addEventListener(type, event => {
     audio.moveListener(event.detail, stage.clientWidth/stage.clientHeight);
 }, true);
 const ambienceButton = document.getElementById('btn-ambience');

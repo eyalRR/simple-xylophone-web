@@ -1,3 +1,4 @@
+import {ease} from './director.js';
 import {brush, wash, ink, glint} from './valley-life.js';
 
 const {sin, cos, PI} = Math;
@@ -52,7 +53,7 @@ function coat(ctx, shape, hairs) {
     ctx.restore();
 }
 
-function fieldMouse(ctx, t) {
+function fieldMouse(ctx, t, act) {
     ctx.save();
     ctx.translate(17, 1);
     ctx.scale(1.23, 1.23);
@@ -91,7 +92,9 @@ function fieldMouse(ctx, t) {
     ctx.restore();
 
     // Pivot at the shoulder. The ear follows with a much shorter flick.
-    const listen = (.5 + .5 * sin(t * .98)) ** 6;
+    // In its scene it stops to listen once, for a long moment.
+    const listen = act === undefined ? (.5 + .5 * sin(t * .98)) ** 6
+        : ease((act - .3) / .1) * (1 - ease((act - .66) / .12));
     ctx.translate(-3,-3);
     ctx.rotate(.18*listen + .014*sin(6*t));
     ctx.translate(3,3);
@@ -153,7 +156,7 @@ function blade(ctx,x,y,lean,h,width,pigment) {
     ctx.fill();
 }
 
-export function meadow(ctx, t) {
+export function meadow(ctx, t, _, act) {
     // A broken band of grass crosses the paws and continues past the tail.
     for (let i = 0; i < 12; i++) {
         wash(ctx, '#49664e1a', 17 + 9 * sin(i), 1 + cos(i * 5), 3 + 2 * sin(i), .81, -.11);
@@ -217,7 +220,7 @@ export function meadow(ctx, t) {
             }
         }
     }
-    fieldMouse(ctx, t);
+    fieldMouse(ctx, t, act);
     for (let i = 0; i < 34; i++) {
         const x = 19 + 12 * sin(i*6.9);
         const y = 2.34 + .88 * sin(i*13.2);
