@@ -107,7 +107,11 @@ async function livingWater(page) {
                 return one.call(this, location, value);
             };
             gl.uniform1fv = function (location, values) {
-                if (names.get(location) === 'sand[0]' || names.get(location) === 'sand') window.testWater.sand = [...values];
+                if (names.get(location) === 'sand[0]' || names.get(location) === 'sand') {
+                    // A slow machine keeps a frame on the screen for long, so note what was heard as it was drawn.
+                    window.testWater.sand = [...values];
+                    window.testWater.heard = window.testTrack?.currentTime;
+                }
                 return many.call(this, location, values);
             };
             return gl;
@@ -574,7 +578,7 @@ test('what is heard is seen: falls in the valley, and waves on the sand with the
                 const seen = [];
                 for (let n = 0; n < 40; n++) {
                     await new Promise(requestAnimationFrame);
-                    const now = window.testTrack.currentTime;
+                    const now = window.testWater.heard;
                     let best = Infinity;
                     for (let shift = -1; shift <= 1; shift += .05) {
                         const error = window.testWater.sand.reduce((sum, v, i) => sum + Math.abs(v - at(now + shift - .25 + i * .1)), 0);
