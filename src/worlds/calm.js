@@ -13,7 +13,7 @@ const FOLD_CUES = [
 ];
 
 const melody = ['C4', 'G4', 'E4', 'C4'];
-export function initCalm({ instrument, transport, setAmbience, hasSound, audio, currentWorld, switchWorld }) {
+export function initCalm({ instrument, transport, setAmbience, hasSound, audio, currentWorld, switchWorld, setCurious }) {
     let root = document.getElementById('calm'),
         area = document.getElementById('instrument-area'),
         exitButton = document.getElementById('calm-exit'),
@@ -25,7 +25,7 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio, 
         previousSound,
         frame,
         phase = 0;
-    const switcher = initCalmSwitcher({root, currentWorld, switchWorld});
+    const switcher = initCalmSwitcher({root, currentWorld, switchWorld, setCurious});
     const hint = document.getElementById('calm-hint');
     const picker = document.getElementById('world-picker');
     const chart = hint.querySelector('.constellation');

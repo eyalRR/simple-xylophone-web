@@ -26,6 +26,19 @@ export function position(name, aspect) {
     return {x: .5 + (x - w/2)*scale/aspect, y: .5 + (y - h/2)*scale, scale};
 }
 
+// The creature under a finger, in the coordinates of the current view.
+export function subjectAt(point, view, aspect, reach) {
+    let nearest = null, best = 1;
+    for (const name of Object.keys(subjects)) {
+        const {x, y, scale} = position(name, aspect);
+        const dx = (view.x + view.zoom * x - point.x) * aspect;
+        const dy = view.y + view.zoom * y - point.y;
+        const distance = Math.hypot(dx, dy) / Math.max(reach, 46 * scale * view.zoom);
+        if (distance < best) [nearest, best] = [name, distance];
+    }
+    return nearest;
+}
+
 function ease(value) {
     const t = Math.max(0, Math.min(1, value));
     return t*t*t*(10 + t*(6*t-15));

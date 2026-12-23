@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {reframe} from '../../src/worlds/exploration.js';
-import {journey, createDirector, subjects, insectClock, position} from '../../src/worlds/director.js';
+import {journey, createDirector, subjects, insectClock, position, subjectAt} from '../../src/worlds/director.js';
 
 const home = {zoom:1, x:0, y:0};
 test('automatic framing stays inside the painting and returns to the exact overview', () => {
@@ -172,4 +172,18 @@ test('portrait pullback opens before tilting to the flock and respects its depar
     now = 0;
     const late = ahead => ({...flight(ahead),x:.44+.01425*ahead});
     assert.notEqual(createDirector().choose(aspect,now,late,mouse),'herons');
+});
+
+test('a tap finds the creature under the finger in both paintings and at any zoom', () => {
+    for (const [width, height] of [[390, 844], [1280, 720]]) {
+        const aspect = width / height, reach = 30 / height;
+        for (const name of Object.keys(subjects)) {
+            const p = position(name, aspect);
+            assert.equal(subjectAt(p, home, aspect, reach), name);
+            const near = reframe(home, 6, p);
+            const at = {x: near.x + near.zoom * p.x, y: near.y + near.zoom * p.y};
+            assert.equal(subjectAt(at, near, aspect, reach), name);
+        }
+        assert.equal(subjectAt({x: .5, y: .02}, home, aspect, reach), null);
+    }
 });

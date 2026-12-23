@@ -201,7 +201,7 @@
   transition-duration: .3s;
 }
 .calm-switch > :focus-visible, .calm-switch > :hover { opacity: 1; }
-#calm .calm-switch button {
+#calm .calm-switch > button {
   top: 50%;
   transform: translateY(-50%);
   padding: 0;
@@ -214,7 +214,7 @@
   backdrop-filter: blur(10px);
   box-shadow: 0 2px 12px #0b1c1430;
 }
-#calm .calm-switch button:hover { background: #10251c5c; }
+#calm .calm-switch > button:hover { background: #10251c5c; }
 .calm-next { left: max(10px, env(safe-area-inset-left)); }
 .calm-prev { right: max(10px, env(safe-area-inset-right)); }
 .calm-place {
@@ -228,6 +228,32 @@
   color: #fff;
   text-shadow: 0 1px 6px #0b1c1499;
 }
+/* Same glass as the arrows. Out of reach at rest, so a touch on the scene never lands on it. */
+.calm-mode {
+  left: 50%;
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 38px);
+  transform: translateX(-50%);
+  display: flex;
+  padding: 3px;
+  border-radius: 25px;
+  color: #fff;
+  background: #10251c38;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 2px 12px #0b1c1430;
+  pointer-events: none;
+}
+.calm-mode[hidden] { display: none; }
+.calm-switch.awake > .calm-mode { opacity: .9; pointer-events: auto; }
+.calm-switch > .calm-mode:focus-within { opacity: 1; pointer-events: auto; }
+#calm .calm-mode button {
+  padding: 0 18px;
+  border-radius: 22px;
+  color: inherit;
+  text-shadow: 0 1px 6px #0b1c1499;
+}
+#calm .calm-mode button[aria-checked="true"] { background: #ffffff3d; }
+#calm .calm-mode button:hover:not([aria-checked="true"]) { background: #ffffff1f; }
 .calm-dots { display: flex; gap: 7px; }
 .calm-dots i {
   width: 6px;

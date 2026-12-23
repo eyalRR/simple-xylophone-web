@@ -75,6 +75,10 @@ test('welcome follows Jerusalem midnight in a different browser timezone', () =>
         assert.match(await page.locator('#holiday-intro').textContent(), /^בעוד יומיים/);
     }, {zone: 'America/Los_Angeles'}));
 
+async function curious(page) {
+    await page.addInitScript(() => localStorage.setItem('bamboo.curious', 'on'));
+}
+
 async function trackAudio(page) {
     await page.addInitScript(() => {
         const outputs = new Map();
@@ -257,7 +261,74 @@ test('the bamboo overview keeps its original picture and wildlife canvas across 
         await page.keyboard.press('Home');
         await page.waitForFunction(() => document.querySelectorAll('#world-stage canvas').length === 1);
         assert(await sameLayers());
-    }, {setup: page => page.emulateMedia({reducedMotion: 'reduce'})}));
+    }, {setup: async page => { await curious(page); await page.emulateMedia({reducedMotion: 'reduce'}); }}));
+
+test('calm keeps the valley still, and curious brings the camera and the creatures', () =>
+    inStudio(ordinaryDay, async page => {
+        const choice = name => page.locator('.calm-mode [data-mode=' + name + ']');
+        const canvases = () => page.locator('#world-stage canvas').count();
+        const painted = () => page.locator('#world-stage canvas').last().evaluate(canvas => {
+            // The lilies' corner holds only faint glints until the creatures arrive.
+            const {width, height} = canvas;
+            const data = canvas.getContext('2d').getImageData(width * .36, height * .66, width * .14, height * .05).data;
+            return data.reduce((sum, value, i) => sum + (i % 4 === 3 && value > 150), 0);
+        });
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#instrument-area.departed').waitFor({state: 'attached'});
+        assert.equal(await choice('calm').getAttribute('aria-checked'), 'true');
+        await page.keyboard.press('=');
+        await page.waitForTimeout(150);
+        assert.equal(await canvases(), 1, 'calm has no camera');
+        assert.equal(await page.locator('#calm-camera').isVisible(), false);
+        assert.equal(await painted(), 0);
+        await page.mouse.move(200, 500);
+        await choice('curious').click();
+        assert.equal(await choice('curious').getAttribute('aria-checked'), 'true');
+        assert(await painted() > 0);
+        await page.keyboard.press('=');
+        await page.locator('#calm-overview').waitFor();
+        // The arrows choose a mode while the control has focus, without changing the landscape.
+        await choice('curious').press('ArrowRight');
+        assert.equal(await choice('calm').getAttribute('aria-checked'), 'true');
+        assert.equal(await page.locator('.studio-worlds .env-btn.active').getAttribute('data-env'), 'bamboo');
+        await page.waitForFunction(() => document.querySelectorAll('#world-stage canvas').length === 1);
+        assert.equal(await painted(), 0);
+        await choice('calm').press('ArrowRight');
+        await page.locator('#calm-exit').focus();
+        await page.keyboard.press('ArrowLeft');
+        assert.equal(await page.locator('.calm-mode').isVisible(), false, 'other landscapes have nothing to choose');
+        await page.reload();
+        for (const key of 'agda') await page.keyboard.press(key);
+        assert.equal(await choice('curious').getAttribute('aria-checked'), 'true', 'the choice is remembered');
+    }, {viewport: {width: 1280, height: 720}, setup: page => page.emulateMedia({reducedMotion: 'reduce'})}));
+
+test('a tapped creature is visited, and calm glides back out', () =>
+    inStudio(ordinaryDay, async page => {
+        await page.evaluate(() => {
+            window.views = [];
+            document.querySelector('#world-stage canvas').addEventListener('valleyview', e => views.push(e.detail));
+        });
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#instrument-area.departed').waitFor({state: 'attached'});
+        await page.touchscreen.tap(...await page.evaluate(() => {
+            // The lilies in the tall painting.
+            const scale = Math.max(innerWidth / 640, innerHeight / 1160);
+            return [innerWidth / 2 + (276 - 320) * scale, innerHeight / 2 + (786 - 580) * scale];
+        }));
+        await page.waitForFunction(() => views.at(-1)?.zoom > 4);
+        await page.locator('.calm-mode [data-mode=calm]').evaluate(node => node.click());
+        await page.waitForFunction(() => views.at(-1).zoom === 1 && document.querySelectorAll('#world-stage canvas').length === 1);
+        const out = await page.evaluate(() => views.slice(views.findLastIndex((v, i) => i && v.zoom > views[i-1].zoom)).map(v => v.zoom));
+        assert(out.length > 8, 'the way back is a glide');
+        // Touching the scene on the way out ends the glide at once.
+        await page.touchscreen.tap(200, 300);
+        await page.locator('.calm-mode [data-mode=curious]').click();
+        await page.keyboard.press('=');
+        await page.locator('#calm-overview').waitFor();
+        await page.locator('.calm-mode [data-mode=calm]').evaluate(node => node.click());
+        await page.touchscreen.tap(200, 300);
+        await page.waitForFunction(() => views.at(-1).zoom === 1);
+    }, {touch: true, timeout: 20000, setup: curious}));
 
 test('calm mode changes landscape by arrows, keys and swipe, and crossfades its sound', () =>
     inStudio(ordinaryDay, async page => {
@@ -870,4 +941,4 @@ test('automatic valley camera yields to touch, respects reduced motion and remem
         assert.equal(await camera.getAttribute('aria-pressed'), 'false');
         await page.keyboard.press('ArrowLeft');
         await camera.waitFor({state:'hidden'});
-    }, {touch:true, timeout:30000}));
+    }, {touch:true, timeout:30000, setup:curious}));

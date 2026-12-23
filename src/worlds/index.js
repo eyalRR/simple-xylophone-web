@@ -18,6 +18,9 @@ export function initWorlds(stage) {
     const advanceInsect = insectClock();
     let insectTime = 0;
     let camera = {zoom: 1, x: 0, y: 0};
+    // The valley's extra creatures belong to curious mode. They fade in and out with it.
+    let curious = false, curiosity = 0;
+    const fading = document.createElement('canvas');
     motion.valleyTime = () => elapsed;
     motion.addEventListener('valleyview', event => {
         camera = event.detail;
@@ -47,7 +50,10 @@ export function initWorlds(stage) {
         const view = flightView();
         ctx.clearRect(0, 0, motion.width, motion.height);
         // The same canvas and animation clock carry every discovery through the fold.
-        if (activeKey === 'bamboo') {
+        if (activeKey === 'bamboo' && curiosity > 0) {
+            const partial = curiosity < 1;
+            const ctx = partial ? fading.getContext('2d') : motion.getContext('2d');
+            if (partial) Object.assign(fading, {width: motion.width, height: motion.height});
             const tall = matchMedia(narrowView).matches;
             const width = tall ? 640 : 1680;
             const height = tall ? 1160 : 984;
@@ -59,6 +65,13 @@ export function initWorlds(stage) {
                 (motion.height * camera.zoom - h) / 2 + camera.y * motion.height);
             paintLife(ctx, w, h, elapsed, tall, planeScale('banks', camera.zoom), planeScale('grass', camera.zoom), insectTime);
             ctx.restore();
+            if (partial) {
+                const target = motion.getContext('2d');
+                target.save();
+                target.globalAlpha = curiosity;
+                target.drawImage(fading, 0, 0);
+                target.restore();
+            }
         }
         ctx.save();
         const scale = view.scale * camera.zoom;
@@ -74,6 +87,7 @@ export function initWorlds(stage) {
         if (moving || time-lastFrame >= (camera.zoom > 5 ? 15 : 48)) {
             const dt = Math.max(0,Math.min(.1,(time-lastFrame)/1000));
             elapsed += dt;
+            curiosity = Math.max(0, Math.min(1, curiosity + (curious ? dt : -dt) / 1.4));
             insectTime = advanceInsect(dt, camera, stage.clientWidth/stage.clientHeight);
             lastFrame=time;
             if (!moving) paintMotion();
@@ -84,7 +98,10 @@ export function initWorlds(stage) {
         cancelAnimationFrame(animation);
         lastFrame=performance.now();
         if (!quiet.matches && !document.hidden && motion) animation=requestAnimationFrame(tick);
-        else if (motion) paintMotion();
+        else if (motion) {
+            if (quiet.matches) curiosity = Number(curious);
+            paintMotion();
+        }
     }
     const narrowView = '(max-aspect-ratio: 2/3)';
     function makePicture(key) {
@@ -145,5 +162,12 @@ export function initWorlds(stage) {
         paintMotion();
     }
 
-    return {setWorld, setFlightBand};
+    function setCurious(next) {
+        curious = next;
+        if (!quiet.matches && !document.hidden) return;
+        curiosity = Number(curious);
+        paintMotion();
+    }
+
+    return {setWorld, setFlightBand, setCurious};
 }

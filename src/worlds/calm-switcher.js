@@ -1,5 +1,6 @@
 import {createValley} from './valley.js';
 import {initExploration} from './exploration.js';
+import {initMode} from './mode.js';
 
 // Changing landscape from inside calm mode: a horizontal swipe anywhere, two edge arrows
 // and the arrow keys. The arrows and the landscape dots rest fully transparent and only
@@ -7,7 +8,7 @@ import {initExploration} from './exploration.js';
 // The page is right to left: the next landscape sits to the left, as in the picker.
 const AWAKE_MS = 2500;
 
-export function initCalmSwitcher({root, currentWorld, switchWorld}) {
+export function initCalmSwitcher({root, currentWorld, switchWorld, setCurious}) {
     const worlds = [...document.querySelectorAll('.studio-worlds .env-btn')].map(button => ({
         key: button.dataset.env,
         name: button.querySelector('span').textContent,
@@ -18,8 +19,15 @@ export function initCalmSwitcher({root, currentWorld, switchWorld}) {
     let idle;
     const area = document.querySelector('#instrument-area');
     const attach = initExploration(root, step, show);
+    const mode = initMode(panel.querySelector('.calm-mode'), curious => {
+        setCurious(curious);
+        if (root.hidden) return;
+        show();
+        if (curious) enterValley();
+        else attach.release();
+    });
     function enterValley() {
-        if (!root.hidden && currentWorld() === 'bamboo' && area.classList.contains('departed')) {
+        if (mode.curious() && !root.hidden && currentWorld() === 'bamboo' && area.classList.contains('departed')) {
             attach(createValley(root));
         }
     }
@@ -31,6 +39,8 @@ export function initCalmSwitcher({root, currentWorld, switchWorld}) {
         }
     });
 
+    mode.start();
+
     function show(ms = AWAKE_MS) {
         panel.classList.add('awake');
         clearTimeout(idle);
@@ -41,6 +51,8 @@ export function initCalmSwitcher({root, currentWorld, switchWorld}) {
         const index = worlds.findIndex(world => world.key === currentWorld());
         dots.forEach((dot, i) => dot.classList.toggle('active', i === index));
         caption.textContent = worlds[index]?.name ?? '';
+        // Only the valley has more to discover.
+        mode.offer(currentWorld() === 'bamboo');
         return index;
     }
 
@@ -55,7 +67,7 @@ export function initCalmSwitcher({root, currentWorld, switchWorld}) {
         show();
     }
 
-    for (const button of panel.querySelectorAll('button')) {
+    for (const button of panel.querySelectorAll('[data-step]')) {
         button.addEventListener('click', () => step(Number(button.dataset.step)));
     }
 

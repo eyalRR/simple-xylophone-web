@@ -55,6 +55,7 @@ const calm = initCalm({
     instrument, transport, audio, setAmbience,
     hasSound: () => ambienceEnabled,
     currentWorld: () => worldKey,
+    setCurious: worlds.setCurious,
     switchWorld: (key, direction) => applyWorld(key, {direction, crossfade: true}),
 });
 document.getElementById('calm-sound').append(ambienceButton.querySelector('svg').cloneNode(true));

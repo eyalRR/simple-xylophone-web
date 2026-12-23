@@ -1,4 +1,4 @@
-import {createDirector, journey} from './director.js';
+import {createDirector, journey, subjectAt} from './director.js';
 import {cameraControl} from './camera-control.js';
 
 // Normalized screen coordinates, with the origin at the upper left.
@@ -19,8 +19,9 @@ export function reframe(view, factor, from = center, to = from) {
 
 export function initExploration(root, step, show) {
     const points = new Map();
-    let scene, swipe, pendingFrame;
+    let scene, swipe, tap, pendingFrame;
     let view = overview;
+    let leaving = false;
     const reset = document.createElement('button');
     reset.type = 'button';
     reset.hidden = true;
@@ -47,27 +48,31 @@ export function initExploration(root, step, show) {
     }
 
     function resume(delay = 11000) {
+        if (leaving) return;
         stop();
         button.hidden = !scene || reduced.matches;
         button.setAttribute('aria-pressed', String(enabled && !reduced.matches));
         if (!button.hidden && enabled && !document.hidden && !points.size) {
-            wake = setTimeout(start, delay);
+            wake = setTimeout(() => start(), delay);
         }
     }
 
-    function start() {
+    // A tapped creature is visited at a brisker pace than the ones the director picks.
+    function start(asked) {
         const aspect = root.clientWidth / root.clientHeight;
-        const name = director.choose(aspect, scene.time(), scene.heron, view);
+        const name = asked ?? director.choose(aspect, scene.time(), scene.heron, view);
         if (!name && view.zoom === 1) {
             director.complete(null);
             resume();
             return;
         }
-        root.classList.add('touring');
         const shot = journey(view, name, aspect, Math.random()*2-1, scene.heron);
+        if (reduced.matches) return setView(shot.frame(1, scene.time()));
+        root.classList.add('touring');
         let elapsed = 0, last = performance.now();
         function advance(now) {
-            elapsed += Math.min(80, Math.max(0, now-last));
+            const pace = asked && elapsed < 1000 * shot.seconds ? 2.4 : 1;
+            elapsed += pace * Math.min(80, Math.max(0, now-last));
             last = now;
             const progress = elapsed / (1000 * shot.seconds);
             view = shot.frame(progress, scene.time());
@@ -102,7 +107,7 @@ export function initExploration(root, step, show) {
     }
 
     function clear() {
-        swipe = null;
+        swipe = tap = null;
         points.clear();
     }
 
@@ -128,15 +133,17 @@ export function initExploration(root, step, show) {
 
     root.addEventListener('pointerdown', event => {
         if (event.button !== 0) return;
+        if (leaving) attach(null);
         if (scene) {
             show();
             resume();
         }
-        if (points.size) swipe = null;
+        if (points.size) swipe = tap = null;
         if (event.target.closest('button') || points.size >= 2) return;
         if (!points.size && view.zoom === 1) {
             swipe = {x: event.clientX, y: event.clientY, time: performance.now()};
         }
+        if (!points.size) tap = {x: event.clientX, y: event.clientY, time: performance.now()};
         stop();
         points.set(event.pointerId, {x: event.clientX, y: event.clientY});
         root.setPointerCapture(event.pointerId);
@@ -163,18 +170,28 @@ export function initExploration(root, step, show) {
     root.addEventListener('pointerup', event => {
         if (!points.delete(event.pointerId) || points.size) return;
         resume();
-        const start = swipe;
-        swipe = null;
-        if (!start) return;
-        const dx = event.clientX - start.x;
-        const dy = event.clientY - start.y;
-        if (performance.now() - start.time < 600 && Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        const from = swipe, touch = tap;
+        swipe = tap = null;
+        if (scene && touch && performance.now() - touch.time < 500 &&
+            Math.hypot(event.clientX - touch.x, event.clientY - touch.y) < 9) {
+            const name = subjectAt(normalized(touch.x, touch.y), view,
+                root.clientWidth / root.clientHeight, 30 / root.clientHeight);
+            if (name) {
+                stop();
+                start(name);
+                return;
+            }
+        }
+        if (!from) return;
+        const dx = event.clientX - from.x;
+        const dy = event.clientY - from.y;
+        if (performance.now() - from.time < 600 && Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
             step(dx > 0 ? 1 : -1);
         } else show();
     });
     for (const type of ['pointercancel', 'lostpointercapture']) {
         root.addEventListener(type, event => {
-            if (points.delete(event.pointerId)) { swipe = null; resume(); }
+            if (points.delete(event.pointerId)) { swipe = tap = null; resume(); }
         });
     }
     for (const type of ['blur', 'resize']) {
@@ -182,10 +199,10 @@ export function initExploration(root, step, show) {
     }
 
     root.addEventListener('wheel', event => {
-        if (!scene || event.target.closest('button')) return;
+        if (!scene || leaving || event.target.closest('button')) return;
         event.preventDefault();
         if (points.size) return;
-        swipe = null;
+        swipe = tap = null;
         const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? root.clientHeight : 1;
         // Trackpad pinch arrives as ctrl+wheel, in the opposite direction to ordinary scrolling.
         const delta = event.deltaY * unit * (event.ctrlKey ? -.01 : .00135);
@@ -194,7 +211,7 @@ export function initExploration(root, step, show) {
     }, {passive: false});
 
     document.addEventListener('keydown', event => {
-        if (!scene || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (!scene || leaving || event.ctrlKey || event.metaKey || event.altKey) return;
         if (event.key === 'Home' || event.key === '0') home();
         else if (event.key === '+' || event.key === '=') setView(reframe(view, 1.25));
         else if (event.key === '-') setView(reframe(view, 1 / 1.25));
@@ -202,8 +219,9 @@ export function initExploration(root, step, show) {
         event.preventDefault();
     });
 
-    return function attach(next) {
+    function attach(next) {
         stop();
+        leaving = false;
         root.classList.remove('touring');
         director = createDirector();
         clear();
@@ -214,5 +232,27 @@ export function initExploration(root, step, show) {
         reset.hidden = true;
         draw();
         resume();
+    }
+
+    // Back to calm: glide out to the whole landscape before the scene goes.
+    attach.release = () => {
+        if (!scene || reduced.matches || view.zoom === 1) return attach(null);
+        clear();
+        stop();
+        leaving = true;
+        button.hidden = reset.hidden = true;
+        root.classList.remove('touring');
+        const shot = journey(view, null, root.clientWidth / root.clientHeight);
+        let progress = 0, last = performance.now();
+        function advance(now) {
+            progress += Math.min(80, Math.max(0, now - last)) / 3200;
+            last = now;
+            if (progress >= 1) return attach(null);
+            view = shot.frame(progress, scene.time());
+            scene.draw(view, true);
+            animation = requestAnimationFrame(advance);
+        }
+        animation = requestAnimationFrame(advance);
     };
+    return attach;
 }
