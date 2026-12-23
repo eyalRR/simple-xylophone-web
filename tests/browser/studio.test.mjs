@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
-import {after, before, test} from 'node:test';
+import {after, before, test as register} from 'node:test';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright-core';
 import {serve} from '../../scripts/static-server.mjs';
 import {run} from '../../src/worlds/surf-data.js';
+
+// TEST_PART=2/5 takes every fifth test, from the second on, so that machines can share the suite.
+const [part, parts] = (process.env.TEST_PART || '1/1').split('/').map(Number);
+let listed = 0;
+const test = (...args) => { if (listed++ % parts === part - 1) register(...args); };
 
 const dateCases = [
     ['2026-09-13', 'שנה טובה'], ['2026-09-21', null], ['2026-09-29', 'שלומית בונה סוכה'],
