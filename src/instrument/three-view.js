@@ -3,6 +3,7 @@ import {barPose, casingPose, ease, halves, OPEN_SECONDS} from './fold.js';
 import {createFrame} from './frame.js';
 import {createMobileFramer, MIN_KEY_WIDTH} from './mobile-framing.js';
 import {NOTES} from './notes.js';
+import {createBridge} from './bridge.js';
 import {createLinks} from './links.js';
 import {layPath, LEVEL, pickPath} from './path.js';
 import {EYE, FOCAL, screenAt} from '../worlds/framing.js';
@@ -34,8 +35,6 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
     let path = null, pathView, waiting = false;
     const pathCamera = new THREE.PerspectiveCamera(2 * Math.atan(.5 / FOCAL) * 180 / Math.PI, 1, .1, 120);
     pathCamera.position.set(...EYE);
-    // How strongly the bars answer the water. The waves alone are too low to be seen on them.
-    const BUOYANCY = 2.1;
     const surface = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const stillness = matchMedia('(prefers-reduced-motion: reduce)');
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -366,6 +365,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
     });
 
     const links = createLinks(THREE, bars);
+    const bridge = createBridge(bars.map(({note}) => note));
     scene.add(links.mesh);
 
     let finish = [instrument, labelMode];
@@ -463,6 +463,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
         const b = bars[index];
         requestInstrumentFrame();
         b.velocity = -4.2;
+        if (path && !stillness.matches) bridge.press(index);
         b.glow = 1.0;
         b.vibPhase = 1.0;
 
@@ -543,7 +544,8 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
             const b = bars[i];
             if (Math.abs(b.yOffset) > 0.0005 || Math.abs(b.velocity) > 0.001) {
                 const springForce = -190 * b.yOffset;
-                const damping = -16 * b.velocity;
+                // On the water a struck bar returns without a bounce.
+                const damping = -(path ? 27.6 : 16) * b.velocity;
                 b.velocity += (springForce + damping) * dt;
                 b.yOffset += b.velocity * dt;
 
@@ -629,6 +631,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
     function applyPath() {
         // The bars let go of the water as the fold releases them.
         const afloat = stillness.matches ? 0 : 1 - ease(foldTime, 0, .6);
+        if (afloat && path.length) bridge.float(path, water.clock());
         bars.forEach((bar, index) => {
             const {note, group} = bar, spot = path[index];
             const {release, lift, roll, highlight} = barPose(note, foldTime);
@@ -641,12 +644,8 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
             const wide = flat + (Math.min(flat, round * .8) - flat) * Math.sin(roll * Math.PI);
             // Thickness grows with distance, so far bars keep a visible edge.
             const tall = .42 * (1 + .035 * (EYE[2] - spot.z));
-            // Each end rides the water under it, so the bar heaves and rolls with every wave.
-            const ax = spot.along.x * spot.length * .4, az = spot.along.z * spot.length * .4;
-            const left = afloat && afloat * water.level(spot.x - ax, spot.z - az);
-            const right = afloat && afloat * water.level(spot.x + ax, spot.z + az);
-            const heave = Math.max(-.05, Math.min(.07, (left + right) * .5 * BUOYANCY));
-            const heel = Math.max(-.09, Math.min(.09, (right - left) / (spot.length * .8) * BUOYANCY));
+            const heave = bridge.planks[index].heave * afloat;
+            const heel = Math.atan(bridge.planks[index].tilt) * afloat;
             // Afloat, a bar reaches below the surface, so no wave lifts it clear of the water.
             const draft = .34 * afloat;
             const y = tall * (.12 + .3 * release * .2 + 1.05 * lift * (1 - sink) + bar.yOffset * .55) + heave - draft * .119 -
@@ -681,7 +680,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
             }
             immersed[index] = sink;
         });
-        links.tie(1 - ease(foldTime, 0, .35), z => 1 + .05 * (EYE[2] - z));
+        links.tie(1 - ease(foldTime, 0, .35), z => 1 + .05 * (EYE[2] - z), path);
         water.carry(foldTime >= OPEN_SECONDS ? null : raft, foldTime > 0);
         if (foldTime > 0) malletGroup.visible = false;
     }

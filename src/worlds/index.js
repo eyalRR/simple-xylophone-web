@@ -282,7 +282,7 @@ export function initWorlds(stage, onWater = () => {}, surfHeard = () => null) {
         },
         surfTime: () => water?.tide() ?? 0,
         carry: (raft, moving) => water?.carry(raft, moving),
-        level: (x, z) => water?.level(x, z) ?? 0,
+        clock: () => water?.clock() ?? 0,
         ripple: (x, y, pitch) => water?.strike(x, y, pitch) ?? false,
     };
 }

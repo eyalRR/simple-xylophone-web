@@ -12,21 +12,18 @@ const float = value => value.toFixed(4);
 export const swellSource = SWELL.map(([height, x, z, pace]) =>
     `${float(height)} * sin(dot(p, vec2(${float(x)}, ${float(z)})) + ${float(pace)} * time)`).join('\n            + ');
 
-// The ring that a strike sends out, as high as it stands at this distance and age.
-export function ring(distance, age, pitch) {
-    const behind = 2.3 * age - distance;
-    if (age < 0 || age > 9 || behind < -.3) return 0;
-    const t = Math.min(1, (behind + .3) / .55);
-    return .058 * Math.cos(6.2 * pitch * behind) * t * t * (3 - 2 * t)
-        * Math.exp(-behind * 1.05 - age * .36) / Math.sqrt(.6 + distance * .55);
-}
-
-// How high the water stands. A bar is too heavy for the finest waves, so it feels only the first three.
-export function waterLevel(x, z, time, strikes = []) {
-    let level = 0;
-    for (const [height, across, along, pace] of SWELL.slice(0, 3)) {
-        level += height * Math.sin(x * across + z * along + pace * time);
+// What a floating plank feels of the swell: its mean height over the whole plank, and the slope
+// that fits it best from end to end. A wave shorter than the plank mostly cancels itself out.
+export function swellUnder({x, z, along, length, width}, time) {
+    let heave = 0, tilt = 0;
+    const mean = k => Math.abs(k) < 1e-4 ? 1 : Math.sin(k) / k;
+    for (const [height, wx, wz, pace] of SWELL) {
+        const phase = x * wx + z * wz + pace * time;
+        const k = (wx * along.x + wz * along.z) * length / 2;
+        const across = mean((wx * along.z - wz * along.x) * width / 2);
+        heave += height * Math.sin(phase) * mean(k) * across;
+        const slope = Math.abs(k) < 1e-3 ? k : 3 * (Math.sin(k) - k * Math.cos(k)) / (k * k);
+        tilt += height * Math.cos(phase) * slope / (length / 2) * across;
     }
-    for (const [sx, sz, start, pitch] of strikes) level += ring(Math.hypot(x - sx, z - sz), time - start, pitch);
-    return level;
+    return {heave, tilt};
 }

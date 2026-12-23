@@ -3,7 +3,6 @@ import {link, upload} from './gl.js';
 import {H, nearShore, waterlines} from './artwork.js';
 import {createWorker} from './painter.js';
 import {createTide, runup, waveCount} from './surf.js';
-import {waterLevel} from './swell.js';
 import {fragment, vertex} from './water-shader.js';
 
 // Living water for every landscape. It covers the prepared picture with the same painting,
@@ -278,8 +277,8 @@ export function createWater(stage, {tall: isTall, changed, heard = () => null}) 
             raft = next;
             if (moving || quiet.matches) refresh();
         },
-        // How high the water stands at a place, for what floats on it.
-        level: (x, z) => waterLevel(x, z, time, strikes),
+        // The clock of the swell, for what floats on it.
+        clock: () => time,
         presence: () => current ? presence() : 0,
         banks: () => current ? bankOpacity(place()) : 1,
         lookUp(next) { gaze = next; refresh(); },
