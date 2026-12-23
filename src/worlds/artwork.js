@@ -68,6 +68,17 @@
         return top;
     }
 
+    // Set while the exploration camera repaints a crop. Up close, broad marks separate into the
+    // hairs of the brush and landmarks gain their joinery. The random stream never changes.
+    let close = false;
+    function bristles(c, [x, y], length, color, width) {
+        for (let i = -2; i <= 2; i++) {
+            const off = i * width * .27, start = Math.sin(x * 3 + i * 5) * .12 * length;
+            const end = length * (.88 + .12 * Math.cos(y + i * 3));
+            stroke(c, [[x+off-start*.9, y+off*.8+start], [x+off-end*.45, y+off*.8+end*.5], [x+off-end*.9, y+off*.8+end]], color, width*.17);
+        }
+    }
+
     function ridge(c, points, colors, bottom, r, texture = 12, mist = false) {
         const top = outline(points, texture*.45, r);
         poly(c, [...top, [top.at(-1)[0],bottom],[top[0][0],bottom]], grad(c,Math.min(...points.map(p=>p[1])),bottom,colors));
@@ -78,7 +89,9 @@
             const d = r() * Math.min(105,bottom-y);
             const length = 3 + r()*texture;
             if (mist) c.globalAlpha = .32;
-            stroke(c, [[x,y+d],[x-length*.45,y+d+length*.5],[x-length*.9,y+d+length]], i%3 ? 'rgba(51,66,65,.064)' : 'rgba(255,246,211,.16)', .7+r()*2);
+            const color = i%3 ? 'rgba(51,66,65,.064)' : 'rgba(255,246,211,.16)', width = .7+r()*2;
+            if (close) bristles(c, [x,y+d], length, color, width);
+            else stroke(c, [[x,y+d],[x-length*.45,y+d+length*.5],[x-length*.9,y+d+length]], color, width);
         }
         c.restore();
         return top;
@@ -323,6 +336,26 @@
         poly(c,[[-7,-57],[0,-62],[7,-57]],'#7b6057');
         c.fillStyle='#626b67'; c.fillRect(-.8,-8,2.8,8);
         c.fillRect(-.5,-43,1.8,3);
+        if (close) {
+            // Courses of stone, the gallery rail, the panes and the light in them.
+            for (let i=1;i<17;i++) {
+                const y=-i*3, half=5.9-i*.13;
+                stroke(c,[[-half,y],[half,y+.12]],i%2?'#8d776b38':'#fff6e047',.16);
+                for (let j=-2;j<=2;j++) stroke(c,[[j*2.1+(i%2),y],[j*2.1+(i%2),y+2.9]],'#8d776b2b',.12);
+            }
+            for (let i=-5;i<=5;i++) stroke(c,[[i*1.2,-50],[i*1.2,-52.4]],'#465a5f',.2);
+            stroke(c,[[-6.2,-52.4],[6.6,-52.4]],'#465a5f',.28);
+            for (const x of [-1.6,0,1.6]) stroke(c,[[x,-55],[x,-51]],'#7b6057',.22);
+            oval(c,0,-53,1.1,1.3,'#fff3c8');
+            stroke(c,[[-6.4,-57.1],[0,-61.6],[6.4,-57.1]],'#b08c74',.24);
+            oval(c,0,-62.4,.55,.55,'#526367');
+            stroke(c,[[-.8,-8],[.6,-8.8],[2,-8]],'#f5e2c5',.3);
+            oval(c,1.5,-4,.18,.18,'#e9cf94');
+            for (let i=0;i<26;i++) {
+                const x=-19+i*1.5+Math.sin(i*4), y=.6-Math.abs(Math.cos(i*7))*3;
+                stroke(c,[[x,y],[x+.5,y-1.1-Math.abs(Math.sin(i))]],i%3?'#6b745f':'#c9bd96',.18);
+            }
+        }
         c.restore();
     }
 
@@ -368,6 +401,21 @@
             if(i%10===0) stroke(c,[[xx,yy],[xx,4]],'#867968',3.5);
         }
         stroke(c,deck,'#816e60',4.2); stroke(c,rail,'#ac755e',2.5);
+        if (close) {
+            // Planks, a lit handrail and the caps of its posts.
+            for(let i=0;i<=120;i++) {
+                const xx=i, yy=-Math.sin(Math.PI*i/120)*19;
+                stroke(c,[[xx,yy-1.9],[xx+.1,yy+1.6]],i%3?'#5f51475c':'#c9ab8b73',.16);
+            }
+            const raised=(points,by)=>points.map(([x,y])=>[x,y-by]);
+            stroke(c,raised(rail,.75),'#e2ab8a',.32); stroke(c,raised(rail,-.8),'#7f4f3f',.3);
+            stroke(c,raised(deck,1.9),'#c7a78a',.26); stroke(c,raised(rail,-4.6),'#a06f59',.5);
+            for(let i=0;i<=30;i+=3) {
+                const xx=i*4, yy=-Math.sin(Math.PI*i/30)*19;
+                poly(c,[[xx-1.1,yy-10.6],[xx,yy-12.4],[xx+1.1,yy-10.6]],'#7d5a49');
+                stroke(c,[[xx-.5,yy-1],[xx-.5,yy-10]],'#d5a288',.2);
+            }
+        }
         c.restore();
     }
 
@@ -444,6 +492,27 @@
             c.fillStyle='#a39287'; c.fillRect(488,394,18,11);
             poly(c,[[485,395],[498,385],[510,395]],'#67737a');
             c.fillStyle='#f6ce93'; c.fillRect(492,397,3,4);c.fillRect(499,397,3,4);
+            if (close) {
+                // Logs, shingles, window bars, a chimney with a little smoke, and warmth on the ground.
+                for(let i=1;i<8;i++) stroke(c,[[488,394+i*1.4],[506,394.05+i*1.4]],i%2?'#6f5f5a80':'#c9b3a366',.18);
+                for(const x of [488.4,505.6]) for(let i=0;i<8;i++) oval(c,x,394.8+i*1.35,.5,.5,'#bda593');
+                for(let row=0;row<5;row++) {
+                    const y=387+row*1.75, half=(y-385)*1.2;
+                    for(let x=-half;x<half;x+=1.3) stroke(c,[[498+x,y],[498+x+.65,y+.35],[498+x+1.3,y]],row%2?'#4d5b5f':'#8a979a',.16);
+                }
+                poly(c,[[502.4,389.6],[502.4,384.4],[504.2,384.4],[504.2,391]],'#7c6e69');
+                stroke(c,[[502.2,384.3],[504.4,384.3]],'#a3948a',.4);
+                c.beginPath(); c.moveTo(503.3,383.6);
+                c.bezierCurveTo(505.5,380,501.5,378,504.6,373.5);
+                c.strokeStyle='#e6e2dd3d'; c.lineWidth=1; c.stroke();
+                for(const x of [492,499]) {
+                    stroke(c,[[x+1.5,397],[x+1.5,401]],'#86684f',.24); stroke(c,[[x,399],[x+3,399]],'#86684f',.24);
+                    stroke(c,[[x-.1,397],[x+3.1,397],[x+3.1,401.1],[x-.1,401.1],[x-.1,397]],'#d9c1a4',.26);
+                    oval(c,x+1.5,406.4,2.6,.6,'#f6ce9340');
+                }
+                poly(c,[[496,405],[496,400.4],[498,400.4],[498,405]],'#6d5b52');
+                oval(c,497.6,402.8,.14,.14,'#f6ce93');
+            }
             if (layer) c = layer('banks');
             island(c,[[-6,448],[57,449],[149,464],[203,480],[244,481],[319,498],[271,502],[228,504],[211,520],[155,531],[88,554],[-6,572]],r,['#728486','#60777b']);
             island(c,[[1406,435],[1310,450],[1269,462],[1221,466],[1162,486],[1094,497],[1065,509],[1120,511],[1155,527],[1209,539],[1234,556],[1301,567],[1369,592],[1406,609]],r,['#738386','#5d7476']);
@@ -515,6 +584,8 @@
 
     function scene(canvas,key,layer,projection) {
         let c=canvas.getContext('2d',{alpha:false});
+        // The valley was composed for close viewing from the start.
+        close = Boolean(projection) && key !== 'bamboo';
         const {scale,x,y,left,right}=viewport(projection?.source ?? canvas);
         const r=generator(settings[key].seed);
         function beginPlane(name) {
@@ -658,6 +729,16 @@
         stroke(c,[[0,-2],[0,-28]],'#756e62',1);
         poly(c,[[-1,-27],[-2,-4],[-15,-5]],'#f0d9ad');
         poly(c,[[2,-23],[12,-5],[2,-5]],'#c68b71');
+        // Seams, sheets and planking resolve as the camera comes near.
+        for (let i=1;i<5;i++) {
+            const y=-27+i*4.7;
+            stroke(c,[[-1.2,y],[-1.2-i*2.6,y+.5]],i%2?'#b99f7a80':'#fff4d099',.17);
+            if (i<4) stroke(c,[[2,y+3],[2.1+i*2.3,y+3.6]],'#94604c80',.16);
+        }
+        stroke(c,[[-1.6,-25.5],[-2.6,-5.2]],'#fff4d0a8',.3);
+        stroke(c,[[0,-28],[15,-3]],'#6e685f',.16); stroke(c,[[0,-28],[-18,-2.2]],'#6e685f',.16);
+        stroke(c,[[-18.4,-1.9],[15.4,-2.8]],'#c9b291',.38);
+        for (const y of [-1.1,-.2]) stroke(c,[[-16,y],[12.6,y-.5]],'#5a585473',.16);
         c.restore();
     }
 
@@ -671,11 +752,20 @@
     }
 
     // Use the same flight path for painting and predictive camera framing.
-    export function leadHeron(seconds, left, right, band) {
+    export function leadBird(key, seconds, left, right, band) {
         const span = right-left+140;
         return {
-            x: left-70 + (span*.38 + seconds*5.4) % span,
-            y: flightShift('bamboo', band) + 218 + Math.sin(seconds*.37)*3,
+            x: left-70 + (span*.38 + seconds*(key === 'sunset' ? 7 : 5.4)) % span,
+            y: flightShift(key, band) + (key === 'alpine' ? 247 : 218) + Math.sin(seconds*.37)*3,
+        };
+    }
+    export function boatAt(seconds, left, right) {
+        return {x: left + (right-left) * (.85 + .025 * Math.sin(seconds*.085)), y: 390};
+    }
+    export function butterflyAt(i, seconds, left, right, band) {
+        return {
+            x: left + (right-left)*(.25+.14*i) + Math.sin(seconds * .18+i)*38,
+            y: flightShift('sakura', band)+287+i*15+Math.cos(seconds*.42+i*1.2)*12,
         };
     }
 
@@ -696,22 +786,31 @@
         }
         c.globalAlpha = 1;
         if (key === 'sunset') {
-            const x = left + (right-left) * (.85 + .025 * Math.sin(seconds*.085));
-            sailboat(c,x,390,seconds);
+            const {x, y} = boatAt(seconds, left, right);
+            sailboat(c,x,y,seconds);
         }
         const shift = flightShift(key, band);
         if (key === 'sakura') {
             for (let i=0; i<4; i++) {
-                const x=left+ (right-left)*(.25+.14*i) + Math.sin(seconds * .18+i)*38;
-                const y=shift+287+i*15+Math.cos(seconds*.42+i*1.2)*12;
+                const {x, y} = butterflyAt(i, seconds, left, right, band);
                 const wing=2.3+Math.sin(seconds*4+i)*1.5;
                 oval(c,x-wing,y-1,wing,2.7,'#cf8a77',.5);
                 oval(c,x+wing,y-1,wing,2.7,'#edc08d',-.5);
                 stroke(c,[[x,y-2],[x+1,y+3]],'#715c53',1);
+                // Lower wings, veins, spots and antennae, too fine to see from the overview.
+                for (const side of [-1,1]) {
+                    const w=wing*side;
+                    oval(c,x+w*.72+.5,y+1.5,wing*.7,1.6,side<0?'#d99a80':'#f0cfa0',-side*.35);
+                    for (let k=-1;k<=1;k++) stroke(c,[[x+side*.3,y-.4],[x+w*1.75,y-1.2+k*1.3]],side<0?'#8d534773':'#b0794b73',.13);
+                    oval(c,x+w*1.5,y-1.8,.3,.36,'#fff3d6'); oval(c,x+w*1.35,y+1.7,.24,.26,'#7a5147');
+                    stroke(c,[[x,y-2],[x+side*.7,y-3.6],[x+side*1.3,y-4.1]],'#5e4b44',.15);
+                    oval(c,x+side*1.35,y-4.15,.17,.17,'#5e4b44');
+                }
+                for (let k=0;k<4;k++) stroke(c,[[x-.2+k*.24,y-.6+k],[x+.55+k*.24,y-.75+k]],'#d8b99a',.16);
             }
         } else {
             if (key === 'bamboo') {
-                const lead = leadHeron(seconds, left, right, band);
+                const lead = leadBird(key, seconds, left, right, band);
                 for (let i=0; i<3; i++) {
                     const y = shift+211 + Math.sin(seconds*.37+i*.9)*3 + 7*Math.abs(i-1);
                     heron(c,lead.x-i*27,y,.9-i*.14,seconds*1.38-i*1.1);
@@ -720,7 +819,7 @@
             }
             const count = key === 'alpine' ? 5 : 3;
             for (let i=0; i<count; i++) {
-                const x=left-70 + ((right-left+140)*.38 + seconds*(key==='sunset'?7:5.4)) % (right-left+140) - i*18;
+                const x=leadBird(key, seconds, left, right, band).x - i*18;
                 const y=shift+(key==='alpine'?240:211)+Math.sin(seconds*.37+i*.9)*3 + 7*Math.abs(i-1);
                 const size=(i===0?1:.75)*(key==='alpine'?.7:1);
                 const lift=(4+Math.sin(seconds*1.85+i*2)*3.9)*size;
@@ -729,6 +828,10 @@
                 c.quadraticCurveTo(x+4*size,y-lift-3,x+10*size,y-lift*.82);
                 c.strokeStyle=breeze.ink; c.lineWidth=1.35*size; c.stroke();
                 oval(c,x+.5,y,2.4*size,.8*size,breeze.ink);
+                // A pale breast and a bill for the camera to find.
+                oval(c,x+.7,y+.25*size,1.5*size,.36*size,'#f3e6d59c');
+                oval(c,x+2.8*size,y-.3*size,.75*size,.6*size,breeze.ink);
+                poly(c,[[x+3.4*size,y-.5*size],[x+4.7*size,y-.2*size],[x+3.4*size,y]],'#d9a86c');
             }
         }
     }

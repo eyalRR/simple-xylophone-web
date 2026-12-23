@@ -10,7 +10,7 @@ function release(crop) {
     if (crop) for (const layer of Object.values(crop.planes)) layer.close();
 }
 
-export function movingDetail(canvas, worker, failed) {
+export function movingDetail(canvas, world, worker, failed) {
     const ctx = canvas.getContext('2d', {alpha:false});
     let current, pending, crop, retreating = false, settle;
     function paint() {
@@ -59,7 +59,7 @@ export function movingDetail(canvas, worker, failed) {
                     width:frame.width*scale,height:frame.height*scale};
             }
             pending = {frames:padded,zoom,source,w,h,wide:retreating};
-            worker.postMessage({width,height,frames:padded,source});
+            worker.postMessage({world,width,height,frames:padded,source});
         }
     }
     worker.onmessage = ({data:planes}) => {

@@ -38,8 +38,8 @@ export function initCalmSwitcher({root, currentWorld, switchWorld, setCurious, t
         else attach.release();
     });
     function enterValley() {
-        if (mode.curious() && !root.hidden && currentWorld() === 'bamboo' && root.classList.contains('arrived')) {
-            attach(createValley(root));
+        if (mode.curious() && !root.hidden && root.classList.contains('arrived')) {
+            attach(createValley(root, currentWorld()));
         }
     }
     // Follow the actual last frame of the fold and the lifted gaze, including reduced motion

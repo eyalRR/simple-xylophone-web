@@ -18,7 +18,7 @@ test('one pending crop serves the latest camera and late arrivals close after re
     const jobs = [], draws = [];
     const canvas = {style:{},getContext:()=>({drawImage:(...args)=>draws.push(args)})};
     const worker = {postMessage:job=>jobs.push(job),terminate(){}};
-    const live = movingDetail(canvas,worker,assert.fail);
+    const live = movingDetail(canvas,'bamboo',worker,assert.fail);
     const view = (x,zoom) => ({source:{width:640,height:1160},w:390,h:844,zoom,
         frames:{lake:{x,y:-100,width:640*zoom,height:1160*zoom}}});
     let closed = 0;

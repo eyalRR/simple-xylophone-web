@@ -60,13 +60,13 @@ export function initExploration(root, step, show, touchWater) {
     // A tapped creature is visited at a brisker pace than the ones the director picks.
     function start(asked) {
         const aspect = root.clientWidth / root.clientHeight;
-        const name = asked ?? director.choose(aspect, scene.time(), scene.heron, view);
+        const name = asked ?? director.choose(aspect, scene.time(), scene.flight, view);
         if (!name && view.zoom === 1) {
             director.complete(null);
             resume();
             return;
         }
-        const shot = journey(view, name, aspect, Math.random()*2-1, scene.heron);
+        const shot = journey(view, name, aspect, Math.random()*2-1, scene.flight, scene.world);
         if (reduced.matches) return setView(shot.frame(1, scene.time()));
         root.classList.add('touring');
         let elapsed = 0, last = performance.now();
@@ -177,7 +177,7 @@ export function initExploration(root, step, show, touchWater) {
         if (scene && touch && performance.now() - touch.time < 500 &&
             Math.hypot(event.clientX - touch.x, event.clientY - touch.y) < 9) {
             const name = subjectAt(normalized(touch.x, touch.y), view,
-                root.clientWidth / root.clientHeight, 30 / root.clientHeight);
+                root.clientWidth / root.clientHeight, 30 / root.clientHeight, scene.world, scene.flight);
             if (name) {
                 stop();
                 start(name);
@@ -225,7 +225,7 @@ export function initExploration(root, step, show, touchWater) {
         stop();
         leaving = false;
         root.classList.remove('touring');
-        director = createDirector();
+        director = createDirector(Math.random, next?.world);
         clear();
         cancelAnimationFrame(pendingFrame);
         scene?.dispose();

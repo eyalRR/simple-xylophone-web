@@ -3,7 +3,7 @@ import {paintLife} from './valley-life.js';
 import {paintExtras, perched, restingPlace} from './play-life.js';
 import {planeScale} from './valley.js';
 import {createWater} from './water.js';
-import {W, H, settings, viewport, paintWorldPreview, wildlife, leadHeron} from './artwork.js';
+import {W, H, settings, viewport, paintWorldPreview, wildlife, leadBird, boatAt, butterflyAt} from './artwork.js';
 
 export function initWorlds(stage, onWater = () => {}) {
     const narrowView = '(max-aspect-ratio: 2/3)';
@@ -50,9 +50,13 @@ export function initWorlds(stage, onWater = () => {}) {
         const band = flightBand && {top: sceneY(flightBand.top), bottom: sceneY(flightBand.bottom)};
         return {...view, band};
     }
-    motion.heron = (ahead = 0) => {
+    // Where the travellers are on the screen, now or a few seconds ahead.
+    motion.flight = (ahead = 0, name = 'herons') => {
         const {left,right,band,scale,x,y} = flightView();
-        const lead = leadHeron(elapsed+ahead,left,right,band);
+        const time = elapsed + ahead;
+        const lead = name === 'boat' ? boatAt(time, left, right)
+            : name === 'butterflies' ? butterflyAt(1, time, left, right, band)
+            : leadBird(activeKey, time, left, right, band);
         return {x:(lead.x*scale+x)/motion.width, y:(lead.y*scale+y)/motion.height,
             unit:scale/motion.width};
     };
@@ -109,7 +113,7 @@ export function initWorlds(stage, onWater = () => {}) {
             const dt = Math.max(0,Math.min(.1,(time-lastFrame)/1000));
             elapsed += dt;
             curiosity = Math.max(0, Math.min(1, curiosity + (curious ? dt : -dt) / 1.4));
-            insectTime = advanceInsect(dt, camera, stage.clientWidth/stage.clientHeight);
+            insectTime = advanceInsect(dt, camera, stage.clientWidth/stage.clientHeight, activeKey);
             lastFrame=time;
             if (!moving) paintMotion();
         }

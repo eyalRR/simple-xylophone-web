@@ -406,6 +406,41 @@ test('a tapped creature is visited, and calm glides back out', () =>
         await page.waitForFunction(() => views.at(-1).zoom === 1);
     }, {touch: true, timeout: 20000, setup: curious}));
 
+test('a tapped landmark or traveller is visited in every landscape, and stays sharp', () =>
+    inStudio(ordinaryDay, async page => {
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#instrument-area.departed').waitFor({state: 'attached'});
+        const views = await page.evaluateHandle(() => {
+            const views = [];
+            document.getElementById('world-stage').addEventListener('valleyview', e => views.push(e.detail), true);
+            return views;
+        });
+        // The lighthouse, the cabin and the bridge in the wide paintings.
+        for (const [world, x, y] of [['sunset', 1331, 386], ['alpine', 597, 474], ['sakura', 650, 478]]) {
+            await page.keyboard.press('ArrowLeft');
+            await page.waitForFunction(world => document.querySelector('#world-stage img')?.currentSrc.includes(world) &&
+                document.querySelectorAll('#world-stage picture').length === 1, world);
+            await page.mouse.click(...await page.evaluate(([x, y]) => {
+                const scale = Math.max(innerWidth / 1680, innerHeight / 984);
+                return [innerWidth / 2 + (x - 840) * scale, innerHeight / 2 + (y - 492) * scale];
+            }, [x, y]));
+            await page.waitForFunction(views => views.at(-1)?.zoom > 3, views);
+            // The painted detail covers the enlarged planes once it is ready.
+            await page.waitForFunction(() => document.querySelectorAll('#world-stage > canvas')[1]?.style.opacity === '1');
+            await page.keyboard.press('Home');
+            await page.waitForFunction(views => views.at(-1).zoom === 1, views);
+        }
+        // The sailing boat never stands still, so its place comes from the scene.
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowRight');
+        await page.waitForFunction(() => document.querySelector('#world-stage img')?.currentSrc.includes('sunset') &&
+            document.querySelectorAll('#world-stage picture').length === 1);
+        const boat = await page.evaluate(() => [...document.querySelectorAll('#world-stage canvas')].find(node => node.flight).flight(0, 'boat'));
+        await page.mouse.click(boat.x * 1280, boat.y * 720);
+        await page.waitForFunction(views => views.at(-1)?.zoom > 3, views);
+    }, {viewport: {width: 1280, height: 720}, timeout: 20000,
+        setup: async page => { await curious(page); await page.emulateMedia({reducedMotion: 'reduce'}); }}));
+
 test('calm mode changes landscape by arrows, keys and swipe, and crossfades its sound', () =>
     inStudio(ordinaryDay, async page => {
         const current = () => page.locator('.studio-worlds .env-btn.active').getAttribute('data-env');
@@ -1166,6 +1201,9 @@ test('automatic valley camera yields to touch, respects reduced motion and remem
         for (const key of 'agda') await page.keyboard.press(key);
         await camera.waitFor({state:'visible'});
         assert.equal(await camera.getAttribute('aria-pressed'), 'false');
+        // The pause holds in every landscape.
         await page.keyboard.press('ArrowLeft');
-        await camera.waitFor({state:'hidden'});
+        await page.waitForFunction(() => document.querySelector('.studio-worlds .env-btn.active').dataset.env === 'sunset');
+        assert.equal(await camera.isVisible(), true);
+        assert.equal(await camera.getAttribute('aria-pressed'), 'false');
     }, {touch:true, timeout:30000, setup:curious}));
