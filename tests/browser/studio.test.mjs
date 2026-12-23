@@ -1051,7 +1051,9 @@ test('path over the living water plays every note, sinks, and survives a rotatio
             await page.locator('.perch').waitFor({state: 'hidden'});
             const depth = () => page.evaluate(() => {
                 const {scene} = window.testInstrument;
-                return scene.getObjectByName('C#4').position.y;
+                const bar = scene.getObjectByName('C#4');
+                // Its upper face, since a floating bar reaches below the surface.
+                return bar.position.y + .119 * bar.scale.y;
             });
             assert(await depth() > 0);
             for (const key of 'agda') await page.keyboard.press(key);

@@ -1,4 +1,5 @@
 import {NOISE} from './gl.js';
+import {swellSource} from './swell.js';
 
 export const vertex = `#version 300 es
 in vec2 corner;
@@ -20,6 +21,7 @@ uniform vec3 deep, shallow, thread, road, mist, glow;
 uniform vec4 strikes[24];                // x, z, start, wave number
 uniform vec4 raft[25];                   // floating bars: x, z and the direction of their length
 uniform vec3 raftSize[25];               // half length, half width, how much is above the water
+uniform vec4 raftTop[25];                // the colour of their sides, and how high they stand
 uniform int afloat;
 uniform float sea, shoreline, wet, across; // how much surf there is, where it lands, and what it left
 uniform vec2 swells[16];                 // the wave count and its strength, one second apart
@@ -70,11 +72,7 @@ vec3 mirrored(vec3 ray) {
 }
 
 float height(vec2 p) {
-    float h = .0120 * sin(dot(p, vec2( .9,  1.7)) + .52 * time)
-            + .0085 * sin(dot(p, vec2(-1.8, 2.3)) + .79 * time)
-            + .0050 * sin(dot(p, vec2( 3.9, 3.1)) - 1.05 * time)
-            + .0032 * sin(dot(p, vec2(-5.2, 6.7)) + 1.57 * time)
-            + .0018 * sin(dot(p, vec2( 9.1, 11.3)) - 2.09 * time);
+    float h = ${swellSource};
     if (sea > 0.) h += sea * mix(.016, .040, banks) * (swell(p).x - .25);
     for (int i = 0; i < 24; i++) {
         vec4 s = strikes[i];
@@ -88,16 +86,37 @@ float height(vec2 p) {
     return h;
 }
 
-// The soft shade a floating bar leaves on the water around it.
-float shade(vec2 p) {
-    float light = 1.;
+// The floating bars as the water sees them: how close the nearest side is, the shade that is held
+// under the edges, and the mirror image of the wood, bent by the same waves as the sky.
+float bars(vec2 p, vec3 away, out float light, out vec4 image) {
+    float nearest = 1e3, first = 1e3;
+    light = 1.;
+    image = vec4(0);
     for (int i = 0; i < afloat; i++) {
-        vec2 d = p - raft[i].xy - vec2(-.05, .05), axis = raft[i].zw;
-        d = abs(vec2(dot(d, axis), dot(d, vec2(-axis.y, axis.x)))) - raftSize[i].xy;
-        float edge = length(max(d, 0.)) + min(max(d.x, d.y), 0.);
-        light *= 1. - .5 * raftSize[i].z * smoothstep(1.4, -.7, edge / (.16 + .02 * (eye.z - p.y)));
+        vec2 axis = raft[i].zw, side = vec2(-axis.y, axis.x), d = p - raft[i].xy, extent = raftSize[i].xy;
+        d = vec2(dot(d, axis), dot(d, side));
+        vec2 q = abs(d) - extent;
+        float there = raftSize[i].z, edge = length(max(q, 0.)) + min(max(q.x, q.y), 0.);
+        light *= 1. - .34 * there * smoothstep(.07 + .006 * (eye.z - p.y), 0., edge);
+        // A bar that has left the water, or gone under it, has no waterline and no image.
+        float high = raftTop[i].w, lying = smoothstep(.9, 1., there) * smoothstep(0., .02, high);
+        if (lying <= 0.) continue;
+        nearest = min(nearest, edge + .6 * (1. - lying));
+        // Follow the reflected ray until it meets the bar, and see if it is still low enough there.
+        vec2 v = vec2(dot(away.xz, axis), dot(away.xz, side));
+        v += vec2(lessThan(abs(v), vec2(1e-4))) * 1e-4;
+        vec2 a = (-extent - d) / v, b = (extent - d) / v;
+        float enter = max(max(min(a.x, b.x), min(a.y, b.y)), 0.), leave = min(max(a.x, b.x), max(a.y, b.y));
+        if (enter < leave && enter < first) {
+            float y = enter * away.y;
+            float seen = lying * smoothstep(high * 1.15, high * .8, y);
+            if (seen > .01) {
+                first = enter;
+                image = vec4(raftTop[i].rgb * mix(.75, 1., clamp(y / high, 0., 1.)), seen);
+            }
+        }
     }
-    return light;
+    return nearest;
 }
 
 vec3 water(vec3 ray, vec3 far, float drop) {
@@ -113,8 +132,11 @@ vec3 water(vec3 ray, vec3 far, float drop) {
 
     vec3 body = mix(deep, shallow, clamp(.38 + h * 7. - slope.y * .9, 0., 1.));
     float mirror = .03 + .97 * pow(1. - max(dot(normal, -ray), 0.), 4.2);
-    float shaded = shade(p);
+    float shaded;
+    vec4 image;
+    float edge = bars(p, away, shaded, image);
     vec3 c = mix(body * shaded, mirrored(away) * mix(1., shaded, .35), min(mirror, .94));
+    c = mix(c, image.rgb, image.a * max(mirror, .5));
 
     vec3 sun = normalize(vec3(sunX, mix(.135, .165, night), -1.));
     float facing = max(dot(away, sun), 0.);
@@ -133,6 +155,12 @@ vec3 water(vec3 ray, vec3 far, float drop) {
         float lace = noise(p * vec2(5., 11.) + vec2(0, time * .4)) * .6 + noise(p * vec2(13., 27.)) * .4;
         c = mix(c, linear(vec3(.95, .89, .82)), sea * banks * smoothstep(2.6, .2, s.y) * smoothstep(.45, .95, s.x)
             * smoothstep(.34, .62, lace) * .55);
+    }
+    if (edge < .6) {
+        // Small rings leave the sides of the bars, and a broken thread of light clings to them.
+        float fine = .005 + reach * .0012, lap = noise(p * 7. + vec2(time * .25, -time * .17));
+        float ring = smoothstep(.55, 1., cos(edge * 46. - time * 1.7 + lap * 2.6)) * exp(-edge * 11.);
+        c = mix(c, mix(thread, road, .3), smoothstep(-fine * 2., 0., edge) * max(ring * .30, smoothstep(fine * 1.6, 0., edge) * .55 * smoothstep(.3, .7, lap)));
     }
     c = mix(c, mist, .55 * (1. - exp(-reach * .016)));
     // The painted far shore dissolves into the water.

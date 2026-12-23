@@ -189,6 +189,7 @@ export function createWater(stage, {tall: isTall, changed, heard = () => null}) 
         if (raft) {
             gl.uniform4fv(at.raft, raft.places);
             gl.uniform3fv(at.raftSize, raft.sizes);
+            gl.uniform4fv(at.raftTop, raft.tops);
         }
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
@@ -272,7 +273,13 @@ export function createWater(stage, {tall: isTall, changed, heard = () => null}) 
         // The horizon for anything that shares the water's space, also before the first paint.
         horizon: key => retired ? null : (place() ?? geometry({key, tall: isTall()})).horizon,
         // Bars that float on the water: {places, sizes} as in the shader, or null.
-        carry(next) { raft = next; refresh(); },
+        // Bars that only float move no faster than the water itself.
+        carry(next, moving = true) {
+            raft = next;
+            if (moving || quiet.matches) refresh();
+        },
+        // The clock of the swell, for what floats on it.
+        clock: () => time,
         presence: () => current ? presence() : 0,
         banks: () => current ? bankOpacity(place()) : 1,
         lookUp(next) { gaze = next; refresh(); },
