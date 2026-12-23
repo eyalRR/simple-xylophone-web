@@ -966,10 +966,12 @@ test('path over the living water plays every note, sinks, and survives a rotatio
             await page.locator('#record-toggle').tap();
             for (const [i, key] of keys.entries()) {
                 // The open water beside the path keeps the choice of mode in view, silently.
-                if (i % 6 === 0) await page.touchscreen.tap(365, 440);
+                if (i % 6 === 0) {
+                    await page.touchscreen.tap(365, 440);
+                    await page.locator('.play-mode.awake').waitFor();
+                }
                 await page.touchscreen.tap(key.x, key.y);
             }
-            assert.equal(await page.locator('.play-mode.awake').count(), 1);
             await page.locator('#record-toggle').tap();
             assert.deepEqual(await page.evaluate(prefix => {
                 const key = Object.keys(localStorage).find(item => item.startsWith(prefix));
