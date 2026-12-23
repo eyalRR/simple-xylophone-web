@@ -10,7 +10,21 @@ Simple Xylophone Web runs in the browser. The HTML shell and local assets work f
 | `src/audio` | Owns the Web Audio context, mallet samples, instrument choice, ambience, and output connections. The context starts on user interaction. Playback features use the engine clock and their session's output. |
 | `src/holidays` | Resolves the nearest supported event in Israel from the Jerusalem civil date through two days ahead. The current event determines the available songs. The picker and score scheduler handle countdown, pause, and resume. |
 | `src/recordings` | Captures manual strikes, validates and saves takes, lists recordings, and schedules their replay. |
-| `src/worlds` | Switches prepared landscape images, paints a fallback if a replacement image cannot load, and animates water and wildlife. Motion follows document visibility and the browser's reduced-motion preference. |
+| `src/worlds` | Switches prepared landscape images, paints a fallback if a replacement image cannot load, and animates water and wildlife. Motion follows document visibility and the browser's reduced-motion preference. In calm mode the valley keeps its glints and passing herons. Curious mode adds the other creatures, the exploration camera and the deep-zoom scene. |
+
+## Living water
+
+`src/worlds/water.js` covers the prepared picture with the same painting and a WebGL 2 lake. The landscape worker paints two layers with the code that made the pictures: the open lake with the far shore, and everything standing in front of it. The shader animates the lake, reflects both layers, and answers every strike with a wave from the bar's place on the screen.
+
+`framing.js` places the painting for a gaze between the water at the player's feet (0) and the whole landscape (1). At 1 it matches the picture's cover fit exactly, so the exploration camera starts from the same frame. Wildlife uses the same placement. `calm.js` lifts the gaze while the fold ends and lowers it with the returning instrument. The fold's own timeline is unchanged.
+
+The picture stays underneath. It is what players see without WebGL 2, on a software renderer, after a lost context, or when workers are unavailable. The water lowers its resolution before it drops frames, and draws every other frame while nothing is moving.
+
+## The portrait path
+
+On an upright screen the same bars float on the lake as a path. `src/instrument/path.js` designs each bar on the screen and lays it on the water through `framing.js`, so the Three.js camera and the water shader always share one view. The water draws the bars' shade. Picking measures the distance to each bar in pixels, which gives the small far bars a wider reach.
+
+The path has no case, so the bars follow `barPose` from the fold's timeline and then sink from the centre outwards. A rotation during the fold derives the new pose from the same time. Without living water, portrait keeps the two framed rows and their shutters.
 
 ## Audio and transport
 
@@ -22,6 +36,7 @@ Holiday playback and recording share the explicit transport coordinator. Claimin
 
 - `xylophone:take:v1:<id>` stores one JSON object with `id`, `created`, `duration`, and `notes`. Each note is `[elapsedMilliseconds, pitch, recordedInstrument]`. Replay follows the current instrument selection. Keep the key and data format readable across releases.
 - `xylophone:last-holiday-song:<holidayId>` stores the last played song ID to vary future suggestions.
+- `bamboo.curious` remembers the choice between calm (`off`, the default) and curious (`on`). `bamboo.autoCamera` remembers whether the camera moves by itself in curious mode.
 - A holiday score uses BPM and note tuples `[pitch, startBeat, durationBeats, velocity]`. One beat represents a quarter note. The catalog groups scores by stable holiday ID.
 
 The date lookup and take decoder can be tested directly. The browser suite verifies how the packaged HTML, feature controllers, and audio graph work together.

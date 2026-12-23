@@ -75,6 +75,50 @@ test('welcome follows Jerusalem midnight in a different browser timezone', () =>
         assert.match(await page.locator('#holiday-intro').textContent(), /^בעוד יומיים/);
     }, {zone: 'America/Los_Angeles'}));
 
+async function curious(page) {
+    await page.addInitScript(() => localStorage.setItem('bamboo.curious', 'on'));
+}
+
+// Living water declines software rendering. Allow it here, and keep a log of its waves.
+async function livingWater(page) {
+    await page.addInitScript(() => {
+        const getContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, options) {
+            if (!options?.failIfMajorPerformanceCaveat) return getContext.call(this, type, options);
+            const gl = getContext.call(this, type, {...options, failIfMajorPerformanceCaveat: false});
+            const names = new Map(), locate = gl.getUniformLocation, set = gl.uniform4fv, one = gl.uniform1f;
+            window.testWater = {waves: 0, latest: 0, banks: 0};
+            gl.getUniformLocation = function (program, name) {
+                const location = locate.call(this, program, name);
+                names.set(location, name);
+                return location;
+            };
+            gl.uniform4fv = function (location, values) {
+                if (names.get(location) === 'strikes') {
+                    const starts = values.filter((v, i) => i % 4 === 2 && v < 1e5);
+                    window.testWater.waves = starts.length;
+                    window.testWater.latest = Math.max(window.testWater.latest, ...starts);
+                }
+                return set.call(this, location, values);
+            };
+            gl.uniform1f = function (location, value) {
+                if (['banks', 'night'].includes(names.get(location))) window.testWater[names.get(location)] = value;
+                return one.call(this, location, value);
+            };
+            return gl;
+        };
+    });
+}
+
+function withoutLivingWater(page) {
+    return page.addInitScript(() => {
+        const getContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, options) {
+            return options?.failIfMajorPerformanceCaveat ? null : getContext.call(this, type, options);
+        };
+    });
+}
+
 async function trackAudio(page) {
     await page.addInitScript(() => {
         const outputs = new Map();
@@ -257,7 +301,74 @@ test('the bamboo overview keeps its original picture and wildlife canvas across 
         await page.keyboard.press('Home');
         await page.waitForFunction(() => document.querySelectorAll('#world-stage canvas').length === 1);
         assert(await sameLayers());
-    }, {setup: page => page.emulateMedia({reducedMotion: 'reduce'})}));
+    }, {setup: async page => { await curious(page); await page.emulateMedia({reducedMotion: 'reduce'}); }}));
+
+test('calm keeps the valley still, and curious brings the camera and the creatures', () =>
+    inStudio(ordinaryDay, async page => {
+        const choice = name => page.locator('.calm-mode [data-mode=' + name + ']');
+        const canvases = () => page.locator('#world-stage canvas').count();
+        const painted = () => page.locator('#world-stage canvas').last().evaluate(canvas => {
+            // The lilies' corner holds only faint glints until the creatures arrive.
+            const {width, height} = canvas;
+            const data = canvas.getContext('2d').getImageData(width * .36, height * .66, width * .14, height * .05).data;
+            return data.reduce((sum, value, i) => sum + (i % 4 === 3 && value > 150), 0);
+        });
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#instrument-area.departed').waitFor({state: 'attached'});
+        assert.equal(await choice('calm').getAttribute('aria-checked'), 'true');
+        await page.keyboard.press('=');
+        await page.waitForTimeout(150);
+        assert.equal(await canvases(), 1, 'calm has no camera');
+        assert.equal(await page.locator('#calm-camera').isVisible(), false);
+        assert.equal(await painted(), 0);
+        await page.mouse.move(200, 500);
+        await choice('curious').click();
+        assert.equal(await choice('curious').getAttribute('aria-checked'), 'true');
+        assert(await painted() > 0);
+        await page.keyboard.press('=');
+        await page.locator('#calm-overview').waitFor();
+        // The arrows choose a mode while the control has focus, without changing the landscape.
+        await choice('curious').press('ArrowRight');
+        assert.equal(await choice('calm').getAttribute('aria-checked'), 'true');
+        assert.equal(await page.locator('.studio-worlds .env-btn.active').getAttribute('data-env'), 'bamboo');
+        await page.waitForFunction(() => document.querySelectorAll('#world-stage canvas').length === 1);
+        assert.equal(await painted(), 0);
+        await choice('calm').press('ArrowRight');
+        await page.locator('#calm-exit').focus();
+        await page.keyboard.press('ArrowLeft');
+        assert.equal(await page.locator('.calm-mode').isVisible(), false, 'other landscapes have nothing to choose');
+        await page.reload();
+        for (const key of 'agda') await page.keyboard.press(key);
+        assert.equal(await choice('curious').getAttribute('aria-checked'), 'true', 'the choice is remembered');
+    }, {viewport: {width: 1280, height: 720}, setup: page => page.emulateMedia({reducedMotion: 'reduce'})}));
+
+test('a tapped creature is visited, and calm glides back out', () =>
+    inStudio(ordinaryDay, async page => {
+        await page.evaluate(() => {
+            window.views = [];
+            document.querySelector('#world-stage canvas').addEventListener('valleyview', e => views.push(e.detail));
+        });
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#instrument-area.departed').waitFor({state: 'attached'});
+        await page.touchscreen.tap(...await page.evaluate(() => {
+            // The lilies in the tall painting.
+            const scale = Math.max(innerWidth / 640, innerHeight / 1160);
+            return [innerWidth / 2 + (276 - 320) * scale, innerHeight / 2 + (786 - 580) * scale];
+        }));
+        await page.waitForFunction(() => views.at(-1)?.zoom > 4);
+        await page.locator('.calm-mode [data-mode=calm]').evaluate(node => node.click());
+        await page.waitForFunction(() => views.at(-1).zoom === 1 && document.querySelectorAll('#world-stage canvas').length === 1);
+        const out = await page.evaluate(() => views.slice(views.findLastIndex((v, i) => i && v.zoom > views[i-1].zoom)).map(v => v.zoom));
+        assert(out.length > 8, 'the way back is a glide');
+        // Touching the scene on the way out ends the glide at once.
+        await page.touchscreen.tap(200, 300);
+        await page.locator('.calm-mode [data-mode=curious]').click();
+        await page.keyboard.press('=');
+        await page.locator('#calm-overview').waitFor();
+        await page.locator('.calm-mode [data-mode=calm]').evaluate(node => node.click());
+        await page.touchscreen.tap(200, 300);
+        await page.waitForFunction(() => views.at(-1).zoom === 1);
+    }, {touch: true, timeout: 20000, setup: curious}));
 
 test('calm mode changes landscape by arrows, keys and swipe, and crossfades its sound', () =>
     inStudio(ordinaryDay, async page => {
@@ -316,6 +427,50 @@ test('calm mode keeps the selected landscape in the offline package', () =>
         await page.locator('#calm-exit').click();
         assert(await page.locator('#instrument-area').isVisible());
     }, {url: pathToFileURL(resolve('dist/index.html')).href}));
+
+for (const packaged of [false, true]) {
+    test('water answers strikes and touches, and shows the whole painting in calm mode' + (packaged ? ' from disk' : ''), async () => {
+        const webgl = await chromium.launch({
+            channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
+            args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+        });
+        try {
+            await inStudio(ordinaryDay, async page => {
+                const latest = () => page.evaluate(() => window.testWater.latest);
+                await page.locator('.living-water.ready').waitFor({state: 'attached'});
+                assert.equal(await page.evaluate(() => window.testWater.banks), 0, 'open water while playing');
+                await page.keyboard.press('g');
+                await page.waitForFunction(() => window.testWater.waves === 1);
+                await page.locator('#btn-instrument').click();
+                for (const key of 'agda') await page.keyboard.press(key);
+                await page.locator('#calm.arrived').waitFor({state: 'attached'});
+                await page.waitForFunction(() => window.testWater.banks === 1);
+                assert.equal(await page.locator('#instrument-area').isVisible(), false);
+                const before = await latest();
+                await page.touchscreen.tap(200, 500);
+                await page.waitForFunction(n => window.testWater.latest > n, before);
+                const after = await latest();
+                await page.touchscreen.tap(200, 100);
+                await page.touchscreen.tap(200, 780);
+                await page.waitForTimeout(300);
+                assert.equal(await latest(), after, 'the sky and the grass are not water');
+                await page.keyboard.press('ArrowLeft');
+                await page.locator('#world-stage img[src*="sunset-"]').waitFor({state: 'attached'});
+                await page.keyboard.press('Escape');
+                await page.waitForFunction(() => window.testWater.banks === 0 && !document.getElementById('instrument-area').inert);
+                // A landscape chosen before the first water is painted gets its own water.
+                await page.reload();
+                await page.evaluate(() => document.querySelector('[data-env=alpine]').click());
+                await page.locator('.living-water.ready').waitFor({state: 'attached'});
+                await page.waitForTimeout(1500);
+                assert.equal(await page.evaluate(() => window.testWater.night), 1);
+            }, {browserInstance: webgl, timeout: 40000, touch: true, setup: livingWater,
+                ...(packaged ? {url: pathToFileURL(resolve('dist/index.html')).href} : {})});
+        } finally {
+            await webgl.close();
+        }
+    });
+}
 
 test('old recording uses selected timbre and switches on future strikes', () =>
     inStudio(ordinaryDay, async page => {
@@ -633,7 +788,7 @@ test('mobile keys use nearly the full safe width and stay clear of the controls'
     }
 });
 
-test('portrait 3D plays both octaves and reverses the shutters across a rotation', async () => {
+test('portrait 3D without living water plays both octaves and reverses the shutters across a rotation', async () => {
     const webgl = await chromium.launch({
         channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
         args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
@@ -681,7 +836,81 @@ test('portrait 3D plays both octaves and reverses the shutters across a rotation
             assert.equal(await page.locator('#instrument-area').isVisible(), false);
             await page.keyboard.press('Escape');
             assert.equal(await page.locator('#instrument-area').isVisible(), true);
-        }, {...softwareView(webgl), touch: true, setup: observeThree});
+        }, {...softwareView(webgl), touch: true, setup: async page => {
+            await withoutLivingWater(page);
+            await observeThree(page);
+        }});
+    } finally {
+        await webgl.close();
+    }
+});
+
+test('path over the living water plays every note, sinks, and survives a rotation', async () => {
+    const webgl = await chromium.launch({
+        channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
+        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    });
+    try {
+        await inStudio(ordinaryDay, async page => {
+            await page.locator('.living-water.ready').waitFor({state: 'attached'});
+            await page.locator('#canvas-container canvas:not(.awaiting-water)').waitFor();
+            await page.waitForFunction(() => window.testInstrument?.camera.isPerspectiveCamera);
+            const keys = await page.evaluate(() => {
+                const {scene, camera} = window.testInstrument;
+                const rect = document.querySelector('#canvas-container canvas').getBoundingClientRect();
+                const points = [];
+                scene.traverse(bar => {
+                    if (!bar.userData.playableBar) return;
+                    const v = bar.getWorldPosition(new THREE.Vector3()).project(camera);
+                    points.push({id: bar.parent.name, x: rect.left + rect.width * (1 + v.x) / 2,
+                        y: rect.top + rect.height * (1 - v.y) / 2});
+                });
+                return points;
+            });
+            assert.equal(keys.length, 25);
+            await page.locator('#record-toggle').tap();
+            for (const key of keys) await page.touchscreen.tap(key.x, key.y);
+            await page.locator('#record-toggle').tap();
+            assert.deepEqual(await page.evaluate(prefix => {
+                const key = Object.keys(localStorage).find(item => item.startsWith(prefix));
+                return JSON.parse(localStorage.getItem(key)).notes.map(note => note[1]);
+            }, prefix), keys.map(key => key.id));
+
+            const depth = () => page.evaluate(() => {
+                const {scene} = window.testInstrument;
+                return scene.getObjectByName('C#4').position.y;
+            });
+            assert(await depth() > 0);
+            for (const key of 'agda') await page.keyboard.press(key);
+            await page.locator('#calm.arrived').waitFor({state: 'attached'});
+            assert(await depth() < 0, 'the bars went under the water');
+            await page.keyboard.press('Escape');
+            await page.waitForFunction(() => !document.getElementById('instrument-area').inert);
+            assert(await depth() > 0);
+
+            // Turn the phone in the middle of the fold: the framed instrument takes over.
+            for (const key of 'agda') await page.keyboard.press(key);
+            await page.waitForFunction(() =>
+                Math.abs(window.testInstrument.scene.getObjectByName('C#4').rotation.z) > .8);
+            await page.setViewportSize({width: 844, height: 390});
+            await page.keyboard.press('Escape');
+            await page.waitForFunction(() => {
+                const bar = window.testInstrument.scene.getObjectByName('C#4');
+                return !document.getElementById('instrument-area').inert && bar.rotation.z === 0 &&
+                    bar.scale.x === 1 && bar.parent.parent.visible;
+            });
+            await page.setViewportSize({width: 390, height: 844});
+            await page.waitForFunction(() => window.testInstrument.scene.getObjectByName('C#4').scale.x !== 1);
+            await page.emulateMedia({reducedMotion: 'reduce'});
+            for (const key of 'agda') await page.keyboard.press(key);
+            await page.locator('#calm.arrived').waitFor({state: 'attached'});
+            assert.equal(await page.locator('#instrument-area').isVisible(), false);
+            await page.keyboard.press('Escape');
+            assert.equal(await page.locator('#instrument-area').isVisible(), true);
+        }, {...softwareView(webgl), timeout: 40000, touch: true, setup: async page => {
+            await livingWater(page);
+            await observeThree(page);
+        }});
     } finally {
         await webgl.close();
     }
@@ -870,4 +1099,4 @@ test('automatic valley camera yields to touch, respects reduced motion and remem
         assert.equal(await camera.getAttribute('aria-pressed'), 'false');
         await page.keyboard.press('ArrowLeft');
         await camera.waitFor({state:'hidden'});
-    }, {touch:true, timeout:30000}));
+    }, {touch:true, timeout:30000, setup:curious}));

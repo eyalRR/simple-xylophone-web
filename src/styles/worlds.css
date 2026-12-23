@@ -41,3 +41,13 @@
 @media (prefers-reduced-motion: reduce) {
     #world-stage .world-arrival { animation: none; }
 }
+
+/* Living water repeats the picture beneath it, and fades in once its landscape is painted.
+   It stays above the exploration scene, which takes over as the camera comes close. */
+#world-stage .living-water { z-index: 1; visibility: hidden; }
+#world-stage .living-water.ready { visibility: visible; }
+#world-stage canvas:last-child { z-index: 2; }
+@media (prefers-reduced-motion: no-preference) {
+    #world-stage .living-water.ready { animation: water-arrival .9s ease-out; }
+}
+@keyframes water-arrival { from { filter: opacity(0); } }

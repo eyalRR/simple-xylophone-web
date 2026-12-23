@@ -13,7 +13,7 @@ initGlass();
 const audio = new SoundEngine();
 const transport = createTransport();
 const stage = document.getElementById('world-stage');
-const worlds = initWorlds(stage);
+const worlds = initWorlds(stage, () => instrument.resettle());
 stage.addEventListener('valleyview', event => {
     audio.moveListener(event.detail, stage.clientWidth/stage.clientHeight);
 }, true);
@@ -28,17 +28,24 @@ let holiday;
 const instrument = initInstrument({
     container: document.getElementById('canvas-container'),
     setFlightBand: worlds.setFlightBand,
+    water: worlds,
     instrument: instrumentId,
     labelMode,
     onStrike(note) {
         holiday?.cancelAutoplay();
         recorder.capture(note.id, instrumentId);
         audio.playNote(note.freq, note.pan);
-        instrument.animateNote(note);
+        animateNote(note);
     },
     onGesture: (id, separate) => calm.listen(id, separate),
     unlockAudio: () => { void audio.resume().catch(() => {}); },
 });
+// Every sounding bar, live or played back, moves the water under it. Higher notes make shorter waves.
+function animateNote(note) {
+    instrument.animateNote(note);
+    const spot = instrument.place(note);
+    if (spot) worlds.ripple(spot.x, spot.y, (note.freq / 261.63) ** .5);
+}
 // Phones only allow audio once a touch ends (touchend/pointerup), not on pointerdown, so the
 // first tap's unlock above is refused. Keep asking on release until the context runs; the
 // first note, already queued, then sounds as the finger lifts instead of being lost.
@@ -49,10 +56,10 @@ function unlockOnRelease() {
     }).catch(() => {});
 }
 for (const type of releaseEvents) document.addEventListener(type, unlockOnRelease, true);
-const recorder = initRecorder({audio, transport, animateNote: instrument.animateNote});
+const recorder = initRecorder({audio, transport, animateNote});
 
 const calm = initCalm({
-    instrument, transport, audio, setAmbience,
+    instrument, transport, audio, setAmbience, worlds,
     hasSound: () => ambienceEnabled,
     currentWorld: () => worldKey,
     switchWorld: (key, direction) => applyWorld(key, {direction, crossfade: true}),
@@ -108,4 +115,4 @@ window.addEventListener('orientationchange', () => {
 
 applyWorld(worldKey);
 instrument.resize();
-holiday = initHolidayPlayer({audio, transport, animateNote: instrument.animateNote});
+holiday = initHolidayPlayer({audio, transport, animateNote});

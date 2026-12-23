@@ -7,6 +7,10 @@
         sakura: {seed: 814, sky: ['#a9c7cb', '#e4d5cb', '#f6dec9'], sun: [904, 158, 45, '#fae8c8'], water: ['#c7cec3', '#a5b9ae', '#899e91'], glint: '#f9e2d1', ink: '#776677'}
     };
 
+    const waterlines = {bamboo: 420, sunset: 369, alpine: 432, sakura: 421};
+    // Where the sun stands across the scene, for a view showing this much of its width.
+    const sunColumn = (key, visible) => key === 'bamboo' && visible < 700 ? 793 : settings[key].sun[0];
+
     function generator(seed) {
         return () => {
             seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -436,6 +440,11 @@
                 const [x,y]=bank[Math.floor(r()*bank.length)];
                 pine(c,x,y+3,4+r()*20,r,['#667e83','#6e8587','#72888a']);
             }
+            // Small, warm window on the far shore.
+            c.fillStyle='#a39287'; c.fillRect(488,394,18,11);
+            poly(c,[[485,395],[498,385],[510,395]],'#67737a');
+            c.fillStyle='#f6ce93'; c.fillRect(492,397,3,4);c.fillRect(499,397,3,4);
+            if (layer) c = layer('banks');
             island(c,[[-6,448],[57,449],[149,464],[203,480],[244,481],[319,498],[271,502],[228,504],[211,520],[155,531],[88,554],[-6,572]],r,['#728486','#60777b']);
             island(c,[[1406,435],[1310,450],[1269,462],[1221,466],[1162,486],[1094,497],[1065,509],[1120,511],[1155,527],[1209,539],[1234,556],[1301,567],[1369,592],[1406,609]],r,['#738386','#5d7476']);
             for(let i=0;i<71;i++) {
@@ -444,10 +453,6 @@
                 pine(c,x,(side?446:448)+d*.19+(r()-.5)*9,(22+r()*78)*(1-d/340),r,['#5c7176','#647c7d','#6e8583']);
             }
             for(let i=0;i<15;i++) rocks(c,207+i*8,486+i*1.1+r()*7,.3+r()*.5,r,['#7d888b','#b0aba6']);
-            // Small, warm window on the far shore.
-            c.fillStyle='#a39287'; c.fillRect(488,394,18,11);
-            poly(c,[[485,395],[498,385],[510,395]],'#67737a');
-            c.fillStyle='#f6ce93'; c.fillRect(492,397,3,4);c.fillRect(499,397,3,4);
         } else if(key==='sunset') {
             const head=outline([[1403,288],[1365,305],[1308,306],[1253,326],[1187,329],[1158,340],[1070,343],[1014,359],[963,358],[929,369],[900,375]],4,r);
             poly(c,[...head,[929,380],[1018,376],[1041,375],[1157,371],[1248,370],[1403,359]],'#9b9085');
@@ -455,6 +460,7 @@
                 const [x,y]=head[Math.floor(r()*head.length)]; stroke(c,[[x,y],[x-3,y+3+r()*5]],'#b9a58d',.8);
             }
             lighthouse(c,1109,344,.67);
+            if (layer) c = layer('banks');
             // A ledge worn smooth at the top and broken into facets by the tide.
             const cliff=[[-5,358],[70,353],[151,365],[212,366],[256,380],[282,381],[305,391],[346,396],[328,408],[294,410],[277,418],[199,418],[141,431],[75,433],[-5,446]];
             poly(c,outline(cliff,3,r),'#8a8783');
@@ -472,6 +478,7 @@
             ridge(c,[[426,419],[463,408],[494,407],[520,423]],['#9da68e','#aab09a'],425,r,3);
             ridge(c,[[569,425],[590,408],[629,411],[663,420]],['#9da68e','#aab09a'],426,r,3);
             bridge(c,488,411,.9);
+            if (layer) c = layer('banks');
             island(c,[[-2,471],[66,467],[124,477],[182,475],[241,495],[324,511],[371,526],[337,529],[284,520],[253,531],[209,556],[132,571],[56,590],[-4,609]],r,['#9ea68a','#85957e']);
             island(c,[[1404,477],[1311,480],[1240,498],[1160,511],[1101,531],[1061,544],[1118,546],[1160,555],[1193,572],[1240,583],[1322,608],[1404,630]],r,['#a4ac91','#909d85']);
             cherry(c,127,476,1.28,1,r);cherry(c,35,481,1.58,1,r);
@@ -522,9 +529,9 @@
         beginPlane('lake');
         // Keep a margin around the disk on narrow phones, in both the
         // original preview and the live layers used during a camera pass.
-        const sunX = key === 'bamboo' && right-left < 700 ? 793 : settings[key].sun[0];
+        const sunX = sunColumn(key, right-left);
         sky(c,key,r,sunX);
-        const waterline={bamboo:420,sunset:369,alpine:432,sakura:421}[key];
+        const waterline=waterlines[key];
         if(key==='bamboo') bambooMountains(c,r);
         else if(key==='sunset') coast(c,r);
         else if(key==='alpine') alpineRidges(c,r);
@@ -672,17 +679,18 @@
         };
     }
 
-    function wildlife(c, key, seconds, left, right, band) {
+    // Living water brings its own light, so the painted glints step back with it.
+    function wildlife(c, key, seconds, left, right, band, glints = 1) {
         const breeze = settings[key];
-        const waterline = {bamboo:420, sunset:369, alpine:432, sakura:421}[key];
+        const waterline = waterlines[key];
         const random = generator(breeze.seed + 22);
         // Narrow brush strokes catch light on different crests as water passes.
-        for (let i = 0; i < 46; i++) {
+        for (let i = 0; i < 46 && glints > 0; i++) {
             const x = 300 + random() * 800;
             const y = waterline + 3 + random() * (key === 'bamboo' ? 180 : 228);
             const phase = random() * TAU;
             const wave = Math.sin(seconds * .64 + phase);
-            c.globalAlpha = .08 + .28 * (1 + wave) / 2;
+            c.globalAlpha = glints * (.08 + .28 * (1 + wave) / 2);
             const width = 3 + (y-waterline) * .12;
             stroke(c, [[x + wave*3, y], [x+width*.45+wave*3,y-.7], [x+width+wave*3,y]], breeze.glint, 1.2);
         }
@@ -726,4 +734,4 @@
     }
 
 
-export {W, H, settings, viewport, scene as paintWorldPreview, wildlife};
+export {W, H, settings, waterlines, sunColumn, viewport, scene as paintWorldPreview, wildlife};

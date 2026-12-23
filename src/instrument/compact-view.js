@@ -58,6 +58,13 @@ export function createCompactView(container, strike) {
         if (button && compact.offsetWidth) button.animate([{filter:'brightness(1.35)',transform:'translateY(2px)'},{filter:'brightness(1)',transform:'translateY(0)'}],{duration:220});
     }
 
+    function place(id) {
+        const button = compactButtons.get(id);
+        if (!button?.offsetWidth) return null;
+        const {left, top, width, height} = button.getBoundingClientRect();
+        return {x: left + width / 2, y: top + height / 2};
+    }
+
     function setFold(time) {
         if (!compact.offsetWidth && time) return;
         const {separate, travel} = casingPose(time);
@@ -76,5 +83,5 @@ export function createCompactView(container, strike) {
     }
 
     mount();
-    return {update, flash, setFold};
+    return {update, flash, place, setFold};
 }

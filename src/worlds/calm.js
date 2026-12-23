@@ -1,5 +1,5 @@
 import {OPEN_SECONDS, CLOSE_SECONDS} from '../instrument/fold.js';
-import {NOTES} from '../instrument/notes.js';
+import {NOTES, NOTES_BY_PITCH} from '../instrument/notes.js';
 import {initCalmSwitcher} from './calm-switcher.js';
 
 // Fold sounds: each natural key chimes softly as it flips into the case (fold.js barPose
@@ -12,8 +12,15 @@ const FOLD_CUES = [
     {time: 3.43, play: audio => audio.foldKnock()},
 ];
 
+// Once the bars are on their way out, the gaze lifts from the water to the whole landscape.
+// On the way back it comes down together with them.
+const LIFT_FROM = 2.7, LIFT_SECONDS = 4.5, LOWER_SECONDS = 2.7;
+
+// Quiet notes for touching the water, from the far shore (high) to the near one (low).
+const waterNotes = ['G5', 'E5', 'D5', 'C5', 'A4', 'G4', 'E4', 'C4'];
+
 const melody = ['C4', 'G4', 'E4', 'C4'];
-export function initCalm({ instrument, transport, setAmbience, hasSound, audio, currentWorld, switchWorld }) {
+export function initCalm({ instrument, transport, setAmbience, hasSound, audio, currentWorld, switchWorld, worlds }) {
     let root = document.getElementById('calm'),
         area = document.getElementById('instrument-area'),
         exitButton = document.getElementById('calm-exit'),
@@ -24,8 +31,9 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio, 
         returnFocus,
         previousSound,
         frame,
-        phase = 0;
-    const switcher = initCalmSwitcher({root, currentWorld, switchWorld});
+        phase = 0,
+        gaze = 0;
+    const switcher = initCalmSwitcher({root, currentWorld, switchWorld, setCurious: worlds.setCurious, touchWater});
     const hint = document.getElementById('calm-hint');
     const picker = document.getElementById('world-picker');
     const chart = hint.querySelector('.constellation');
@@ -71,11 +79,15 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio, 
     function transition(leaving) {
         cancelAnimationFrame(frame);
         area.classList.remove('departed');
+        root.classList.remove('arrived');
         const from = phase;
         const target = Number(leaving);
         const start = performance.now();
         const duration = (leaving ? OPEN_SECONDS : CLOSE_SECONDS) * 1000;
+        let last = start;
         function animate(now) {
+            const step = Math.max(0, now - last) / 1000;
+            last = now;
             const delta = Math.max(0, now - start) / duration;
             const previous = phase;
             phase = reducedMotion.matches ? target :
@@ -87,11 +99,25 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio, 
                     if ((previous * OPEN_SECONDS < cue.time) !== (time < cue.time)) cue.play(audio);
                 }
             }
-            if (phase !== target) frame = requestAnimationFrame(animate);
-            else if (leaving) area.classList.add('departed');
-            else area.inert = false;
+            if (reducedMotion.matches || (leaving && !worlds.canLookUp())) gaze = target;
+            else if (!leaving) gaze = Math.max(0, gaze - step / LOWER_SECONDS);
+            else if (time >= LIFT_FROM) gaze = Math.min(1, gaze + step / LIFT_SECONDS);
+            worlds.lookUp(gaze);
+            instrument.lookUp();
+            if (phase === target) {
+                if (leaving) area.classList.add('departed');
+                else area.inert = false;
+            }
+            if (phase !== target || gaze !== target) frame = requestAnimationFrame(animate);
+            else if (leaving) root.classList.add('arrived');
         }
         animate(start);
+    }
+    function touchWater(x, y) {
+        const depth = y / innerHeight;
+        const id = waterNotes[Math.min(7, Math.max(0, Math.floor((depth - .3) / .7 * 8)))];
+        const note = NOTES_BY_PITCH.get(id);
+        if (worlds.ripple(x, y, 1.1) && hasSound()) audio.waterTouch(note.freq, x / innerWidth * 1.4 - .7);
     }
     function enter() {
         if (root.hidden && record.dataset.mode !== 'capturing') {

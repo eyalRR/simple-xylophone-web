@@ -1,5 +1,6 @@
 import {movingDetail} from './moving-detail.js';
 import {paintWorldPreview} from './artwork.js';
+import {createWorker} from './painter.js';
 
 const depth = {lake: 0, banks: .036, grove: .082, grass: .11, paper: 0};
 export function planeScale(name, zoom) {
@@ -144,13 +145,6 @@ export function createValley(root) {
             if (window.requestIdleCallback) idle = requestIdleCallback(job);
             else job();
         });
-    }
-    function createWorker() {
-        if (typeof VALLEY_WORKER === 'string') {
-            const url = URL.createObjectURL(new Blob([VALLEY_WORKER], {type:'text/javascript'}));
-            try { return new Worker(url); } finally { URL.revokeObjectURL(url); }
-        }
-        return new Worker('./src/worlds/valley-worker.js', {type:'module'});
     }
     let workerFailed = false;
     function attachDetail(thread) {

@@ -133,3 +133,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #176866; outline-
 .compact-rack:last-child { width:87.75%; justify-self:center; }
 .compact-rack:last-child .compact-bar { left:calc(1% + var(--lane)*14%); width:13.25%; }
 .compact-rack:last-child .compact-bar.sharp { width:10.5%; margin-left:1.42%; }
+
+#canvas-container canvas { transition: opacity .9s ease; }
+#canvas-container canvas.awaiting-water { opacity: 0; }
