@@ -1,13 +1,42 @@
-// Coordinates in the two original paintings. Both the brush and lens use this map.
+// Coordinates in the two original paintings, wide and tall. Both the brush and lens use this map.
 export const subjects = {
-    shoal: [[1120,650], [450,729]],
-    lilies: [[728,690], [276,786]],
-    landing: [[956,512], [465,604]],
-    shallows: [[557,734], [187,840]],
-    bank: [[406,661], [139,919]],
-    meadow: [[953,813], [384,931]],
-    swifts: [[1160,166], [421,223]],
+    bamboo: {
+        shoal: [[1120,650], [450,729]],
+        lilies: [[728,690], [276,786]],
+        landing: [[956,512], [465,604]],
+        shallows: [[557,734], [187,840]],
+        bank: [[406,661], [139,919]],
+        meadow: [[953,813], [384,931]],
+        swifts: [[1160,166], [421,223]],
+    },
+    sunset: {
+        shoal: [[1000,640], [400,760]],
+        bank: [[226,699], [170,924]],
+        swifts: [[560,262], [150,392]],
+        lighthouse: [[1331,386], null],
+    },
+    alpine: {
+        shoal: [[900,660], [360,760]],
+        shallows: [[330,664], [470,846]],
+        bank: [[1372,592], [150,922]],
+        swifts: [[640,196], [300,214]],
+        cabin: [[597,474], [33,558]],
+    },
+    sakura: {
+        shoal: [[1120,640], [460,740]],
+        lilies: [[760,690], [290,790]],
+        shallows: [[470,684], [160,846]],
+        bridge: [[650,478], [150,564]],
+    },
 };
+
+// These travel through the scene, so their place comes from its clock: a flock that crosses
+// the sky, and the ones that never leave it.
+const flocks = {bamboo: 9, sunset: 5, alpine: 5};
+const wanderers = {sunset: ['boat'], sakura: ['butterflies']};
+const roams = name => name === 'boat' || name === 'butterflies';
+// Landmarks and wanderers: how close to come, and the width to keep in the frame.
+const portraits = {lighthouse: [9, 130], cabin: [10, 120], bridge: [6, 210], boat: [9, 120], butterflies: [6, 210]};
 
 export function fishPosition(time, phase) {
     const angle = time * .19 + phase;
@@ -18,19 +47,32 @@ const overview = {zoom: 1, x: 0, y: 0};
 const depths = {shoal: 9.2, lilies: 14, landing: 24, shallows: 11, bank: 12, meadow: 19, swifts: 9, herons: 9};
 const bound = (v, zoom) => Math.min(0, Math.max(1 - zoom, v));
 
-export function position(name, aspect) {
+// One pixel of the painting, as a share of the screen's height.
+const paintingScale = aspect => aspect <= 2/3 ? Math.max(aspect / 640, 1 / 1160) : Math.max(aspect / 1680, 1 / 984);
+
+function whereabouts(name, aspect, world, flight) {
+    return roams(name) ? {...flight(0, name), scale: paintingScale(aspect)} : position(name, aspect, world);
+}
+
+// What this painting has to show. Some landmarks stand outside the tall one.
+function present(world, aspect) {
+    const tall = Number(aspect <= 2/3);
+    return [...Object.keys(subjects[world]).filter(name => subjects[world][name][tall]), ...wanderers[world] ?? []];
+}
+
+export function position(name, aspect, world = 'bamboo') {
     const tall = aspect <= 2/3;
     const [w,h] = tall ? [640,1160] : [1680,984];
-    const [x,y] = subjects[name][Number(tall)];
-    const scale = Math.max(aspect / w, 1 / h);
+    const [x,y] = subjects[world][name][Number(tall)];
+    const scale = paintingScale(aspect);
     return {x: .5 + (x - w/2)*scale/aspect, y: .5 + (y - h/2)*scale, scale};
 }
 
 // The creature under a finger, in the coordinates of the current view.
-export function subjectAt(point, view, aspect, reach) {
+export function subjectAt(point, view, aspect, reach, world = 'bamboo', flight) {
     let nearest = null, best = 1;
-    for (const name of Object.keys(subjects)) {
-        const {x, y, scale} = position(name, aspect);
+    for (const name of present(world, aspect)) {
+        const {x, y, scale} = whereabouts(name, aspect, world, flight);
         const dx = (view.x + view.zoom * x - point.x) * aspect;
         const dy = view.y + view.zoom * y - point.y;
         const distance = Math.hypot(dx, dy) / Math.max(reach, 46 * scale * view.zoom);
@@ -48,8 +90,9 @@ function ease(value) {
 // speed never skips a wing beat or rewinds the flight path.
 export function insectClock() {
     let time = 0, dwell = 0, speed = 1;
-    return (dt, view, aspect) => {
-        const p = position('lilies', aspect);
+    return (dt, view, aspect, world = 'bamboo') => {
+        if (!subjects[world].lilies) return time += dt;
+        const p = position('lilies', aspect, world);
         const x = view.x + view.zoom*p.x;
         const y = view.y + view.zoom*p.y;
         const focused = view.zoom > 6 && Math.abs(x-.5) < .28 && Math.abs(y-.5) < .28;
@@ -68,17 +111,17 @@ function approachSeconds(aspect, view) {
 
 // Only completed observations consume a place in the round. An interrupted
 // approach is eligible again. A flock must remain visible through the hold.
-export function createDirector(random = Math.random) {
+export function createDirector(random = Math.random, world = 'bamboo') {
     const seen = new Set();
     let last = null, count = 0, sinceFlight = 7;
     function choose(aspect, time, flight, view) {
-        const visible = Object.keys(subjects).filter(name => {
-            const {x,y} = position(name, aspect);
+        const visible = present(world, aspect).filter(name => {
+            const {x,y} = whereabouts(name, aspect, world, flight);
             return x > .015 && x < .985 && y > .015 && y < .985;
         });
         const approach = approachSeconds(aspect,view);
-        const arrival = flight(approach), departure = flight(approach+11);
-        if (sinceFlight >= 6 && arrival.x > Math.max(.16, 70*arrival.unit) && departure.x < .92 &&
+        const arrival = flocks[world] && flight(approach), departure = flocks[world] && flight(approach+11);
+        if (arrival && sinceFlight >= Math.min(6, visible.length - 1) && arrival.x > Math.max(.16, 70*arrival.unit) && departure.x < .92 &&
             departure.x > arrival.x && arrival.y > .035 && arrival.y < .96) return 'herons';
 
         // A short flight window takes precedence over the usual pullback.
@@ -87,7 +130,7 @@ export function createDirector(random = Math.random) {
         const pool = visible.filter(name => !seen.has(name));
         const start = {x:(.5-view.x)/view.zoom, y:(.5-view.y)/view.zoom};
         return pool.map(name => {
-            const p = position(name,aspect);
+            const p = whereabouts(name,aspect,world,flight);
             const distance = Math.hypot(p.x-start.x,p.y-start.y);
             const at = time + (count ? 24 : 19);
             // Match the animation clocks for a head lift, dip or wing beat.
@@ -114,18 +157,19 @@ export function createDirector(random = Math.random) {
     return {choose, complete};
 }
 
-export function journey(from, name, aspect, variation = 0, flight) {
+export function journey(from, name, aspect, variation = 0, flight, world = 'bamboo') {
     const macro = name === 'lilies';
     const portrait = aspect < 1;
     const trackingFish = name === 'shoal';
-    const flying = name === 'herons';
+    const flying = name === 'herons', roaming = roams(name);
     const approach = approachSeconds(aspect,from);
-    const target = flying ? flight(approach) : name && position(name, aspect);
+    const target = flying ? flight(approach) : name && whereabouts(name, aspect, world, flight);
     const width = (name && !flying) ? aspect / target.scale : 0;
-    const depth = flying ? Math.min(9, 1/(target.unit*99))
+    const depth = flying ? Math.min(flocks[world], 1/(target.unit*99))
         : macro ? Math.min(14, width/53)
         : trackingFish ? Math.min(9.2, width/87)
         : name === 'landing' ? Math.min(24, width/32)
+        : portraits[name] ? Math.min(portraits[name][0], width/portraits[name][1])
         : name === 'shallows' ? Math.min(11, width/62)
         : depths[name];
     const zoom = name ? Math.max(1.2, depth + variation*.12) : 1;
@@ -144,7 +188,7 @@ export function journey(from, name, aspect, variation = 0, flight) {
     const panorama = lakePass ? Math.min(1.5, 3.34*aspect) : sharedDepth;
     const bridge = crossing ? Math.min(from.zoom, zoom, panorama) : 1;
     const bend = crossing && !macro ? .021 * variation : 0;
-    const track = flying ? 10 : name === 'swifts' ? 8 : 0;
+    const track = flying ? 10 : name === 'swifts' || roaming ? 8 : 0;
     function frame(progress, time) {
         if (progress <= 0) return from;
         if (!name && (progress >= 1 || from.zoom === 1)) return overview;
@@ -173,6 +217,7 @@ export function journey(from, name, aspect, variation = 0, flight) {
             x = bird.x - bird.unit*(21 + 5.4*ahead*ease(u));
             y = bird.y - bird.unit*aspect*2;
         }
+        if (roaming) ({x, y} = flight(-lag, name));
         if (name === 'meadow') {
             x += (portrait ? 13 : 10)*target.scale/aspect;
             y -= 3*target.scale;

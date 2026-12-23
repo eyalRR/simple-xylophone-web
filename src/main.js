@@ -5,6 +5,7 @@ import {initHolidayPlayer} from './holidays/player.js';
 import {initInstrument} from './instrument/index.js';
 import {initRecorder} from './recordings/recorder.js';
 import {createTransport} from './transport.js';
+import {createPerch} from './worlds/perch.js';
 import {initWorlds} from './worlds/index.js';
 import {initGlass} from './glass.js';
 import {initWorldPicker} from './worlds/picker.js';
@@ -38,13 +39,19 @@ const instrument = initInstrument({
         animateNote(note);
     },
     onGesture: (id, separate) => calm.listen(id, separate),
+    onWater(x, y) {
+        worlds.ripple(x, y, 1);
+        calm.surface();
+    },
     unlockAudio: () => { void audio.resume().catch(() => {}); },
 });
+worlds.visit(createPerch(document.body, instrument.perch));
 // Every sounding bar, live or played back, moves the water under it. Higher notes make shorter waves.
 function animateNote(note) {
     instrument.animateNote(note);
     const spot = instrument.place(note);
     if (spot) worlds.ripple(spot.x, spot.y, (note.freq / 261.63) ** .5);
+    if (note.id === 'C6') worlds.startle();
 }
 // Phones only allow audio once a touch ends (touchend/pointerup), not on pointerdown, so the
 // first tap's unlock above is refused. Keep asking on release until the context runs; the

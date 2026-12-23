@@ -176,5 +176,5 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio, 
     });
     exitButton.addEventListener('click', exit);
     document.getElementById('calm-sound').addEventListener('click', () => setAmbience(!hasSound()));
-    return {listen};
+    return {listen, surface: switcher.surface};
 }

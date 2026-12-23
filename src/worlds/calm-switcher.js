@@ -18,16 +18,28 @@ export function initCalmSwitcher({root, currentWorld, switchWorld, setCurious, t
     const caption = panel.querySelector('.calm-world-name');
     let idle;
     const attach = initExploration(root, step, show, touchWater);
-    const mode = initMode(panel.querySelector('.calm-mode'), curious => {
+    // While playing, the choice stays out of sight until the open water is touched.
+    const playing = document.querySelector('.play-mode');
+    let resting;
+    function surface() {
+        playing.classList.add('awake');
+        clearTimeout(resting);
+        resting = setTimeout(() => playing.classList.remove('awake'), AWAKE_MS);
+    }
+    playing.addEventListener('pointerdown', surface);
+    const mode = initMode([playing, panel.querySelector('.calm-mode')], curious => {
         setCurious(curious);
-        if (root.hidden) return;
+        if (root.hidden) {
+            if (playing.classList.contains('awake')) surface();
+            return;
+        }
         show();
         if (curious) enterValley();
         else attach.release();
     });
     function enterValley() {
-        if (mode.curious() && !root.hidden && currentWorld() === 'bamboo' && root.classList.contains('arrived')) {
-            attach(createValley(root));
+        if (mode.curious() && !root.hidden && root.classList.contains('arrived')) {
+            attach(createValley(root, currentWorld()));
         }
     }
     // Follow the actual last frame of the fold and the lifted gaze, including reduced motion
@@ -51,8 +63,6 @@ export function initCalmSwitcher({root, currentWorld, switchWorld, setCurious, t
         const index = worlds.findIndex(world => world.key === currentWorld());
         dots.forEach((dot, i) => dot.classList.toggle('active', i === index));
         caption.textContent = worlds[index]?.name ?? '';
-        // Only the valley has more to discover.
-        mode.offer(currentWorld() === 'bamboo');
         return index;
     }
 
@@ -80,7 +90,9 @@ export function initCalmSwitcher({root, currentWorld, switchWorld, setCurious, t
     });
 
     return {
+        surface,
         enter() {
+            playing.classList.remove('awake');
             if (root.classList.contains('arrived')) enterValley();
             else fold.observe(root, {attributes: true, attributeFilter: ['class']});
             update();

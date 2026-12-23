@@ -355,13 +355,45 @@ function shallows(ctx, t) {
     }
 }
 
-export function paintLife(ctx, width, height, time, tall, bankScale, grassScale, insectTime = time) {
+// In painting order: what to draw, its scale, and the plane it stands on.
+const creatures = {
+    landing: [landing, .64],
+    shallows: [shallows, .86],
+    meadow: [meadow, .72, () => 'grass'],
+    bank: [bank, .72, tall => tall ? 'grass' : 'banks'],
+    lilies: [lilies, .72],
+    shoal: [shoal, .72],
+    swifts: [swifts, .72],
+};
+const mix = (a, b, t) => a + (b - a) * t;
+
+// `resting` gives a creature's place on the canvas while the instrument is played. With the
+// gaze it moves out to its own place in the painting. The others appear with the banks.
+export function paintLife(ctx, {world, width, height, time, insectTime = time, tall, planes, alpha = 1, shore = 1, lift = 1, resting}) {
     ctx.save();
     ctx.scale(width / (tall ? 640 : 1680), height / (tall ? 1160 : 984));
     ctx.lineCap = 'round';
-    ctx.globalAlpha = .78;
-    function place(draw, x, y, scale = .72) {
+    for (const [name, [draw, size, plane]] of Object.entries(creatures)) {
+        if (!subjects[world][name]) continue;
+        let [x, y] = subjects[world][name][Number(tall)], scale = size;
+        const rest = lift < 1 && resting?.(name);
+        const opacity = alpha * (rest ? mix(rest.alpha, 1, lift) : shore);
+        if (opacity <= 0) continue;
         ctx.save();
+        ctx.globalAlpha = .78 * opacity;
+        if (rest) {
+            const frame = ctx.getTransform();
+            x = mix((rest.x - frame.e) / frame.a, x, lift);
+            y = mix((rest.y - frame.f) / frame.d, y, lift);
+            scale = mix(rest.scale / frame.a, size, lift);
+        } else if (plane) {
+            const near = planes[plane(tall)];
+            const transform = ctx.getTransform();
+            const cx = (ctx.canvas.width / 2 - transform.e) / transform.a;
+            const cy = (ctx.canvas.height / 2 - transform.f) / transform.d;
+            ctx.translate(cx * (1 - near), cy * (1 - near));
+            ctx.scale(near, near);
+        }
         ctx.translate(x, y);
         ctx.scale(scale, scale);
         const {a,d,e,f} = ctx.getTransform();
@@ -370,24 +402,7 @@ export function paintLife(ctx, width, height, time, tall, bankScale, grassScale,
         }
         ctx.restore();
     }
-    function onPlane(scale, draw, x, y) {
-        ctx.save();
-        const transform = ctx.getTransform();
-        const cx = (ctx.canvas.width / 2 - transform.e) / transform.a;
-        const cy = (ctx.canvas.height / 2 - transform.f) / transform.d;
-        ctx.translate(cx * (1 - scale), cy * (1 - scale));
-        ctx.scale(scale, scale);
-        place(draw, x, y);
-        ctx.restore();
-    }
-    place(landing, ...subjects.landing[Number(tall)], .64);
-    place(shallows, ...subjects.shallows[Number(tall)], .86);
-    onPlane(grassScale, meadow, ...subjects.meadow[Number(tall)]);
-    onPlane(tall ? grassScale : bankScale, bank, ...subjects.bank[Number(tall)]);
-    place(lilies, ...subjects.lilies[Number(tall)]);
-    place(shoal, ...subjects.shoal[Number(tall)]);
-    place(swifts, ...subjects.swifts[Number(tall)]);
     ctx.restore();
 }
 
-export {brush, wash, glint, ink};
+export {brush, wash, glint, ink, carp, egret, lilies};

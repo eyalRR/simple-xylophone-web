@@ -1,7 +1,7 @@
 import {paintWorldPreview} from './artwork.js';
 
 // Rasterize outside the animation loop and transfer ownership without copying pixels.
-self.onmessage = ({data: {width, height, frames, source, water, id}}) => {
+self.onmessage = ({data: {world, width, height, frames, source, water, id}}) => {
     function plane(alpha) {
         const canvas = new OffscreenCanvas(width, height);
         canvas.getContext('2d', {alpha, willReadFrequently: true});
@@ -24,7 +24,7 @@ self.onmessage = ({data: {width, height, frames, source, water, id}}) => {
         return;
     }
     const layers = {lake: plane(false)};
-    paintWorldPreview(layers.lake, 'bamboo', name => {
+    paintWorldPreview(layers.lake, world, name => {
         layers[name] = plane(true);
         return layers[name];
     }, frames ? {source, frame: name => frames[name], omitPaper:true} : undefined);

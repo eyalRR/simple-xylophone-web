@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {reframe} from '../../src/worlds/exploration.js';
-import {journey, createDirector, subjects, insectClock, position, subjectAt} from '../../src/worlds/director.js';
+import {journey, createDirector, subjects as worlds, insectClock, position, subjectAt} from '../../src/worlds/director.js';
 
+const subjects = worlds.bamboo;
 const home = {zoom:1, x:0, y:0};
 test('automatic framing stays inside the painting and returns to the exact overview', () => {
     for (const aspect of [390/844, 768/1024, 1, 16/9, 21/9]) {
@@ -185,5 +186,47 @@ test('a tap finds the creature under the finger in both paintings and at any zoo
             assert.equal(subjectAt(at, near, aspect, reach), name);
         }
         assert.equal(subjectAt({x: .5, y: .02}, home, aspect, reach), null);
+    }
+});
+
+const drifting = (ahead, name) => name === 'boat' ? {x: .85, y: .47, unit: .002}
+    : name === 'butterflies' ? {x: .4, y: .36, unit: .002} : {x: 1.1, y: .2, unit: .001};
+const seenOn = (world, aspect) => {
+    const tall = Number(aspect <= 2/3);
+    const still = Object.keys(worlds[world]).filter(name => worlds[world][name][tall]).filter(name => {
+        const {x} = position(name, aspect, world);
+        return x > .015 && x < .985;
+    });
+    return [...still, ...{sunset: ['boat'], sakura: ['butterflies']}[world] ?? []];
+};
+
+test('every landscape shows all it has before repeating, inside its painting', () => {
+    for (const world of Object.keys(worlds)) for (const aspect of [390/844, 768/1024, 16/9, 21/9]) {
+        const director = createDirector(() => .5, world);
+        const seen = new Set();
+        let from = home;
+        for (let i = 0; i < 16; i++) {
+            const name = director.choose(aspect, 20*i, drifting, from);
+            if (name && seen.size < seenOn(world, aspect).length) assert(!seen.has(name), world + ' repeats ' + name);
+            const shot = journey(from, name, aspect, .4, drifting, world);
+            for (let step = 1; step <= 60; step++) {
+                const {zoom, x, y} = shot.frame(step/60, step);
+                assert(zoom >= 1 && zoom <= 25);
+                for (const offset of [x, y]) assert(offset <= 0 && offset >= 1-zoom, world + ' ' + name);
+            }
+            from = shot.frame(1, 60);
+            if (name) seen.add(name);
+            director.complete(name);
+        }
+        assert.deepEqual([...seen].sort(), seenOn(world, aspect).sort(), world + ' at ' + aspect);
+    }
+});
+
+test('a tap finds what lives in the other landscapes, including what travels', () => {
+    for (const world of ['sunset', 'alpine', 'sakura']) for (const aspect of [390/844, 16/9]) {
+        for (const name of seenOn(world, aspect)) {
+            const p = ['boat', 'butterflies'].includes(name) ? drifting(0, name) : position(name, aspect, world);
+            assert.equal(subjectAt(p, home, aspect, .035, world, drifting), name, world);
+        }
     }
 });

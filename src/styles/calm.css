@@ -243,17 +243,31 @@
   box-shadow: 0 2px 12px #0b1c1430;
   pointer-events: none;
 }
-.calm-mode[hidden] { display: none; }
 .calm-switch.awake > .calm-mode { opacity: .9; pointer-events: auto; }
 .calm-switch > .calm-mode:focus-within { opacity: 1; pointer-events: auto; }
-#calm .calm-mode button {
+:is(#calm, .studio-actions) .calm-mode button {
   padding: 0 18px;
   border-radius: 22px;
   color: inherit;
   text-shadow: 0 1px 6px #0b1c1499;
 }
-#calm .calm-mode button[aria-checked="true"] { background: #ffffff3d; }
-#calm .calm-mode button:hover:not([aria-checked="true"]) { background: #ffffff1f; }
+:is(#calm, .studio-actions) .calm-mode button[aria-checked="true"] { background: #ffffff3d; }
+:is(#calm, .studio-actions) .calm-mode button:hover:not([aria-checked="true"]) { background: #ffffff1f; }
+/* While playing it waits at the top, clear of every bar, until the water is touched. */
+.play-mode {
+  position: fixed;
+  z-index: 9;
+  top: calc(max(12px, env(safe-area-inset-top)) + 72px);
+  bottom: auto;
+  background: #10251c70;
+  opacity: 0;
+  transition: opacity .7s ease;
+}
+.play-mode.awake { opacity: .95; pointer-events: auto; transition-duration: .3s; }
+.play-mode:focus-within { opacity: 1; pointer-events: auto; }
+.studio-actions .play-mode button { min-height: 44px; border: 0; font-size: 14px; font-weight: 650; white-space: nowrap; }
+.studio-actions .play-mode button:not([aria-checked="true"], :hover) { background: transparent; }
+.perch { position: fixed; z-index: 2; left: 0; top: 0; width: 120px; height: 120px; pointer-events: none; }
 .calm-dots { display: flex; gap: 7px; }
 .calm-dots i {
   width: 6px;

@@ -12,9 +12,9 @@ function surface(width, height) {
 }
 
 // Each plane is painted in the same coordinates as the original landscape.
-function paintPlanes(width, height) {
+function paintPlanes(world, width, height) {
     const layers = {lake: surface(width, height)};
-    paintWorldPreview(layers.lake, 'bamboo', name => {
+    paintWorldPreview(layers.lake, world, name => {
         layers[name] = surface(width, height);
         return layers[name];
     });
@@ -90,7 +90,7 @@ function makeRenderer(canvas) {
     };
 }
 
-export function createValley(root) {
+export function createValley(root, world) {
     const stage = document.getElementById('world-stage');
     const wildlife = stage.lastElementChild;
     const scene = surface(1, 1);
@@ -119,7 +119,7 @@ export function createValley(root) {
             releaseLayers();
         }
         renderer ??= makeRenderer(scene);
-        layers ??= paintPlanes(width, height);
+        layers ??= paintPlanes(world, width, height);
     }
 
     function dimensions() {
@@ -148,7 +148,7 @@ export function createValley(root) {
     }
     let workerFailed = false;
     function attachDetail(thread) {
-        live = movingDetail(detail,thread,() => {
+        live = movingDetail(detail,world,thread,() => {
             live = null;
             workerFailed = true;
             draw(view);
@@ -182,7 +182,7 @@ export function createValley(root) {
                 schedule(upload);
             });
         };
-        worker.postMessage({width, height});
+        worker.postMessage({world, width, height});
     }
     schedule(warm);
 
@@ -240,7 +240,7 @@ export function createValley(root) {
             refine = setTimeout(() => {
                 detail.width = w;
                 detail.height = h;
-                paintWorldPreview(detail,'bamboo',() => detail,{source,frame:planeFrame});
+                paintWorldPreview(detail,world,() => detail,{source,frame:planeFrame});
                 reveal();
             }, 100);
         }
@@ -253,7 +253,8 @@ export function createValley(root) {
     return {
         draw,
         time: wildlife.valleyTime,
-        heron: wildlife.heron,
+        world,
+        flight: wildlife.flight,
         dispose() {
             stopWarmup();
             live?.dispose();

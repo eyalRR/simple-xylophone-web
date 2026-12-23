@@ -6,7 +6,7 @@ import {NOTES} from './notes.js';
 import {layPath, LEVEL, pickPath} from './path.js';
 import {EYE, FOCAL, screenAt} from '../worlds/framing.js';
 
-export function createThreeView({THREE, container, setFlightBand, water, instrument, labelMode, strike, unlockAudio, reportLayout}) {
+export function createThreeView({THREE, container, setFlightBand, water, instrument, labelMode, strike, touchWater, unlockAudio, reportLayout}) {
     if (!THREE) return null;
 
     let renderer;
@@ -469,6 +469,20 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
         return {x: rect.left + (1 + x) / 2 * rect.width, y: rect.top + (1 - y) / 2 * rect.height};
     }
 
+    // A standing place on the highest bar, clear of its label, and how far the fold has begun.
+    function perch() {
+        if (!container.offsetWidth || getComputedStyle(container).visibility === 'hidden' ||
+            renderer.domElement.classList.contains('awaiting-water')) return null;
+        const rect = renderer.domElement.getBoundingClientRect();
+        const bar = bars.find(({note}) => note.id === 'C6');
+        const point = bar.group.localToWorld(new THREE.Vector3(0, .12, bar.barLength * (path ? .3 : -.3))).project(camera);
+        return {
+            x: rect.left + (1 + point.x) / 2 * rect.width, y: rect.top + (1 - point.y) / 2 * rect.height,
+            scale: Math.max(1.1, Math.min(2, container.offsetWidth / (path ? 340 : 640))),
+            away: ease(foldTime, 0, .9),
+        };
+    }
+
     const domEl = renderer.domElement;
 
     domEl.addEventListener('pointerdown', (e) => {
@@ -477,6 +491,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
         const idx = hitTestBar(e.clientX, e.clientY);
         activePointers.set(e.pointerId, idx);
         if (idx !== -1) strike(idx, activePointers.size === 1);
+        else touchWater(e.clientX, e.clientY);
     }, { passive: false });
 
     domEl.addEventListener('pointermove', (e) => {
@@ -706,5 +721,5 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
         renderer.shadowMap.needsUpdate = true;
         requestInstrumentFrame();
     }
-    return {setFold, lookUp, resettle, animateNote, place, refreshBarMaterials, setTheme, updateViewport};
+    return {setFold, lookUp, resettle, animateNote, place, perch, refreshBarMaterials, setTheme, updateViewport};
 }
