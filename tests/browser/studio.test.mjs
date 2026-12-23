@@ -1016,7 +1016,9 @@ test('portrait 3D without living water plays both octaves and reverses the shutt
 test('path over the living water plays every note, sinks, and survives a rotation', async () => {
     const webgl = await chromium.launch({
         channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
-        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+        // Keep CI deterministic. Local Edge can render the interactive sequence in real time.
+        args: !process.env.CI && process.env.PLAYWRIGHT_CHANNEL === 'msedge'
+            ? ['--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
     });
     try {
         await inStudio(ordinaryDay, async page => {
@@ -1041,16 +1043,27 @@ test('path over the living water plays every note, sinks, and survives a rotatio
             const perch = await page.locator('.perch').boundingBox();
             const top = keys.find(key => key.id === 'C6');
             assert(Math.abs(perch.x + 60 - top.x) < 40 && Math.abs(perch.y + 96 - top.y) < 14);
+            // A software-rendered tap can return after the 2.5s auto-hide.
+            // Sample the control as each water touch bubbles past the canvas.
+            const water = {x:365, y:440};
+            await page.evaluate(({x,y}) => {
+                window.waterTouches = [];
+                document.addEventListener('pointerdown', event => {
+                    if (Math.abs(event.clientX-x) > 1 || Math.abs(event.clientY-y) > 1) return;
+                    const mode = document.querySelector('.play-mode');
+                    const style = getComputedStyle(mode);
+                    window.waterTouches.push(mode.classList.contains('awake') &&
+                        style.pointerEvents === 'auto' && style.visibility === 'visible' &&
+                        mode.getBoundingClientRect().width > 0);
+                });
+            }, water);
             await page.locator('#record-toggle').tap();
             for (const [i, key] of keys.entries()) {
-                // The open water beside the path keeps the choice of mode in view, silently.
-                if (i % 6 === 0) {
-                    await page.touchscreen.tap(365, 440);
-                    await page.locator('.play-mode.awake').waitFor();
-                }
+                if (i % 6 === 0) await page.touchscreen.tap(water.x, water.y);
                 await page.touchscreen.tap(key.x, key.y);
             }
             await page.locator('#record-toggle').tap();
+            assert.deepEqual(await page.evaluate(() => window.waterTouches), Array(5).fill(true));
             assert.deepEqual(await page.evaluate(prefix => {
                 const key = Object.keys(localStorage).find(item => item.startsWith(prefix));
                 return JSON.parse(localStorage.getItem(key)).notes.map(note => note[1]);
