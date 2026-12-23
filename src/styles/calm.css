@@ -200,7 +200,9 @@
   opacity: .62;
   transition-duration: .3s;
 }
-.calm-switch > :focus-visible, .calm-switch > :hover { opacity: 1; }
+.calm-switch > :focus-visible { opacity: 1; }
+/* A phone keeps the last tapped control hovered, which would hold it in view. */
+@media (hover: hover) { .calm-switch > :hover { opacity: 1; } }
 #calm .calm-switch > button {
   top: 50%;
   transform: translateY(-50%);
@@ -244,7 +246,7 @@
   pointer-events: none;
 }
 .calm-switch.awake > .calm-mode { opacity: .9; pointer-events: auto; }
-.calm-switch > .calm-mode:focus-within { opacity: 1; pointer-events: auto; }
+.calm-switch > .calm-mode:has(:focus-visible) { opacity: 1; pointer-events: auto; }
 :is(#calm, .studio-actions) .calm-mode button {
   padding: 0 18px;
   border-radius: 22px;
@@ -264,7 +266,7 @@
   transition: opacity .7s ease;
 }
 .play-mode.awake { opacity: .95; pointer-events: auto; transition-duration: .3s; }
-.play-mode:focus-within { opacity: 1; pointer-events: auto; }
+.play-mode:has(:focus-visible) { opacity: 1; pointer-events: auto; }
 .studio-actions .play-mode button { min-height: 44px; border: 0; font-size: 14px; font-weight: 650; white-space: nowrap; }
 .studio-actions .play-mode button:not([aria-checked="true"], :hover) { background: transparent; }
 .perch { position: fixed; z-index: 2; left: 0; top: 0; width: 120px; height: 120px; pointer-events: none; }
