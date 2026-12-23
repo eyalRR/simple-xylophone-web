@@ -44,7 +44,7 @@ export function createWater(stage, {tall: isTall, changed, heard = () => null}) 
     let current, incoming, blend = 0, gaze = 0, time = 20, scale = 1, slow = 0;
     let view = {zoom: 1, x: 0, y: 0}, frame, last = 0, skipped = false;
     let strikes = [];
-    let raft = null;
+    let raft = null, much = [1, 0];
     const waves = new Float32Array(96);
     // The next waves on their way to the beach, one second apart, and the latest few on the sand.
     const tide = createTide(), swells = new Float32Array(32), sand = new Float32Array(6);
@@ -185,6 +185,7 @@ export function createWater(stage, {tall: isTall, changed, heard = () => null}) 
             const beach = groundAt(width / 2, f.y + nearShore[5][1] * f.scale, {width, height, horizon: f.horizon});
             gl.uniform1f(at.shoreline, beach?.z ?? 0);
         }
+        gl.uniform2f(at.much, ...much);
         gl.uniform1i(at.afloat, raft ? 25 : 0);
         if (raft) {
             gl.uniform4fv(at.raft, raft.places);
@@ -272,14 +273,16 @@ export function createWater(stage, {tall: isTall, changed, heard = () => null}) 
         ready: () => Boolean(current),
         // The horizon for anything that shares the water's space, also before the first paint.
         horizon: key => retired ? null : (place() ?? geometry({key, tall: isTall()})).horizon,
-        // Bars that float on the water: {places, sizes} as in the shader, or null.
-        // Bars that only float move no faster than the water itself.
-        carry(next, moving = true) {
+        // Bars that float on the water: {places, sizes} as in the shader, or null, and the size of the
+        // waves under them. Bars that only float move no faster than the water itself.
+        carry(next, moving = true, waves = [1, 0]) {
             raft = next;
+            much = next ? waves : [1, 0];
             if (moving || quiet.matches) refresh();
         },
         // The clock of the swell, for what floats on it.
         clock: () => time,
+        rings: () => strikes,
         presence: () => current ? presence() : 0,
         banks: () => current ? bankOpacity(place()) : 1,
         lookUp(next) { gaze = next; refresh(); },
