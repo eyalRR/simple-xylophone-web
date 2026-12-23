@@ -305,7 +305,7 @@ test('the bamboo overview keeps its original picture and wildlife canvas across 
 
 test('calm keeps the valley still, and curious brings the camera and the creatures', () =>
     inStudio(ordinaryDay, async page => {
-        const choice = name => page.locator('.calm-mode [data-mode=' + name + ']');
+        const choice = name => page.locator('.calm-switch .calm-mode [data-mode=' + name + ']');
         const canvases = () => page.locator('#world-stage canvas').count();
         const painted = () => page.locator('#world-stage canvas').last().evaluate(canvas => {
             // The lilies' corner holds only faint glints until the creatures arrive.
@@ -336,11 +336,47 @@ test('calm keeps the valley still, and curious brings the camera and the creatur
         await choice('calm').press('ArrowRight');
         await page.locator('#calm-exit').focus();
         await page.keyboard.press('ArrowLeft');
-        assert.equal(await page.locator('.calm-mode').isVisible(), false, 'other landscapes have nothing to choose');
+        assert.equal(await page.locator('.studio-worlds .env-btn.active').getAttribute('data-env'), 'sunset');
+        assert.equal(await choice('curious').getAttribute('aria-checked'), 'true', 'one choice for every landscape');
         await page.reload();
         for (const key of 'agda') await page.keyboard.press(key);
         assert.equal(await choice('curious').getAttribute('aria-checked'), 'true', 'the choice is remembered');
     }, {viewport: {width: 1280, height: 720}, setup: page => page.emulateMedia({reducedMotion: 'reduce'})}));
+
+test('a touch beside the bars offers calm and curious without playing a note', () =>
+    inStudio(ordinaryDay, async page => {
+        const group = page.locator('.play-mode');
+        const clear = async () => page.touchscreen.tap(...await page.evaluate(() => {
+            const {bottom} = document.querySelector('.studio-chrome').getBoundingClientRect();
+            return [30, bottom + 8];
+        }));
+        const hidden = () => page.waitForFunction(() => getComputedStyle(document.querySelector('.play-mode')).opacity === '0');
+        await page.locator('#record-toggle').tap();
+        assert.equal(await group.evaluate(node => getComputedStyle(node).pointerEvents), 'none');
+        await clear();
+        assert.equal(await group.evaluate(node => node.classList.contains('awake')), true);
+        await group.locator('[data-mode=curious]').tap();
+        await page.keyboard.press('a');
+        await page.locator('#record-toggle').tap();
+        assert.deepEqual(await page.evaluate(prefix => {
+            const key = Object.keys(localStorage).find(item => item.startsWith(prefix));
+            return JSON.parse(localStorage.getItem(key)).notes.map(note => note[1]);
+        }, prefix), ['C4']);
+        assert.equal(await page.evaluate(() => localStorage.getItem('bamboo.curious')), 'on');
+        await hidden();
+        // The landscape opens in the same mode, and the choice made there comes back.
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#calm.arrived').waitFor({state: 'attached'});
+        const inside = page.locator('.calm-switch .calm-mode');
+        assert.equal(await inside.locator('[data-mode=curious]').getAttribute('aria-checked'), 'true');
+        await inside.locator('[data-mode=calm]').evaluate(node => node.click());
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !document.getElementById('instrument-area').inert);
+        assert.equal(await group.locator('[data-mode=calm]').getAttribute('aria-checked'), 'true');
+        // The keyboard reaches it too.
+        await group.locator('[data-mode=calm]').focus();
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('.play-mode')).opacity === '1');
+    }, {touch: true, timeout: 20000}));
 
 test('a tapped creature is visited, and calm glides back out', () =>
     inStudio(ordinaryDay, async page => {
@@ -356,16 +392,16 @@ test('a tapped creature is visited, and calm glides back out', () =>
             return [innerWidth / 2 + (276 - 320) * scale, innerHeight / 2 + (786 - 580) * scale];
         }));
         await page.waitForFunction(() => views.at(-1)?.zoom > 4);
-        await page.locator('.calm-mode [data-mode=calm]').evaluate(node => node.click());
+        await page.locator('.calm-switch .calm-mode [data-mode=calm]').evaluate(node => node.click());
         await page.waitForFunction(() => views.at(-1).zoom === 1 && document.querySelectorAll('#world-stage canvas').length === 1);
         const out = await page.evaluate(() => views.slice(views.findLastIndex((v, i) => i && v.zoom > views[i-1].zoom)).map(v => v.zoom));
         assert(out.length > 8, 'the way back is a glide');
         // Touching the scene on the way out ends the glide at once.
         await page.touchscreen.tap(200, 300);
-        await page.locator('.calm-mode [data-mode=curious]').click();
+        await page.locator('.calm-switch .calm-mode [data-mode=curious]').click();
         await page.keyboard.press('=');
         await page.locator('#calm-overview').waitFor();
-        await page.locator('.calm-mode [data-mode=calm]').evaluate(node => node.click());
+        await page.locator('.calm-switch .calm-mode [data-mode=calm]').evaluate(node => node.click());
         await page.touchscreen.tap(200, 300);
         await page.waitForFunction(() => views.at(-1).zoom === 1);
     }, {touch: true, timeout: 20000, setup: curious}));
@@ -887,14 +923,27 @@ test('path over the living water plays every note, sinks, and survives a rotatio
                 return points;
             });
             assert.equal(keys.length, 25);
+            // An egret stands on the highest bar, which still plays under it.
+            await page.locator('.perch').waitFor();
+            const perch = await page.locator('.perch').boundingBox();
+            const top = keys.find(key => key.id === 'C6');
+            assert(Math.abs(perch.x + 60 - top.x) < 40 && Math.abs(perch.y + 96 - top.y) < 14);
             await page.locator('#record-toggle').tap();
-            for (const key of keys) await page.touchscreen.tap(key.x, key.y);
+            for (const [i, key] of keys.entries()) {
+                // The open water beside the path keeps the choice of mode in view, silently.
+                if (i % 6 === 0) await page.touchscreen.tap(365, 440);
+                await page.touchscreen.tap(key.x, key.y);
+            }
+            assert.equal(await page.locator('.play-mode.awake').count(), 1);
             await page.locator('#record-toggle').tap();
             assert.deepEqual(await page.evaluate(prefix => {
                 const key = Object.keys(localStorage).find(item => item.startsWith(prefix));
                 return JSON.parse(localStorage.getItem(key)).notes.map(note => note[1]);
             }, prefix), keys.map(key => key.id));
 
+            // Back in calm the egret leaves, and the bars stay the only scene to follow below.
+            await page.locator('.play-mode [data-mode=calm]').evaluate(node => node.click());
+            await page.locator('.perch').waitFor({state: 'hidden'});
             const depth = () => page.evaluate(() => {
                 const {scene} = window.testInstrument;
                 return scene.getObjectByName('C#4').position.y;
@@ -927,6 +976,7 @@ test('path over the living water plays every note, sinks, and survives a rotatio
             await page.keyboard.press('Escape');
             assert.equal(await page.locator('#instrument-area').isVisible(), true);
         }, {...softwareView(webgl), timeout: 40000, touch: true, setup: async page => {
+            await curious(page);
             await livingWater(page);
             await observeThree(page);
         }});

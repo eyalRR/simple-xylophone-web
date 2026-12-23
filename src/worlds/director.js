@@ -1,12 +1,30 @@
 // Coordinates in the two original paintings. Both the brush and lens use this map.
 export const subjects = {
-    shoal: [[1120,650], [450,729]],
-    lilies: [[728,690], [276,786]],
-    landing: [[956,512], [465,604]],
-    shallows: [[557,734], [187,840]],
-    bank: [[406,661], [139,919]],
-    meadow: [[953,813], [384,931]],
-    swifts: [[1160,166], [421,223]],
+    bamboo: {
+        shoal: [[1120,650], [450,729]],
+        lilies: [[728,690], [276,786]],
+        landing: [[956,512], [465,604]],
+        shallows: [[557,734], [187,840]],
+        bank: [[406,661], [139,919]],
+        meadow: [[953,813], [384,931]],
+        swifts: [[1160,166], [421,223]],
+    },
+    sunset: {
+        shoal: [[1000,640], [400,760]],
+        bank: [[226,699], [170,908]],
+        swifts: [[560,262], [150,392]],
+    },
+    alpine: {
+        shoal: [[900,660], [360,760]],
+        shallows: [[330,664], [470,846]],
+        bank: [[1372,592], [150,914]],
+        swifts: [[640,196], [300,214]],
+    },
+    sakura: {
+        shoal: [[1120,640], [460,740]],
+        lilies: [[760,690], [290,790]],
+        shallows: [[470,684], [160,846]],
+    },
 };
 
 export function fishPosition(time, phase) {
@@ -18,10 +36,10 @@ const overview = {zoom: 1, x: 0, y: 0};
 const depths = {shoal: 9.2, lilies: 14, landing: 24, shallows: 11, bank: 12, meadow: 19, swifts: 9, herons: 9};
 const bound = (v, zoom) => Math.min(0, Math.max(1 - zoom, v));
 
-export function position(name, aspect) {
+export function position(name, aspect, world = 'bamboo') {
     const tall = aspect <= 2/3;
     const [w,h] = tall ? [640,1160] : [1680,984];
-    const [x,y] = subjects[name][Number(tall)];
+    const [x,y] = subjects[world][name][Number(tall)];
     const scale = Math.max(aspect / w, 1 / h);
     return {x: .5 + (x - w/2)*scale/aspect, y: .5 + (y - h/2)*scale, scale};
 }
@@ -29,7 +47,7 @@ export function position(name, aspect) {
 // The creature under a finger, in the coordinates of the current view.
 export function subjectAt(point, view, aspect, reach) {
     let nearest = null, best = 1;
-    for (const name of Object.keys(subjects)) {
+    for (const name of Object.keys(subjects.bamboo)) {
         const {x, y, scale} = position(name, aspect);
         const dx = (view.x + view.zoom * x - point.x) * aspect;
         const dy = view.y + view.zoom * y - point.y;
@@ -72,7 +90,7 @@ export function createDirector(random = Math.random) {
     const seen = new Set();
     let last = null, count = 0, sinceFlight = 7;
     function choose(aspect, time, flight, view) {
-        const visible = Object.keys(subjects).filter(name => {
+        const visible = Object.keys(subjects.bamboo).filter(name => {
             const {x,y} = position(name, aspect);
             return x > .015 && x < .985 && y > .015 && y < .985;
         });

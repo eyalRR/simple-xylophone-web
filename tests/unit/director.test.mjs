@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {reframe} from '../../src/worlds/exploration.js';
-import {journey, createDirector, subjects, insectClock, position, subjectAt} from '../../src/worlds/director.js';
+import {journey, createDirector, subjects as worlds, insectClock, position, subjectAt} from '../../src/worlds/director.js';
 
+const subjects = worlds.bamboo;
 const home = {zoom:1, x:0, y:0};
 test('automatic framing stays inside the painting and returns to the exact overview', () => {
     for (const aspect of [390/844, 768/1024, 1, 16/9, 21/9]) {

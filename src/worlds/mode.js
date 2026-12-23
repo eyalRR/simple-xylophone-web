@@ -1,9 +1,10 @@
-// Calm keeps the landscape as quiet as it was painted. Curious adds the valley's creatures
-// and the camera that visits them. Calm is the default, and the choice is remembered.
+// Calm keeps the landscape as quiet as it was painted. Curious adds its creatures, and the
+// camera that visits them. Calm is the default, and the choice is remembered. The same control
+// waits over the water while playing and in the landscape, so both always show one choice.
 const preference = 'bamboo.curious';
 
-export function initMode(group, changed) {
-    const options = [...group.querySelectorAll('[role=radio]')];
+export function initMode(groups, changed) {
+    const options = groups.flatMap(group => [...group.querySelectorAll('[role=radio]')]);
     let curious = false;
     try { curious = localStorage.getItem(preference) === 'on'; } catch {}
 
@@ -17,25 +18,26 @@ export function initMode(group, changed) {
         changed(curious);
     }
 
-    group.addEventListener('click', event => {
-        const option = event.target.closest('[role=radio]');
-        if (!option || (option.dataset.mode === 'curious') === curious) return;
-        select(!curious);
-        try { localStorage.setItem(preference, curious ? 'on' : 'off'); } catch {}
-    });
-    // Inside the group the arrows choose a mode. Elsewhere they change the landscape.
-    group.addEventListener('keydown', event => {
-        if (!/^Arrow(Left|Right|Up|Down)$/.test(event.key)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        const other = options.find(option => option.getAttribute('aria-checked') === 'false');
-        other.focus();
-        other.click();
-    });
+    for (const group of groups) {
+        group.addEventListener('click', event => {
+            const option = event.target.closest('[role=radio]');
+            if (!option || (option.dataset.mode === 'curious') === curious) return;
+            select(!curious);
+            try { localStorage.setItem(preference, curious ? 'on' : 'off'); } catch {}
+        });
+        // Inside the group the arrows choose a mode. Elsewhere they change the landscape.
+        group.addEventListener('keydown', event => {
+            if (!/^Arrow(Left|Right|Up|Down)$/.test(event.key)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const other = group.querySelector('[aria-checked="false"]');
+            other.focus();
+            other.click();
+        });
+    }
 
     return {
         start: () => select(curious),
         curious: () => curious,
-        offer(available) { group.hidden = !available; },
     };
 }

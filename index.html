@@ -75,6 +75,10 @@
                     </p>
                 </nav>
             </div>
+            <div class="calm-mode play-mode" role="radiogroup" aria-label="רוגע או סקרנות">
+                <button type="button" role="radio" data-mode="calm" aria-checked="true" title="הנוף שקט">רוגע</button>
+                <button type="button" role="radio" data-mode="curious" aria-checked="false" tabindex="-1" title="בעלי החיים סביב הקלידים">סקרנות</button>
+            </div>
             <div class="recorder-tools" role="group" aria-label="הקלטת הנגינה">
                 <button id="record-toggle" type="button" class="recorder-action" aria-label="התחלת הקלטה">
                     <span class="rec-indicator" aria-hidden="true"></span><span id="record-label">הקלטה</span><bdi id="record-time" hidden></bdi>
@@ -99,7 +103,7 @@
         <div class="calm-switch" role="group" aria-label="החלפת נוף">
             <button type="button" class="calm-next" data-step="1" aria-label="הנוף הבא" title="הנוף הבא"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             <button type="button" class="calm-prev" data-step="-1" aria-label="הנוף הקודם" title="הנוף הקודם"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-            <div class="calm-mode" role="radiogroup" aria-label="רוגע או סקרנות" hidden>
+            <div class="calm-mode" role="radiogroup" aria-label="רוגע או סקרנות">
                 <button type="button" role="radio" data-mode="calm" aria-checked="true" title="הנוף שקט, בלי תנועת מצלמה">רוגע</button>
                 <button type="button" role="radio" data-mode="curious" aria-checked="false" tabindex="-1" title="בעלי החיים והמצלמה">סקרנות</button>
             </div>

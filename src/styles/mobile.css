@@ -87,6 +87,12 @@
         padding: 5px max(10px, env(safe-area-inset-right)) 3px max(10px, env(safe-area-inset-left));
     }
     .studio-chrome .studio-worlds { display: none; }
+    /* In the free middle of the row, or just under it where the row is too narrow. */
+    .studio-actions { position: relative; }
+    .studio-actions .play-mode { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+    @media (max-width: 520px) {
+        .studio-actions .play-mode { top: calc(100% + 6px); transform: translateX(-50%); }
+    }
     #world-picker {
         display: flex;
         align-items: center;
@@ -193,7 +199,8 @@
     .studio-head #labels-text { display: none; }
     #holiday-player { padding-inline-start: 4px; margin-inline-start: 0; }
     #holiday-picker { gap: 5px; padding-inline: 4px; }
-    .studio-actions { flex: none; padding: 0; gap: 6px; }
+    .studio-actions { flex: none; padding: 0; gap: 6px; position: static; }
+    .studio-actions .play-mode { position: fixed; top: calc(max(4px, env(safe-area-inset-top)) + 54px); transform: translateX(-50%); }
     .studio-actions .recorder-tools button { min-width: 44px; }
 }
 @media (max-width: 680px) and (orientation: landscape) {
