@@ -29,21 +29,22 @@ function hour(world, aspect, seed = 7) {
     return scenes;
 }
 
-test('the place comes first: long rests between scenes, and longer as the film goes on', () => {
+test('the place comes first: rests between scenes, and longer as the film goes on', () => {
     for (const world of worlds) for (const aspect of shapes) {
         const scenes = hour(world, aspect);
+        assert.equal(scenes[0].rest, RULES.arrival, 'the first sign comes soon after arriving');
         let last = 0;
-        for (const scene of scenes) {
-            assert(scene.rest >= 45 && scene.rest <= 120);
+        for (const scene of scenes.slice(1)) {
+            assert(scene.rest >= 20 && scene.rest <= 45);
             assert(scene.rest >= last);
             last = scene.rest;
         }
-        assert.equal(last, 120);
+        assert.equal(last, 45);
         for (let from = 0; from <= 3000; from += 600) {
             const inside = scenes.filter(({start}) => start >= from && start < from + 600);
-            assert(inside.length >= 3 && inside.length <= 5, world + ': ' + inside.length + ' scenes in ten minutes');
+            assert(inside.length >= 5 && inside.length <= 7, world + ': ' + inside.length + ' scenes in ten minutes');
             const close = inside.length * (SCENE - RULES.sign);
-            assert(close <= .42 * 600, 'the wide view keeps most of the time');
+            assert(close <= .6 * 600, 'the wide view keeps its share of the time');
         }
     }
 });

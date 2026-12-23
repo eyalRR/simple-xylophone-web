@@ -3,10 +3,11 @@ import {closeUp, crossing, ease, present, whereabouts} from './director.js';
 // The direction of curious mode. docs/DIRECTION.md explains every rule, and
 // tests/unit/film.test.mjs holds each landscape to them. All times are in seconds.
 export const RULES = {
-    rest: 45,            // stillness before the first scene
-    restGrowth: 15,      // each rest is longer than the one before
-    longestRest: 120,
-    quiet: 60,           // after a touch, before the film may begin again
+    arrival: 8,          // a first look at the place, before the first sign
+    rest: 20,            // stillness between scenes
+    restGrowth: 5,       // each rest is longer than the one before
+    longestRest: 45,
+    quiet: 30,           // after a touch, before the film may begin again
     asked: 3,            // when the viewer starts the film by hand
     retry: 5,            // before asking again for a picture that is not ready
     sign: 15,            // something stirs in the wide view before the picture changes
@@ -38,7 +39,7 @@ export function createFilm(world, random = Math.random) {
     const seen = new Set();
     let last = null, scenes = 0;
     return {
-        rest: () => Math.min(RULES.longestRest, RULES.rest + RULES.restGrowth * scenes),
+        rest: () => scenes ? Math.min(RULES.longestRest, RULES.rest + RULES.restGrowth * (scenes - 1)) : RULES.arrival,
         // Choose one subject and the frame that will wait for it, or null to stay with the place.
         next(aspect, flight) {
             const middle = (up + down) / 2;

@@ -44,7 +44,7 @@ Holiday playback and recording share the explicit transport coordinator. Claimin
 
 - `xylophone:take:v1:<id>` stores one JSON object with `id`, `created`, `duration`, and `notes`. Each note is `[elapsedMilliseconds, pitch, recordedInstrument]`. Replay follows the current instrument selection. Keep the key and data format readable across releases.
 - `xylophone:last-holiday-song:<holidayId>` stores the last played song ID to vary future suggestions.
-- `bamboo.curious` remembers the choice between calm (`off`, the default) and curious (`on`). `bamboo.autoCamera` remembers whether the film plays by itself in curious mode.
+- `bamboo.curious` remembers the choice between calm (`off`, the default) and curious (`on`). Whether the film plays is not stored: it starts on every arrival.
 - A holiday score uses BPM and note tuples `[pitch, startBeat, durationBeats, velocity]`. One beat represents a quarter note. The catalog groups scores by stable holiday ID.
 
 The date lookup and take decoder can be tested directly. The browser suite verifies how the packaged HTML, feature controllers, and audio graph work together.

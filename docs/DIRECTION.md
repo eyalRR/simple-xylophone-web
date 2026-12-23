@@ -9,11 +9,11 @@ These rules are not crossed. `src/worlds/film.js` holds their numbers in one pla
 3. **No flying through the landscape.** Between the wide view and a close-up there is a five-second dissolve. A close-up may grow by 4% while it is watched.
 4. **One actor at a time.** In the wide view creatures rest. Only the called one stirs, beside what already moves in calm mode.
 5. **A sign before the reveal.** Fifteen seconds before a close-up something small happens in the right place: a ring on the water, a touch of light, a first movement.
-6. **Stay.** A close-up lasts at least 25 seconds. A rest lasts at least 45.
+6. **Stay.** A close-up lasts at least 25 seconds. A rest between scenes lasts at least 20.
 7. **Always know where you are.** A subject fills at most a third of the frame's width.
 8. **Sound never jumps.** In the valley the place is heard before it is seen, and fades before the picture does. The other landscapes keep one steady sound.
-9. **The film settles down with the viewer.** Rests grow from 45 seconds to two minutes.
-10. **The viewer is above the director.** Any touch stops the film at once. It returns only after a full minute of quiet, or when the viewer presses the camera button. While the film plays the phone's screen stays on, where the browser allows it.
+9. **The film settles down with the viewer.** Rests grow from 20 seconds to 45.
+10. **The viewer is above the director.** The film plays on every arrival in curious mode, and a pause lasts for that visit. Any touch stops it at once. It returns only after half a minute of quiet, or when the viewer presses the camera button. While the film plays the phone's screen stays on, where the browser allows it.
 
 Every subject has one action with a beginning and an end: fish cross the frame, the egret bows once, the damselfly lands and leaves. Places without a creature act through light, smoke or petals.
 

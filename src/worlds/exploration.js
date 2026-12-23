@@ -35,12 +35,9 @@ export function initExploration(root, step, show, touchWater) {
     let enabled = true, wake, animation;
     let film = createFilm('bamboo'), shot, due = 0;
     const keepAwake = createAwake();
-    const preference = 'bamboo.autoCamera';
-    try { enabled = localStorage.getItem(preference) !== 'off'; } catch {}
     const button = cameraControl(root, () => {
         root.classList.remove('touring');
         enabled = !enabled;
-        try { localStorage.setItem(preference, enabled ? 'on' : 'off'); } catch {}
         show();
         // Asked for by hand, the first sign does not wait for a whole rest.
         resume(RULES.asked);
@@ -299,6 +296,9 @@ export function initExploration(root, step, show, touchWater) {
         draw();
         resume(film.rest());
     }
+
+    // The film plays whenever the player comes to the landscape. A pause lasts for that visit.
+    attach.welcome = () => { enabled = true; };
 
     // Back to calm: glide out to the whole landscape before the scene goes.
     attach.release = () => {

@@ -1148,7 +1148,7 @@ async function hurried(page) {
     await page.addInitScript(() => {
         const wait = window.setTimeout, clock = performance.now.bind(performance);
         let since = Infinity;
-        window.setTimeout = (job, delay = 0, ...rest) => wait(job, delay >= 40000 ? delay / 6 : delay, ...rest);
+        window.setTimeout = (job, delay = 0, ...rest) => wait(job, delay >= 8000 ? delay / 6 : delay, ...rest);
         performance.now = () => clock() + Math.max(0, clock() - since) * 5;
         window.hurry = () => { since = clock(); };
         window.filming = () => Number(document.querySelector('.film-shot')?.style.opacity ?? -1);
@@ -1209,7 +1209,7 @@ test('automatic scenes dissolve in and out of a still wide view, and give way to
         });
     }}));
 
-test('automatic close-up is handed over to a touch, respects reduced motion and remembers pause', () =>
+test('automatic close-up is handed over to a touch, respects reduced motion and pauses for the visit', () =>
     inStudio(ordinaryDay, async page => {
         const camera = page.locator('#calm-camera');
         for (const key of 'agda') await page.keyboard.press(key);
@@ -1266,6 +1266,10 @@ test('automatic close-up is handed over to a touch, respects reduced motion and 
         await page.reload();
         for (const key of 'agda') await page.keyboard.press(key);
         await camera.waitFor({state:'visible'});
+        assert.equal(await camera.getAttribute('aria-pressed'), 'true', 'the film plays on every arrival');
+        // The controls surface with a touch.
+        await page.touchscreen.tap(200, 90);
+        await camera.click();
         assert.equal(await camera.getAttribute('aria-pressed'), 'false');
         // The pause holds in every landscape.
         await page.keyboard.press('ArrowLeft');

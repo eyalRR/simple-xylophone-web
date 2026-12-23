@@ -34,8 +34,10 @@ export function initCalmSwitcher({root, currentWorld, switchWorld, setCurious, t
             return;
         }
         show();
-        if (curious) enterValley();
-        else attach.release();
+        if (curious) {
+            attach.welcome();
+            enterValley();
+        } else attach.release();
     });
     function enterValley() {
         if (mode.curious() && !root.hidden && root.classList.contains('arrived')) {
@@ -93,6 +95,7 @@ export function initCalmSwitcher({root, currentWorld, switchWorld, setCurious, t
         surface,
         enter() {
             playing.classList.remove('awake');
+            attach.welcome();
             if (root.classList.contains('arrived')) enterValley();
             else fold.observe(root, {attributes: true, attributeFilter: ['class']});
             update();
