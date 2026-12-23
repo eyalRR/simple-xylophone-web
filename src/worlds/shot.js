@@ -19,7 +19,7 @@ export function createShot({stage, wildlife, world, view, paper, size, planesAt}
     const fit = {...size, w: Math.round(size.w * share), h: Math.round(size.h * share)};
     const place = planesAt(view, fit);
     const names = ['lake', 'banks', 'grove', 'grass'];
-    let ready = false, last = null;
+    let ready = false, failed = false, last = null;
     worker.onmessage = ({data: planes}) => {
         painting.width = fit.w;
         painting.height = fit.h;
@@ -32,13 +32,14 @@ export function createShot({stage, wildlife, world, view, paper, size, planesAt}
         worker.terminate();
         ready = true;
     };
-    worker.onerror = () => worker.terminate();
+    worker.onerror = () => { failed = true; worker.terminate(); };
     worker.postMessage({world, width: fit.w, height: fit.h, source: {width: size.width, height: size.height},
         frames: Object.fromEntries(names.map(name => [name, place(name)]))});
 
     return {
         view,
         ready: () => ready,
+        failed: () => failed,
         state: () => last,
         paint(scene) {
             last = scene;

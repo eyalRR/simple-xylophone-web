@@ -1359,3 +1359,25 @@ test('automatic close-up is handed over to a touch, respects reduced motion and 
         assert.equal(await camera.isVisible(), true);
         assert.equal(await camera.getAttribute('aria-pressed'), 'false');
     }, {touch:true, timeout:30000, setup:hurried}));
+
+test('overview film resumes after rotation and a stalled withdrawal returns home', () =>
+    inStudio(ordinaryDay, async page => {
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.locator('#calm.arrived').waitFor({state:'attached'});
+        await page.waitForTimeout(900);
+        await page.setViewportSize({width:844,height:390});
+        await page.evaluate(() => hurry());
+        await page.waitForFunction(() => filming() === 1);
+        await page.keyboard.press('Home');
+        await page.evaluate(() => {
+            // Leave the existing live painter running but stall the next still.
+            window.Worker = class extends Worker {
+                postMessage() { window.stalled = true; }
+            };
+        });
+        await page.keyboard.press('+');
+        await page.waitForFunction(() => views.at(-1)?.zoom > 1);
+        await page.waitForFunction(() => window.stalled);
+        await page.waitForFunction(() => views.at(-1)?.zoom === 1);
+        assert.equal(await page.locator('#calm-overview').isVisible(), false);
+    }, {touch:true, timeout:30000, setup:hurried}));

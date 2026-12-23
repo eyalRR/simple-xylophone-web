@@ -109,10 +109,17 @@ export function initExploration(root, step, show, touchWater) {
     // After a long quiet up close, the film returns to the whole place with a dissolve of its own.
     function withdraw() {
         shot = scene.shot(view);
-        if (!shot) return;
+        if (!shot) return travel(overview);
+        const requested = performance.now();
         let began;
         function advance() {
-            if (!began && shot.ready()) began = performance.now();
+            if (!began) {
+                if (shot.ready()) began = performance.now();
+                else if (shot.failed() || seconds(requested) >= RULES.retry) {
+                    stop();
+                    return travel(overview);
+                }
+            }
             const time = began ? seconds(began) : 0;
             if (time > 1 && view.zoom > 1) {
                 view = overview;
@@ -129,7 +136,11 @@ export function initExploration(root, step, show, touchWater) {
 
     // The player asked to come closer. This is the only time the camera travels.
     function visit(name) {
-        const move = glide(view, closeUp(name, aspect(), scene.world, scene.flight, 6));
+        travel(closeUp(name, aspect(), scene.world, scene.flight, 6));
+    }
+
+    function travel(target) {
+        const move = glide(view, target);
         if (reduced.matches) return setView(move.frame(1));
         root.classList.add('touring');
         const began = performance.now();
@@ -156,9 +167,9 @@ export function initExploration(root, step, show, touchWater) {
     }
 
     function setView(next) {
+        view = next;
         resume();
         root.classList.remove('touring');
-        view = next;
         reset.hidden = view.zoom === 1;
         if (!pendingFrame) pendingFrame = requestAnimationFrame(draw);
     }
