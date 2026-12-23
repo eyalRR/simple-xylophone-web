@@ -16,6 +16,9 @@ uniform float lineA, lineB;              // waterlines of the outgoing and incom
 uniform sampler2D lakeA, lakeB, bankA, bankB;
 uniform vec3 deep, shallow, thread, road, mist, glow;
 uniform vec4 strikes[24];                // x, z, start, wave number
+uniform vec4 raft[25];                   // floating bars: x, z and the direction of their length
+uniform vec3 raftSize[25];               // half length, half width, how much is above the water
+uniform int afloat;
 
 float hash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -71,6 +74,18 @@ float height(vec2 p) {
     return h;
 }
 
+// The soft shade a floating bar leaves on the water around it.
+float shade(vec2 p) {
+    float light = 1.;
+    for (int i = 0; i < afloat; i++) {
+        vec2 d = p - raft[i].xy - vec2(-.05, .05), axis = raft[i].zw;
+        d = abs(vec2(dot(d, axis), dot(d, vec2(-axis.y, axis.x)))) - raftSize[i].xy;
+        float edge = length(max(d, 0.)) + min(max(d.x, d.y), 0.);
+        light *= 1. - .5 * raftSize[i].z * smoothstep(1.4, -.7, edge / (.16 + .02 * (eye.z - p.y)));
+    }
+    return light;
+}
+
 vec3 water(vec3 ray, vec3 far, float drop) {
     float reach = -eye.y / ray.y;
     vec2 p = (eye + ray * reach).xz;
@@ -84,7 +99,8 @@ vec3 water(vec3 ray, vec3 far, float drop) {
 
     vec3 body = mix(deep, shallow, clamp(.38 + h * 7. - slope.y * .9, 0., 1.));
     float mirror = .03 + .97 * pow(1. - max(dot(normal, -ray), 0.), 4.2);
-    vec3 c = mix(body, mirrored(away), min(mirror, .94));
+    float shaded = shade(p);
+    vec3 c = mix(body * shaded, mirrored(away) * mix(1., shaded, .35), min(mirror, .94));
 
     vec3 sun = normalize(vec3(sunX, mix(.135, .165, night), -1.));
     float facing = max(dot(away, sun), 0.);

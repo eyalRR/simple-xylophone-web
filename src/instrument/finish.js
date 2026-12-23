@@ -168,7 +168,9 @@ function drawBase(ctx, note, instrument) {
     cacheWhenIdle(note, instrument);
 }
 
-export function barMap(THREE, note, instrument, labelMode) {
+// A turned bar lies across the screen, so its label turns to stay upright and grows
+// against the foreshortening.
+export function barMap(THREE, note, instrument, labelMode, turned = false) {
     const ctx = surface(256, 512);
     const metal = instrument === 'metallophone';
     drawBase(ctx, note, instrument);
@@ -183,7 +185,29 @@ export function barMap(THREE, note, instrument, labelMode) {
     finish.fillStyle = '#fff';
     finish.strokeStyle = '#fff';
     finish.lineWidth = 7;
-    if (labelMode !== 'off') {
+    if (labelMode !== 'off' && turned) {
+        const pitch = note.id.replace('#', '♯');
+        const he = labelMode === 'he';
+        const paired = he && !note.isSharp;
+        for (const c of [ctx, finish]) {
+            c.save();
+            c.translate(128, 256);
+            c.rotate(Math.PI / 2);
+            c.scale(1, note.isSharp ? 1.2 : 1.95);
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+        }
+        function write(text, x, size) {
+            ctx.font = finish.font = 'bold ' + size + 'px Arial';
+            ctx.fillStyle = note.isSharp ? '#fff5da' : '#201914';
+            ctx.fillText(text, x, 3, 290);
+            finish.fillText(text, x, 3, 290);
+        }
+        write(he ? note.he.replace('#', '♯') : pitch, paired ? 34 : 0, note.isSharp ? 112 : 76);
+        if (paired) write(pitch, -62, 42);
+        ctx.restore();
+        finish.restore();
+    } else if (labelMode !== 'off') {
         const pitch = note.id.replace('#', '♯');
         const label = labelMode === 'he' ? note.he.replace('#', '♯') : pitch;
         ctx.textAlign = 'center';

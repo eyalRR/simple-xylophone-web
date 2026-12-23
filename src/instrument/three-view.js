@@ -1,10 +1,12 @@
 import {barMap, shapedBlock, variation, woodMap} from './finish.js';
-import {barPose, casingPose, ease, halves} from './fold.js';
+import {barPose, casingPose, ease, halves, OPEN_SECONDS} from './fold.js';
 import {createFrame} from './frame.js';
 import {createMobileFramer, MIN_KEY_WIDTH} from './mobile-framing.js';
 import {NOTES} from './notes.js';
+import {layPath, LEVEL, pickPath} from './path.js';
+import {EYE, FOCAL, screenAt} from '../worlds/framing.js';
 
-export function createThreeView({THREE, container, setFlightBand, instrument, labelMode, strike, unlockAudio, reportLayout}) {
+export function createThreeView({THREE, container, setFlightBand, water, instrument, labelMode, strike, unlockAudio, reportLayout}) {
     if (!THREE) return null;
 
     let renderer;
@@ -27,6 +29,12 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
     let standHeight = 1;
     let travelExtent = 20;
     let foldTime = 0;
+    // The bars of the upright phone's path, or null for the framed instrument.
+    let path = null, pathView, waiting = false;
+    const pathCamera = new THREE.PerspectiveCamera(2 * Math.atan(.5 / FOCAL) * 180 / Math.PI, 1, .1, 120);
+    pathCamera.position.set(...EYE);
+    const surface = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const stillness = matchMedia('(prefers-reduced-motion: reduce)');
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -86,6 +94,7 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
         const fov = contained ? 28 : (wide ? 40 : 48);
         const tangent = Math.tan(THREE.MathUtils.degToRad(fov) / 2);
         portrait = matchMedia('(orientation: portrait)').matches;
+        if (layOnWater(box, screenWidth, screenHeight)) return;
         camera = portrait ? tallCamera : wideCamera;
         camera.aspect = aspect;
         camera.fov = fov;
@@ -154,6 +163,10 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
                 bottom: top + shift - 14,
             });
         }
+        sizeCanvas(box, screenWidth, screenHeight);
+    }
+
+    function sizeCanvas(box, screenWidth, screenHeight) {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
         renderer.setSize(screenWidth, screenHeight, false);
@@ -163,6 +176,66 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
         });
         renderer.shadowMap.needsUpdate = true;
         requestInstrumentFrame();
+    }
+
+    // An upright phone with living water: the same bars, laid out as a path over the lake.
+    function layOnWater(box, width, height) {
+        const outlook = portrait ? water?.outlook() : null;
+        const turned = Boolean(outlook);
+        if (turned !== Boolean(path)) {
+            path = turned ? [] : null;
+            for (const rack of racks) rack.show(!turned);
+            renderer.clippingPlanes = turned ? [surface] : [];
+            refreshBarMaterials(...finish);
+            if (!turned) {
+                water?.carry(null);
+                waitForWater(false);
+            }
+        }
+        if (!turned) return false;
+        container.parentElement.classList.remove('compact-fit');
+        const chrome = document.querySelector('.studio-chrome').getBoundingClientRect().bottom;
+        pathView = {width, height, horizon: water.outlook().horizon};
+        if (foldTime === 0) {
+            // Leave room for the controls above and the home indicator below.
+            path = layPath(pathView, {
+                top: Math.max(.335, (chrome + 26) / height),
+                floor: (box.bottom - 12) / height,
+            });
+            restHorizon = pathView.horizon;
+        } else if (!path.length || path.width !== width || path.height !== height) {
+            path = layPath({width, height, horizon: restHorizon ?? .23}, {floor: (box.bottom - 12) / height});
+        }
+        Object.assign(path, {width, height});
+        camera = pathCamera;
+        camera.aspect = width / height;
+        waitForWater(!outlook.ready);
+        reportLayout?.(undefined, '3D · path');
+        const line = (.5 - pathView.horizon) * height;
+        setFlightBand({top: chrome + 4, bottom: line - 14});
+        lookUp();
+        sizeCanvas(box, width, height);
+        return true;
+    }
+    let restHorizon;
+    // The bars appear together with the water that carries them.
+    function waitForWater(next) {
+        waiting = next;
+        renderer.domElement.classList.toggle('awaiting-water', waiting);
+    }
+    function lookUp() {
+        const outlook = path && water.outlook();
+        if (!outlook) return;
+        pathView.horizon = outlook.horizon;
+        pathCamera.rotation.x = -Math.atan(outlook.horizon / FOCAL);
+        pathCamera.updateProjectionMatrix();
+        pathCamera.updateMatrixWorld();
+        requestInstrumentFrame();
+    }
+    function resettle() {
+        const outlook = portrait && water?.outlook();
+        if (Boolean(outlook) !== Boolean(path) || (outlook && waiting === outlook.ready)) updateViewport();
+        else lookUp();
     }
 
     // 5. 3D CHROMATIC INSTRUMENT (25 BARS + TRAPEZOID WOODEN FRAME + MALLET)
@@ -271,10 +344,12 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
             group,
             topMat,
             sideMat,
+            side: note.posIndex < 6.5 ? -1 : 1,
+            tilt: group.rotation.y,
             emissiveColor: new THREE.Color().setHSL(note.hue, 0.85, 0.55),
             baseY,
             baseZ,
-            barLength,
+            barLength, barWidth,
             yOffset: 0,
             velocity: 0,
             glow: 0,
@@ -282,13 +357,15 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
         });
     });
 
+    let finish = [instrument, labelMode];
     function refreshBarMaterials(instrument, labelMode) {
+        finish = [instrument, labelMode];
         requestInstrumentFrame();
         const isMetal = instrument === 'metallophone';
         bars.forEach((b) => {
             if (b.topMat.map) b.topMat.map.dispose();
             b.topMat.roughnessMap.dispose();
-            Object.assign(b.topMat, barMap(THREE, b.note, instrument, labelMode));
+            Object.assign(b.topMat, barMap(THREE, b.note, instrument, labelMode, Boolean(path)));
             b.topMat.needsUpdate = true;
 
             if (isMetal) {
@@ -321,6 +398,7 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
     malletGroup.visible = false;
     scene.add(malletGroup);
 
+    let malletScale = 1;
     const malletAnim = { active: false, time: 0, target: new THREE.Vector3() };
 
     function triggerMalletAt(pos) {
@@ -328,7 +406,10 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
         malletAnim.time = 0;
         malletAnim.target.copy(pos);
         malletGroup.visible = true;
-        malletGroup.position.set(pos.x, pos.y + 0.9, pos.z + 0.45);
+        // On the path the mallet keeps its size on the screen, near and far.
+        malletScale = path ? 34 / screenAt(pos.x, pos.y, pos.z, pathView).unit : 1;
+        malletGroup.scale.setScalar(malletScale);
+        malletGroup.position.set(pos.x, pos.y + 0.9 * malletScale, pos.z + 0.45 * malletScale);
     }
 
     const ENV_THEMES = {
@@ -351,6 +432,7 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
     const activePointers = new Map(); // pointerId -> lastHitBarIndex
 
     function hitTestBar(clientX, clientY) {
+        if (path) return pickPath(path, clientX, clientY, pathView);
         const rect = renderer.domElement.getBoundingClientRect();
         ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
         ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -372,6 +454,10 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
         b.velocity = -4.2;
         b.glow = 1.0;
         b.vibPhase = 1.0;
+        if (path && !stillness.matches) {
+            waves.push({index, start: clock.getElapsedTime()});
+            if (waves.length > 6) waves.shift();
+        }
 
         b.group.getWorldPosition(strikePos);
         triggerMalletAt(strikePos);
@@ -420,6 +506,7 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
         instrumentFrame = null;
         const dt = Math.min(clock.getDelta(), 0.04);
         const elapsed = clock.getElapsedTime();
+        waves = waves.filter(wave => elapsed - wave.start < 3.4);
 
         // 1. Update Bars (Spring physics + vibration + emissive glow)
         for (let i = 0; i < bars.length; i++) {
@@ -460,8 +547,8 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
                 const dip = Math.sin(p * Math.PI);
                 malletGroup.position.set(
                     malletAnim.target.x,
-                    malletAnim.target.y + 0.22 + (1 - dip) * 0.85,
-                    malletAnim.target.z + 0.35
+                    malletAnim.target.y + (0.22 + (1 - dip) * 0.85) * malletScale,
+                    malletAnim.target.z + 0.35 * malletScale
                 );
                 malletGroup.rotation.x = -0.35 + dip * 0.42;
             }
@@ -470,7 +557,7 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
         applyPose();
         if (container.offsetWidth) {
             renderer.render(scene, camera);
-            if (malletAnim.active || bars.some(b => b.glow > .005 || b.vibPhase > .01 || Math.abs(b.velocity) > .001)) requestInstrumentFrame();
+            if (waves.length || malletAnim.active || bars.some(b => b.glow > .005 || b.vibPhase > .01 || Math.abs(b.velocity) > .001)) requestInstrumentFrame();
         }
     }
 
@@ -505,7 +592,64 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
     // The box can move without resizing (header height, rotation), which moves the canvas offset.
     addEventListener('resize', updateViewport);
 
+    // The path answers the fold's own timeline. Every bar is released, lifted and turned exactly
+    // as in the case, and then goes under the water, from the centre outwards.
+    let waves = [];
+    const raft = {places: new Float32Array(100), sizes: new Float32Array(75)};
+    const immersed = new Float32Array(25);
+    function applyPath() {
+        const now = clock.elapsedTime;
+        bars.forEach((bar, index) => {
+            const {note, group} = bar, spot = path[index];
+            const {release, lift, roll, highlight} = barPose(note, foldTime);
+            const late = Math.abs(note.posIndex - 6.5) * .039;
+            const sink = ease(foldTime, 2.3 + late, 3.2 + late);
+            const wide = spot.width / bar.barWidth;
+            // Thickness grows with distance, so far bars keep a visible edge.
+            const tall = .42 * (1 + .035 * (EYE[2] - spot.z));
+            let bob = 0;
+            for (const wave of waves) {
+                const from = path[wave.index], age = now - wave.start;
+                const behind = age * 2.3 - Math.hypot(spot.x - from.x, spot.z - from.z) * .5;
+                if (wave.index !== index && behind > 0) bob += .022 * Math.sin(behind * 5) * Math.exp(-behind * 1.6 - age * .4);
+            }
+            const y = tall * (.12 + .3 * release * .2 + 1.05 * lift * (1 - sink) + bar.yOffset * .55 + bob * 4) -
+                sink * (tall * .3 + spot.width);
+            group.position.set(spot.x, y, spot.z);
+            group.scale.set(wide, tall, spot.length / bar.barLength);
+            group.rotation.set(0, Math.atan2(spot.along.x, spot.along.z), 0);
+            // Turn over the bar's own length without shearing its scaled body.
+            group.rotateZ(roll * Math.PI * bar.side);
+            for (const {pin, grom} of bar.pins) {
+                pin.rotation.y = release * Math.PI / 2;
+                pin.position.y = .14 - .075 * release;
+                grom.position.y = .12 - .04 * release;
+                const round = spot.length / bar.barLength;
+                // The heads stay round on the water, whatever the stretch of their bar.
+                pin.scale.set(round / wide, 1, 1);
+                grom.scale.copy(pin.scale);
+            }
+            bar.metal.emissiveIntensity = 1.6 * Math.sin(release * Math.PI) + highlight;
+            if (!highlight && bar.glow <= .005) bar.topMat.emissiveIntensity = 0;
+            if (highlight) {
+                bar.topMat.emissive.setHex(0xffaf38);
+                bar.topMat.emissiveIntensity = highlight * .58;
+            }
+            raft.places.set([spot.x, spot.z, spot.along.x, spot.along.z], index * 4);
+            raft.sizes.set([spot.length / 2, spot.width / 2, (1 - sink) * (1 - .55 * lift)], index * 3);
+            // Each bar leaves a ring where it breaks the surface.
+            if (Math.abs(sink - immersed[index]) < .5 && (sink > .35) !== (immersed[index] > .35)) {
+                const at = screenAt(spot.x, 0, spot.z, pathView);
+                water.ripple(at.x, at.y, (note.freq / 261.63) ** .5);
+            }
+            immersed[index] = sink;
+        });
+        water.carry(foldTime >= OPEN_SECONDS ? null : raft);
+        if (foldTime > 0) malletGroup.visible = false;
+    }
+
     function applyPose() {
+        if (path) return applyPath();
         const state = casingPose(foldTime);
         const positions = racks.map(rack => rack.pose(foldTime, state, portrait, travelExtent, standHeight));
         for (const bar of bars) {
@@ -516,7 +660,8 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
             const {release, lift, roll, highlight} = barPose(note, foldTime);
             group.position.set(x + (bar.baseX - center) * span,
                 bar.baseY + bar.yOffset + lift * (note.isSharp ? .88 : .37), z + bar.baseZ * depth);
-            group.scale.z = depth;
+            group.scale.set(1, 1, depth);
+            group.rotation.y = bar.tilt;
             group.rotation.z = side * roll * Math.PI * 85 / 180;
             for (const {pin, grom} of bar.pins) {
                 pin.rotation.y = release * Math.PI / 2;
@@ -547,6 +692,7 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
             malletStick.scale.y = 1;
             malletStick.position.z = 1.6;
             malletGroup.rotation.y = 0;
+            malletGroup.scale.setScalar(1);
             if (!malletAnim.active) malletGroup.visible = false;
         }
     }
@@ -557,5 +703,5 @@ export function createThreeView({THREE, container, setFlightBand, instrument, la
         renderer.shadowMap.needsUpdate = true;
         requestInstrumentFrame();
     }
-    return {setFold, animateNote, place, refreshBarMaterials, setTheme, updateViewport};
+    return {setFold, lookUp, resettle, animateNote, place, refreshBarMaterials, setTheme, updateViewport};
 }

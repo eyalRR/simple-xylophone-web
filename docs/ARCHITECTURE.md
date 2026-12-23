@@ -20,6 +20,12 @@ Simple Xylophone Web runs in the browser. The HTML shell and local assets work f
 
 The picture stays underneath. It is what players see without WebGL 2, on a software renderer, after a lost context, or when workers are unavailable. The water lowers its resolution before it drops frames, and draws every other frame while nothing is moving.
 
+## The portrait path
+
+On an upright screen the same bars float on the lake as a path. `src/instrument/path.js` designs each bar on the screen and lays it on the water through `framing.js`, so the Three.js camera and the water shader always share one view. The water draws the bars' shade. Picking measures the distance to each bar in pixels, which gives the small far bars a wider reach.
+
+The path has no case, so the bars follow `barPose` from the fold's timeline and then sink from the centre outwards. A rotation during the fold derives the new pose from the same time. Without living water, portrait keeps the two framed rows and their shutters.
+
 ## Audio and transport
 
 A manual strike plays the selected sample and updates the view. During a recording it also appends the pitch and timestamp to the current take.

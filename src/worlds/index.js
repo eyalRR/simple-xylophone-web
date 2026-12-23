@@ -4,7 +4,7 @@ import {planeScale} from './valley.js';
 import {createWater} from './water.js';
 import {W, H, settings, viewport, paintWorldPreview, wildlife, leadHeron} from './artwork.js';
 
-export function initWorlds(stage) {
+export function initWorlds(stage, onWater = () => {}) {
     const narrowView = '(max-aspect-ratio: 2/3)';
     let activeKey = 'bamboo', requestedKey = activeKey;
     let landscape = stage.querySelector('picture');
@@ -129,7 +129,11 @@ export function initWorlds(stage) {
 
     const water = createWater(stage, {
         tall: () => matchMedia(narrowView).matches,
-        changed() { lastView = performance.now(); paintMotion(); },
+        changed() {
+            lastView = performance.now();
+            paintMotion();
+            onWater();
+        },
     });
     if (water) stage.append(water.canvas);
     stage.append(motion);
@@ -197,6 +201,12 @@ export function initWorlds(stage) {
             lastView = performance.now();
             paintMotion();
         },
+        // The water's horizon while it can carry the instrument, and whether it shows yet.
+        outlook() {
+            const horizon = water?.horizon(activeKey) ?? null;
+            return horizon === null ? null : {horizon, ready: water.ready()};
+        },
+        carry: raft => water?.carry(raft),
         ripple: (x, y, pitch) => water?.strike(x, y, pitch) ?? false,
     };
 }

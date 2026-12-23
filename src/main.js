@@ -13,7 +13,7 @@ initGlass();
 const audio = new SoundEngine();
 const transport = createTransport();
 const stage = document.getElementById('world-stage');
-const worlds = initWorlds(stage);
+const worlds = initWorlds(stage, () => instrument.resettle());
 stage.addEventListener('valleyview', event => {
     audio.moveListener(event.detail, stage.clientWidth/stage.clientHeight);
 }, true);
@@ -28,6 +28,7 @@ let holiday;
 const instrument = initInstrument({
     container: document.getElementById('canvas-container'),
     setFlightBand: worlds.setFlightBand,
+    water: worlds,
     instrument: instrumentId,
     labelMode,
     onStrike(note) {

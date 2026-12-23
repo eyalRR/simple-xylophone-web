@@ -201,7 +201,13 @@ export function createFrame(THREE, instrument, scene, wood, rubber, brass) {
             }
             return position;
         }
-        return {pose, stand};
+        // The path has no case. Its bars rest on the water itself.
+        function show(visible) {
+            rack.visible = shadow.visible = visible;
+            for (const contact of contacts) contact.visible = visible;
+            if (!visible) lid.visible = false;
+        }
+        return {pose, show, stand};
     });
     return racks;
 }

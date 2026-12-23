@@ -58,6 +58,7 @@ export function createWater(stage, {tall: isTall, changed}) {
     let current, incoming, blend = 0, gaze = 0, time = 20, scale = 1, slow = 0;
     let view = {zoom: 1, x: 0, y: 0}, frame, last = 0, skipped = false;
     let strikes = [];
+    let raft = null;
     const waves = new Float32Array(96);
     const painter = createWorker();
     if (!painter) return null;
@@ -127,6 +128,7 @@ export function createWater(stage, {tall: isTall, changed}) {
             incoming = world;
             blend = 0;
         }
+        retired = false;
         canvas.classList.add('ready');
         changed();
         wake();
@@ -187,6 +189,11 @@ export function createWater(stage, {tall: isTall, changed}) {
         waves.fill(0);
         for (let i = 0; i < 24; i++) waves.set(strikes[i] ?? [0, 0, 1e6, 1], i * 4);
         gl.uniform4fv(at.strikes, waves);
+        gl.uniform1i(at.afloat, raft ? 25 : 0);
+        if (raft) {
+            gl.uniform4fv(at.raft, raft.places);
+            gl.uniform3fv(at.raftSize, raft.sizes);
+        }
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     const bankOpacity = f => Math.max(0, Math.min(1, f.lift * 2 - .6));
@@ -231,7 +238,9 @@ export function createWater(stage, {tall: isTall, changed}) {
         if (quiet.matches) draw();
     }
 
+    let retired = false;
     function retire() {
+        retired = true;
         cancelAnimationFrame(frame);
         current = incoming = null;
         canvas.classList.remove('ready');
@@ -258,6 +267,10 @@ export function createWater(stage, {tall: isTall, changed}) {
     return {
         canvas, show, place,
         ready: () => Boolean(current),
+        // The horizon for anything that shares the water's space, also before the first paint.
+        horizon: key => retired ? null : (place() ?? geometry({key, tall: isTall()})).horizon,
+        // Bars that float on the water: {places, sizes} as in the shader, or null.
+        carry(next) { raft = next; refresh(); },
         presence: () => current ? presence() : 0,
         banks: () => current ? bankOpacity(place()) : 1,
         lookUp(next) { gaze = next; refresh(); },

@@ -103,6 +103,7 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio, 
             else if (!leaving) gaze = Math.max(0, gaze - step / LOWER_SECONDS);
             else if (time >= LIFT_FROM) gaze = Math.min(1, gaze + step / LIFT_SECONDS);
             worlds.lookUp(gaze);
+            instrument.lookUp();
             if (phase === target) {
                 if (leaving) area.classList.add('departed');
                 else area.inert = false;
