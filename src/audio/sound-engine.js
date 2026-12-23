@@ -264,7 +264,13 @@ export class SoundEngine {
         this.nature?.move?.(view, aspect);
     }
 
-    // timing: {delay, rise} seconds for a slow swell in, {fall} seconds for a slow fade out.
+    // Where the track of a landscape is right now, or null while it is not heard.
+    ambiencePosition(world) {
+        return this.nature?.world === world ? this.nature.position() : null;
+    }
+
+    // timing: {delay, rise} seconds for a slow swell in, {fall} seconds for a slow fade out,
+    // and {from} for where in the track to begin.
     setAmbience(world, enabled, onError, timing) {
         this.nature?.stop(timing?.fall);
         this.nature = null;

@@ -15,6 +15,8 @@ These rules are not crossed. `src/worlds/film.js` holds their numbers in one pla
 9. **The film settles down with the viewer.** Rests grow from 20 seconds to 45.
 10. **The viewer is above the director.** The film plays on every arrival in curious mode, and a pause lasts for that visit. Any touch stops it at once. It returns only after half a minute of quiet, or when the viewer presses the camera button. While the film plays the phone's screen stays on, where the browser allows it.
 
+11. **What is heard is seen.** Water sounds the way it looks. The valley's stream falls over three stone steps at the viewer's feet, and the waves of the coast reach the sand when they are heard. A new sound needs a visible source, and a new movement of water must not contradict the recording.
+
 Every subject has one action with a beginning and an end: fish cross the frame, the egret bows once, the damselfly lands and leaves. Places without a creature act through light, smoke or petals.
 
 ## Adding a subject

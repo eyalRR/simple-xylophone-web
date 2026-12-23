@@ -7,6 +7,12 @@ const LEVEL = .34;
 export function startNatureAudio(ctx, destination, world, onError, timing) {
     const player = new Audio('./assets/audio/' + FIELD_TRACKS[world] + '.mp3');
     player.loop = true;
+    // The surf joins the waves already on the screen instead of starting them over.
+    if (timing?.from) {
+        player.addEventListener('loadedmetadata', () => {
+            player.currentTime = timing.from % player.duration;
+        }, {once: true});
+    }
     const localFile = location.protocol === 'file:';
     const gain = ctx.createGain();
     const swell = timing?.rise ? {at: ctx.currentTime + (timing.delay || 0), rise: timing.rise} : null;
@@ -86,5 +92,10 @@ export function startNatureAudio(ctx, destination, world, onError, timing) {
             base.disconnect();
         }, fall ? fall * 1000 + 50 : localFile ? 0 : 550);
     }
-    return {stop, move: spatial?.move};
+    return {
+        stop, world, move: spatial?.move,
+        // Seconds into the track as they leave the speaker, or null while it is not running.
+        position: () => stopped || player.paused || player.seeking || player.readyState < 3 ? null
+            : player.currentTime - (localFile ? 0 : ctx.outputLatency || 0),
+    };
 }

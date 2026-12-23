@@ -14,7 +14,7 @@ initGlass();
 const audio = new SoundEngine();
 const transport = createTransport();
 const stage = document.getElementById('world-stage');
-const worlds = initWorlds(stage, () => instrument.resettle());
+const worlds = initWorlds(stage, () => instrument.resettle(), () => audio.ambiencePosition('sunset'));
 // The place is heard from where the player or the film looks, and the film listens ahead.
 for (const type of ['valleyview', 'valleylisten']) stage.addEventListener(type, event => {
     audio.moveListener(event.detail, stage.clientWidth/stage.clientHeight);
@@ -78,7 +78,8 @@ function setAmbience(enabled, timing) {
     ambienceEnabled = enabled;
     document.getElementById('calm-sound').setAttribute('aria-pressed', String(enabled));
     ambienceButton.setAttribute('aria-pressed', String(enabled));
-    audio.setAmbience(worldKey, enabled, () => setAmbience(false), timing);
+    audio.setAmbience(worldKey, enabled, () => setAmbience(false),
+        worldKey === 'sunset' ? {...timing, from: worlds.surfTime()} : timing);
 }
 
 // From calm mode the landscape slides in from a side and its sound crossfades.

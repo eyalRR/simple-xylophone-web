@@ -4,6 +4,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright-core';
 import {serve} from '../../scripts/static-server.mjs';
+import {run} from '../../src/worlds/surf-data.js';
 
 const dateCases = [
     ['2026-09-13', 'שנה טובה'], ['2026-09-21', null], ['2026-09-29', 'שלומית בונה סוכה'],
@@ -86,7 +87,7 @@ async function livingWater(page) {
         HTMLCanvasElement.prototype.getContext = function (type, options) {
             if (!options?.failIfMajorPerformanceCaveat) return getContext.call(this, type, options);
             const gl = getContext.call(this, type, {...options, failIfMajorPerformanceCaveat: false});
-            const names = new Map(), locate = gl.getUniformLocation, set = gl.uniform4fv, one = gl.uniform1f;
+            const names = new Map(), locate = gl.getUniformLocation, set = gl.uniform4fv, one = gl.uniform1f, many = gl.uniform1fv;
             window.testWater = {waves: 0, latest: 0, banks: 0};
             gl.getUniformLocation = function (program, name) {
                 const location = locate.call(this, program, name);
@@ -102,8 +103,18 @@ async function livingWater(page) {
                 return set.call(this, location, values);
             };
             gl.uniform1f = function (location, value) {
-                if (['banks', 'night'].includes(names.get(location))) window.testWater[names.get(location)] = value;
+                if (['banks', 'night', 'sea'].includes(names.get(location))) window.testWater[names.get(location)] = value;
                 return one.call(this, location, value);
+            };
+            gl.uniform1fv = function (location, values) {
+                if (names.get(location) === 'sand[0]' || names.get(location) === 'sand') {
+                    // A slow machine keeps a frame on the screen for long, so note what was heard as it was drawn.
+                    window.testWater.sand = [...values];
+                    window.testWater.delay = window.testContext?.outputLatency || 0;
+                    window.testWater.heard = window.testTrack?.currentTime - window.testWater.delay;
+                    window.testWater.frames = (window.testWater.frames ?? 0) + 1;
+                }
+                return many.call(this, location, values);
             };
             return gl;
         };
@@ -542,6 +553,63 @@ for (const packaged of [false, true]) {
         }
     });
 }
+
+test('what is heard is seen: falls in the valley, and waves on the sand with their recording', async t => {
+    const webgl = await chromium.launch({
+        channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
+        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
+    });
+    try {
+        await inStudio(ordinaryDay, async page => {
+            await page.locator('.living-water.ready').waitFor({state: 'attached'});
+            assert.equal(await page.locator('.brook').isVisible(), false, 'no bank while playing');
+            for (const key of 'agda') await page.keyboard.press(key);
+            await page.locator('#calm.arrived').waitFor({state: 'attached'});
+            await page.locator('.brook').waitFor({state: 'visible'});
+            await page.keyboard.press('ArrowLeft');
+            await page.waitForFunction(() => window.testWater.sea > .99);
+            await page.locator('.brook').waitFor({state: 'hidden'});
+            // The clock of the drawn sea stays with the track that is playing.
+            await page.waitForFunction(() => window.testTrack?.currentTime > 0 && !window.testTrack.paused);
+            await page.waitForTimeout(3000);
+            const gaps = await page.evaluate(async () => {
+                const digits = window.testSurf, at = t => {
+                    const x = (t % 118 + 118) % 118 * 5, i = Math.floor(x);
+                    return (parseInt(digits[i], 36) * (1 - x + i) + parseInt(digits[(i + 1) % digits.length], 36) * (x - i)) / 35;
+                };
+                const seen = [];
+                for (let n = 0; n < 40; n++) {
+                    await new Promise(requestAnimationFrame);
+                    const now = window.testWater.heard;
+                    let best = Infinity;
+                    for (let shift = -1; shift <= 1; shift += .05) {
+                        const error = window.testWater.sand.reduce((sum, v, i) => sum + Math.abs(v - at(now + shift - .25 + i * .1)), 0);
+                        if (error < best) [best, seen[n]] = [error, Math.abs(shift)];
+                    }
+                }
+                return seen.sort((a, b) => a - b);
+            });
+            const state = await page.evaluate(() => ({delay: window.testWater.delay, frames: window.testWater.frames, sea: window.testWater.sea}));
+            t.diagnostic(gaps[20].toFixed(2) + ' seconds apart ' + JSON.stringify(state));
+            assert.ok(gaps[20] <= .3, 'the sea is ' + gaps[20] + ' seconds from its sound ' + JSON.stringify(state));
+        }, {browserInstance: webgl, timeout: 40000, touch: true, setup: async page => {
+            await livingWater(page);
+            await page.addInitScript(digits => {
+                window.testSurf = digits;
+                const Track = window.Audio;
+                window.Audio = function (source) { return window.testTrack = new Track(source); };
+                // The track leaves the speaker a little after its own clock.
+                const connect = AudioContext.prototype.createMediaElementSource;
+                AudioContext.prototype.createMediaElementSource = function (track) {
+                    window.testContext = this;
+                    return connect.call(this, track);
+                };
+            }, run);
+        }});
+    } finally {
+        await webgl.close();
+    }
+});
 
 test('calm landscape sound fades in once, and not again when its track loops', () =>
     inStudio(ordinaryDay, async page => {

@@ -19,11 +19,32 @@ uniform vec4 strikes[24];                // x, z, start, wave number
 uniform vec4 raft[25];                   // floating bars: x, z and the direction of their length
 uniform vec3 raftSize[25];               // half length, half width, how much is above the water
 uniform int afloat;
+uniform float sea, shoreline, wet, across; // how much surf there is, where it lands, and what it left
+uniform vec2 swells[16];                 // the wave count and its strength, one second apart
+uniform float sand[6];                   // how far up the water stood in the last moments
+uniform vec2 beach[11];                  // the edge of the near bank in the painting
 
 float hash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
     p += dot(p, p + 45.32);
     return fract(p.x * p.y);
+}
+
+float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3. - 2. * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y);
+}
+
+// A broad wave on its way in: how high it stands here, and how close it is to the beach.
+vec2 swell(vec2 p) {
+    float away = shoreline - p.y + .3 * sin(p.x * .42 + 1.) + .5 * (noise(vec2(p.x * .5, 3.)) - .5);
+    float ahead = away / 1.15;
+    if (ahead < -1. || ahead > 14.) return vec2(0, away);
+    float at = clamp(ahead, 0., 14.9);
+    vec2 s = mix(swells[int(at)], swells[int(at) + 1], fract(at));
+    float crest = exp(2.4 * (cos(6.2832 * s.x) - 1.));
+    return vec2(crest * (.3 + .7 * s.y) * smoothstep(14., 7., ahead), away);
 }
 
 vec2 fold(vec2 at) {
@@ -62,6 +83,7 @@ float height(vec2 p) {
             + .0050 * sin(dot(p, vec2( 3.9, 3.1)) - 1.05 * time)
             + .0032 * sin(dot(p, vec2(-5.2, 6.7)) + 1.57 * time)
             + .0018 * sin(dot(p, vec2( 9.1, 11.3)) - 2.09 * time);
+    if (sea > 0.) h += sea * mix(.016, .040, banks) * (swell(p).x - .25);
     for (int i = 0; i < 24; i++) {
         vec4 s = strikes[i];
         float age = time - s.z;
@@ -113,9 +135,43 @@ vec3 water(vec3 ray, vec3 far, float drop) {
     float bearing = p.x / max(eye.z - p.y, .1) - sun.x;
     c = mix(c, mix(thread, road, exp(-bearing * bearing * 20.)),
         line * .41 * (.45 + smoothstep(0., .05, abs(h)) * .55));
+    if (sea > 0. && banks > 0.) {
+        // The last waves whiten along their crest just before the sand.
+        vec2 s = swell(p);
+        float lace = noise(p * vec2(5., 11.) + vec2(0, time * .4)) * .6 + noise(p * vec2(13., 27.)) * .4;
+        c = mix(c, linear(vec3(.95, .89, .82)), sea * banks * smoothstep(2.6, .2, s.y) * smoothstep(.45, .95, s.x)
+            * smoothstep(.34, .62, lace) * .55);
+    }
     c = mix(c, mist, .55 * (1. - exp(-reach * .016)));
     // The painted far shore dissolves into the water.
     return mix(far, c, smoothstep(0., .05, drop));
+}
+
+// The thin sheet that runs up the sand with each wave, its white edge, and the damp it leaves.
+vec3 swash(vec3 c, vec2 at) {
+    vec2 p = vec2(700. + (at.x - .5) * across, (at.y + mix(lineA, lineB, blend)) * 820.);
+    float edge = beach[0].y;
+    for (int i = 0; i < 10; i++) {
+        edge = mix(edge, beach[i + 1].y, clamp((p.x - beach[i].x) / (beach[i + 1].x - beach[i].x), 0., 1.));
+    }
+    float inland = p.y - edge;
+    if (inland < -26. || inland > 60.) return c;
+    // Each stretch of the beach answers the wave a moment earlier or later than the next.
+    float when = noise(vec2(p.x * .011, 5.)) * 4.99;
+    float run = mix(sand[int(when)], sand[int(when) + 1], fract(when));
+    float bend = 11. * (noise(vec2(p.x * .021, 9.)) - .5) + 4. * (noise(vec2(p.x * .075, 2.)) - .5);
+    float limit = -7. + (38. + bend) * run + bend * .4, gap = limit - inland;
+    float damp = -7. + (38. + bend) * wet + bend * .4 - inland;
+    c *= 1. - .28 * smoothstep(-2., 5., damp) * smoothstep(-6., 0., inland);
+    float film = smoothstep(-.5, 1.5, gap);
+    float lace = .55 * noise(vec2(p.x * .16, (inland + limit * .4) * .42))
+        + .45 * noise(vec2(p.x * .4 + time * .1, (inland + limit * .5) * .95));
+    vec3 sheet = linear(mix(vec3(.66, .60, .65), vec3(.88, .74, .70), smoothstep(26., 0., gap) * .6 + .3 * lace));
+    c = mix(c, sheet, film * smoothstep(-16., 0., inland) * mix(.82, .46, smoothstep(0., 26., inland)));
+    float rim = smoothstep(-1., .8, gap) * smoothstep(5.5 + 3. * lace, 1.2, gap);
+    float trail = film * smoothstep(30., 4., gap) * smoothstep(.50, .66, lace);
+    return mix(c, linear(vec3(.985, .95, .90)), clamp(rim * (.35 + .75 * lace) + trail * .42, 0., .82)
+        * smoothstep(-26., -8., inland) * smoothstep(.03, .2, run + .1));
 }
 
 void main() {
@@ -128,6 +184,7 @@ void main() {
     ray = vec3(ray.x, cp * ray.y - sp * ray.z, sp * ray.y + cp * ray.z);
     if (ray.y < -.0005) c = water(ray, far, horizon - at.y);
     c = over(c, bank(place, 0.), banks);
+    if (sea > 0. && banks > 0.) c = mix(c, swash(c, place), sea * banks);
     c = pow(max(c, 0.), vec3(1. / 2.2));
     color = vec4(c + (hash(gl_FragCoord.xy) - .5) / 255., 1);
 }`;
