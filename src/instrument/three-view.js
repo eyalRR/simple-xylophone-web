@@ -604,7 +604,11 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
             const {release, lift, roll, highlight} = barPose(note, foldTime);
             const late = Math.abs(note.posIndex - 6.5) * .039;
             const sink = ease(foldTime, 2.3 + late, 3.2 + late);
-            const wide = spot.width / bar.barWidth;
+            const round = spot.length / bar.barLength;
+            const flat = spot.width / bar.barWidth;
+            // Lying far away a bar is drawn deep, against the foreshortening. Standing on its
+            // edge it returns to its own proportions.
+            const wide = flat + (Math.min(flat, round * .8) - flat) * Math.sin(roll * Math.PI);
             // Thickness grows with distance, so far bars keep a visible edge.
             const tall = .42 * (1 + .035 * (EYE[2] - spot.z));
             let bob = 0;
@@ -616,7 +620,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
             const y = tall * (.12 + .3 * release * .2 + 1.05 * lift * (1 - sink) + bar.yOffset * .55 + bob * 4) -
                 sink * (tall * .3 + spot.width);
             group.position.set(spot.x, y, spot.z);
-            group.scale.set(wide, tall, spot.length / bar.barLength);
+            group.scale.set(wide, tall, round);
             group.rotation.set(0, Math.atan2(spot.along.x, spot.along.z), 0);
             // Turn over the bar's own length without shearing its scaled body.
             group.rotateZ(roll * Math.PI * bar.side);
@@ -624,7 +628,6 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
                 pin.rotation.y = release * Math.PI / 2;
                 pin.position.y = .14 - .075 * release;
                 grom.position.y = .12 - .04 * release;
-                const round = spot.length / bar.barLength;
                 // The heads stay round on the water, whatever the stretch of their bar.
                 pin.scale.set(round / wide, 1, 1);
                 grom.scale.copy(pin.scale);
