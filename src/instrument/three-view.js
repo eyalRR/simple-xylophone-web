@@ -7,7 +7,7 @@ import {createBridge} from './bridge.js';
 import {createImmersion} from './immersion.js';
 import {createLinks} from './links.js';
 import {layPath, LEVEL, pickPath} from './path.js';
-import {EYE, FOCAL, screenAt} from '../worlds/framing.js';
+import {EYE, FOCAL, groundAt, screenAt} from '../worlds/framing.js';
 
 export function createThreeView({THREE, container, setFlightBand, water, instrument, labelMode, strike, touchWater, unlockAudio, reportLayout}) {
     if (!THREE) return null;
@@ -462,12 +462,21 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
 
         return -1;
     }
+    // Where along a floating bar the finger landed, from -.5 to .5.
+    let touched = null;
+    function touch(index, x, y) {
+        const spot = path?.[index], point = spot && groundAt(x, y, pathView, LEVEL);
+        touched = point && {index, along: Math.max(-.5, Math.min(.5,
+            ((point.x - spot.x) * spot.along.x + (point.z - spot.z) * spot.along.z) / spot.length))};
+    }
     const strikePos = new THREE.Vector3();
     function animateNote(index) {
         const b = bars[index];
         requestInstrumentFrame();
-        b.velocity = -4.2;
-        if (path && !stillness.matches) bridge.press(index);
+        // On the water the plank itself gives way under the strike, where it was touched.
+        if (path && !stillness.matches) bridge.press(index, touched?.index === index ? touched.along : 0);
+        else b.velocity = -4.2;
+        touched = null;
         b.glow = 1.0;
         b.vibPhase = 1.0;
 
@@ -502,7 +511,10 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
         unlockAudio();
         const idx = hitTestBar(e.clientX, e.clientY);
         activePointers.set(e.pointerId, idx);
-        if (idx !== -1) strike(idx, activePointers.size === 1);
+        if (idx !== -1) {
+            touch(idx, e.clientX, e.clientY);
+            strike(idx, activePointers.size === 1);
+        }
         else touchWater(e.clientX, e.clientY);
     }, { passive: false });
 
@@ -513,7 +525,10 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
         const prev = activePointers.get(e.pointerId);
         if (idx !== prev) {
             activePointers.set(e.pointerId, idx);
-            if (idx !== -1) strike(idx, false);
+            if (idx !== -1) {
+                touch(idx, e.clientX, e.clientY);
+                strike(idx, false);
+            }
         }
     }, { passive: false });
 
@@ -548,8 +563,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
             const b = bars[i];
             if (Math.abs(b.yOffset) > 0.0005 || Math.abs(b.velocity) > 0.001) {
                 const springForce = -190 * b.yOffset;
-                // On the water a struck bar returns without a bounce.
-                const damping = -(path ? 27.6 : 16) * b.velocity;
+                const damping = -16 * b.velocity;
                 b.velocity += (springForce + damping) * dt;
                 b.yOffset += b.velocity * dt;
 
@@ -635,8 +649,9 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
     function applyPath() {
         // The bars let go of the water as the fold releases them.
         const afloat = stillness.matches ? 0 : 1 - ease(foldTime, 0, .6);
-        immersion.update(1, water.clock());
-        if (afloat && path.length) bridge.float(path, water.clock());
+        const much = stillness.matches ? [1, 0] : bridge.much(afloat);
+        immersion.update(1, water.clock(), much);
+        if (afloat && path.length) bridge.float(path, water.clock(), much, water.rings());
         bars.forEach((bar, index) => {
             const {note, group} = bar, spot = path[index];
             const {release, lift, roll, highlight} = barPose(note, foldTime);
@@ -688,7 +703,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
             immersed[index] = sink;
         });
         links.tie(1 - ease(foldTime, 0, .35), z => 1 + .05 * (EYE[2] - z), path);
-        water.carry(foldTime >= OPEN_SECONDS ? null : raft, foldTime > 0);
+        water.carry(foldTime >= OPEN_SECONDS ? null : raft, foldTime > 0, much);
         if (foldTime > 0) malletGroup.visible = false;
     }
 

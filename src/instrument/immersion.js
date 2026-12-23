@@ -1,13 +1,14 @@
 // How wood looks where it stands in water. Under the moving waterline a bar is dimmed and fades
 // with depth, just above it the wood is dark and wet, and a thin line of light clings to it.
-import {swellSource} from '../worlds/swell.js';
+import {openWaterSource} from '../worlds/swell.js';
 
 export function createImmersion(THREE) {
-    const shared = {afloat: {value: 0}, waterTime: {value: 0}};
+    const shared = {afloat: {value: 0}, waterTime: {value: 0}, much: {value: [1, 0]}};
     return {
-        update(afloat, time) {
+        update(afloat, time, much = [1, 0]) {
             shared.afloat.value = afloat;
             shared.waterTime.value = time;
+            shared.much.value = much;
         },
         wet(material) {
             material.onBeforeCompile = shader => {
@@ -24,13 +25,11 @@ export function createImmersion(THREE) {
                     .replace('#include <common>', `#include <common>
                         varying vec3 inWorld;
                         uniform float afloat, waterTime;
-                        float waterline(vec2 p) {
-                            float time = waterTime;
-                            return ${swellSource};
-                        }`)
+                        uniform vec2 much;
+                        ${openWaterSource}`)
                     .replace('#include <dithering_fragment>', `#include <dithering_fragment>
                         if (afloat > 0.) {
-                            float above = inWorld.y - .55 * waterline(inWorld.xz), fine = fwidth(above);
+                            float above = inWorld.y - openWater(inWorld.xz, much, waterTime), fine = fwidth(above);
                             float under = smoothstep(fine * .6, -fine * .6, above);
                             float damp = 1. - smoothstep(.008, .034, above);
                             gl_FragColor.rgb *= mix(vec3(1.), vec3(.58, .60, .62), damp);

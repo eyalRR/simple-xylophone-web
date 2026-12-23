@@ -1,5 +1,5 @@
 import {NOISE} from './gl.js';
-import {swellSource} from './swell.js';
+import {openWaterSource} from './swell.js';
 
 export const vertex = `#version 300 es
 in vec2 corner;
@@ -23,12 +23,14 @@ uniform vec4 raft[25];                   // floating bars: x, z and the directio
 uniform vec3 raftSize[25];               // half length, half width, how much is above the water
 uniform vec4 raftTop[25];                // the colour of their sides, and how high they stand
 uniform int afloat;
+uniform vec2 much;                       // the size of the swell, and of the long wave under a bridge
 uniform float sea, shoreline, wet, across; // how much surf there is, where it lands, and what it left
 uniform vec2 swells[16];                 // the wave count and its strength, one second apart
 uniform float sand[6];                   // how far up the water stood in the last moments
 uniform vec2 beach[11];                  // the edge of the near bank in the painting
 
 ${NOISE}
+${openWaterSource}
 
 // A broad wave on its way in: how high it stands here, and how close it is to the beach.
 vec2 swell(vec2 p) {
@@ -72,7 +74,7 @@ vec3 mirrored(vec3 ray) {
 }
 
 float height(vec2 p) {
-    float h = ${swellSource};
+    float h = openWater(p, much, time);
     if (sea > 0.) h += sea * mix(.016, .040, banks) * (swell(p).x - .25);
     for (int i = 0; i < 24; i++) {
         vec4 s = strikes[i];
@@ -122,6 +124,11 @@ float bars(vec2 p, vec3 away, out float light, out vec4 image) {
 vec3 water(vec3 ray, vec3 far, float drop) {
     float reach = -eye.y / ray.y;
     vec2 p = (eye + ray * reach).xz;
+    if (much.y > 0.) for (int i = 0; i < 2; i++) {
+        // Where bars float, the surface really stands higher and lower, so that both move as one.
+        reach = (openWater(p, much, time) - eye.y) / ray.y;
+        p = (eye + ray * reach).xz;
+    }
     float e = .012 + reach * .0035, h = height(p);
     vec2 slope = vec2(height(p + vec2(e, 0)) - h, height(p + vec2(0, e)) - h) / e;
     float calm = 1. / (1. + reach * .055);
