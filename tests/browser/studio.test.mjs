@@ -367,6 +367,8 @@ test('a touch beside the bars offers calm and curious without playing a note', (
         await clear();
         assert.equal(await group.evaluate(node => node.classList.contains('awake')), true);
         await group.locator('[data-mode=curious]').tap();
+        // The tapped button keeps the focus, and still makes way for the water.
+        await hidden();
         await page.keyboard.press('a');
         await page.locator('#record-toggle').tap();
         assert.deepEqual(await page.evaluate(prefix => {
@@ -380,7 +382,10 @@ test('a touch beside the bars offers calm and curious without playing a note', (
         await page.locator('#calm.arrived').waitFor({state: 'attached'});
         const inside = page.locator('.calm-switch .calm-mode');
         assert.equal(await inside.locator('[data-mode=curious]').getAttribute('aria-checked'), 'true');
-        await inside.locator('[data-mode=calm]').evaluate(node => node.click());
+        await page.touchscreen.tap(200, 300);
+        await inside.locator('[data-mode=calm]').tap();
+        await page.mouse.move(200, 300);
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('.calm-switch .calm-mode')).opacity === '0');
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => !document.getElementById('instrument-area').inert);
         assert.equal(await group.locator('[data-mode=calm]').getAttribute('aria-checked'), 'true');
