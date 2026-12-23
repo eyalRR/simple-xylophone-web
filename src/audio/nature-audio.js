@@ -52,6 +52,8 @@ export function startNatureAudio(ctx, destination, world, onError, timing) {
     } else {
         ctx.createMediaElementSource(player).connect(gain).connect(base).connect(destination);
         gain.gain.value = 0;
+        // Only the first start fades in. The event also fires at every loop and after every
+        // network stall, where fading in again would cut the sound.
         player.addEventListener('playing', () => {
             if (stopped) return;
             if (swell) {
@@ -60,7 +62,7 @@ export function startNatureAudio(ctx, destination, world, onError, timing) {
                 gain.gain.setValueAtTime(0, at);
                 gain.gain.linearRampToValueAtTime(LEVEL, at + swell.rise);
             } else gain.gain.setTargetAtTime(LEVEL, ctx.currentTime, .28);
-        });
+        }, {once: true});
     }
     player.play().catch(() => { if (!stopped) onError(); });
     function stop(fall) {
