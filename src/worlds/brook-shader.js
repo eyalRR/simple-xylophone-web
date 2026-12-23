@@ -1,3 +1,4 @@
+import {NOISE} from './gl.js';
 export const vertex = `#version 300 es
 in vec2 corner;
 void main() { gl_Position = vec4(corner, 0, 1); }`;
@@ -14,8 +15,7 @@ uniform float time, height;
 uniform vec3 course[11];                 // height, middle, half width
 uniform vec4 steps[3];                   // lip, foot, middle, half width
 
-float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+${NOISE}
 float fbm(vec2 p){return .5*noise(p)+.28*noise(p*2.1+3.7)+.15*noise(p*4.3+9.1)+.07*noise(p*8.7+1.3);}
 vec2 bed(float y){vec2 r=course[0].yz;for(int i=0;i<10;i++){float t=clamp((y-course[i].x)/(course[i+1].x-course[i].x),0.,1.);r=mix(r,course[i+1].yz,t*t*(3.-2.*t));}return r;}
 // Ledges are broken stone, so each lip and foot has its own outline.
@@ -67,7 +67,7 @@ vec4 river(vec2 p){
     }
     float mistd=fall>=0.?(1.-fall)*30.:near;
     c=mix(c,vec3(.93,.975,.94),.26*exp(-mistd/11.)*(.55+.9*fbm(vec2(p.x*.03+time*.05,p.y*.05-time*.09))));
-    c+=(hash(floor(gl_FragCoord.xy*.7))-.5)*.035;
+    c+=(hash(ivec2(gl_FragCoord.xy*.7))-.5)*.035;
     return vec4(c*a,a);
 }
 vec4 layered(vec4 below, vec4 above) { return above + below * (1. - above.a); }

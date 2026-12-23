@@ -1,4 +1,19 @@
-// The two steps every full-screen shader here needs.
+// The steps every full-screen shader here needs.
+
+// Smooth noise. The hash works on whole numbers, because each phone rounds fractions in its own
+// way, and a rounding error here shows as steps and squares on the water.
+export const NOISE = `
+float hash(ivec2 p) {
+    uvec2 q = uvec2(p) * uvec2(1597334673u, 3812015801u);
+    uint n = (q.x ^ q.y) * 1597334673u;
+    return float((n ^ (n >> 15)) >> 8) / 16777215.;
+}
+float noise(vec2 p) {
+    vec2 whole = floor(p), f = p - whole;
+    ivec2 i = ivec2(whole);
+    f = f * f * (3. - 2. * f);
+    return mix(mix(hash(i), hash(i + ivec2(1, 0)), f.x), mix(hash(i + ivec2(0, 1)), hash(i + 1), f.x), f.y);
+}`;
 
 // Compiles a program over one large triangle. Returns its uniforms by name, or null.
 export function link(gl, vertex, fragment) {

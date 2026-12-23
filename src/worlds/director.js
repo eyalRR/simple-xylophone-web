@@ -11,7 +11,7 @@ export const subjects = {
     },
     sunset: {
         shoal: [[1000,640], [400,760]],
-        bank: [[226,699], [170,924]],
+        bank: [[226,699], [176,1012]],
         swifts: [[560,262], [150,392]],
         lighthouse: [[1331,386], null],
     },
@@ -38,7 +38,7 @@ const roams = name => name === 'boat' || name === 'butterflies';
 // How wide each subject is, and how much of the painting its close-up shows. Both are in the
 // painting's own units. A subject never fills more than a third of the frame.
 export const frames = {
-    shoal: [34, 210], lilies: [48, 160], landing: [32, 110], shallows: [44, 150], bank: [30, 100],
+    shoal: [34, 210], lilies: [48, 160], landing: [32, 110], shallows: [44, 150], bank: [60, 200],
     meadow: [18, 84], swifts: [12, 140], lighthouse: [32, 170], cabin: [40, 170], bridge: [130, 400],
     boat: [42, 150], butterflies: [12, 170], herons: [99, 300],
 };

@@ -1,3 +1,5 @@
+import {NOISE} from './gl.js';
+
 export const vertex = `#version 300 es
 in vec2 corner;
 void main() { gl_Position = vec4(corner, 0, 1); }`;
@@ -24,17 +26,7 @@ uniform vec2 swells[16];                 // the wave count and its strength, one
 uniform float sand[6];                   // how far up the water stood in the last moments
 uniform vec2 beach[11];                  // the edge of the near bank in the painting
 
-float hash(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-}
-
-float noise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3. - 2. * f);
-    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y);
-}
+${NOISE}
 
 // A broad wave on its way in: how high it stands here, and how close it is to the beach.
 vec2 swell(vec2 p) {
@@ -148,7 +140,7 @@ vec3 water(vec3 ray, vec3 far, float drop) {
 }
 
 // The thin sheet that runs up the sand with each wave, its white edge, and the damp it leaves.
-vec3 swash(vec3 c, vec2 at) {
+vec3 swash(vec3 c, vec2 at, vec4 paint) {
     vec2 p = vec2(700. + (at.x - .5) * across, (at.y + mix(lineA, lineB, blend)) * 820.);
     float edge = beach[0].y;
     for (int i = 0; i < 10; i++) {
@@ -156,6 +148,7 @@ vec3 swash(vec3 c, vec2 at) {
     }
     float inland = p.y - edge;
     if (inland < -26. || inland > 60.) return c;
+    vec3 dry = c;
     // Each stretch of the beach answers the wave a moment earlier or later than the next.
     float when = noise(vec2(p.x * .011, 5.)) * 4.99;
     float run = mix(sand[int(when)], sand[int(when) + 1], fract(when));
@@ -170,8 +163,10 @@ vec3 swash(vec3 c, vec2 at) {
     c = mix(c, sheet, film * smoothstep(-16., 0., inland) * mix(.82, .46, smoothstep(0., 26., inland)));
     float rim = smoothstep(-1., .8, gap) * smoothstep(5.5 + 3. * lace, 1.2, gap);
     float trail = film * smoothstep(30., 4., gap) * smoothstep(.50, .66, lace);
-    return mix(c, linear(vec3(.985, .95, .90)), clamp(rim * (.35 + .75 * lace) + trail * .42, 0., .82)
+    c = mix(c, linear(vec3(.985, .95, .90)), clamp(rim * (.35 + .75 * lace) + trail * .42, 0., .82)
         * smoothstep(-26., -8., inland) * smoothstep(.03, .2, run + .1));
+    // The water passes behind the plants at its edge.
+    return mix(c, dry, smoothstep(.01, .06, paint.g - paint.r));
 }
 
 void main() {
@@ -183,8 +178,9 @@ void main() {
     vec3 ray = normalize(vec3(at, -focal));
     ray = vec3(ray.x, cp * ray.y - sp * ray.z, sp * ray.y + cp * ray.z);
     if (ray.y < -.0005) c = water(ray, far, horizon - at.y);
-    c = over(c, bank(place, 0.), banks);
-    if (sea > 0. && banks > 0.) c = mix(c, swash(c, place), sea * banks);
+    vec4 shore = bank(place, 0.);
+    c = over(c, shore, banks);
+    if (sea > 0. && banks > 0.) c = mix(c, swash(c, place, shore), sea * banks);
     c = pow(max(c, 0.), vec3(1. / 2.2));
-    color = vec4(c + (hash(gl_FragCoord.xy) - .5) / 255., 1);
+    color = vec4(c + (hash(ivec2(gl_FragCoord.xy)) - .5) / 255., 1);
 }`;

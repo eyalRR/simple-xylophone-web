@@ -389,7 +389,7 @@ const creatures = {
     landing: [landing, .64],
     shallows: [shallows, .86],
     meadow: [meadow, .72, () => 'grass'],
-    bank: [bank, .72, tall => tall ? 'grass' : 'banks'],
+    bank: [bank, 1.45, tall => tall ? 'grass' : 'banks'],
     lilies: [lilies, .72],
     shoal: [shoal, .72],
     swifts: [swifts, .72],
@@ -410,7 +410,8 @@ export function paintLife(ctx, {world, width, height, time, insectTime = time, t
         const opacity = alpha * (rest ? mix(rest.alpha, 1, lift) : shore) * (presence?.(name) ?? 1);
         if (opacity <= 0) continue;
         ctx.save();
-        ctx.globalAlpha = .78 * opacity;
+        // What swims shows through the water. A bird on the bank does not.
+        ctx.globalAlpha = (name === 'bank' ? 1 : .78) * opacity;
         if (rest) {
             const frame = ctx.getTransform();
             x = mix((rest.x - frame.e) / frame.a, x, lift);
