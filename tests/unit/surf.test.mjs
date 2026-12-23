@@ -46,3 +46,14 @@ test('without sound the sea keeps its own time', () => {
     for (let i = 0; i < 100; i++) tide.advance(.05);
     assert.ok(Math.abs(tide.time() - 10) < 1e-6);
 });
+
+test('the sea stays with its recording at three frames a second', () => {
+    const tide = createTide(20);
+    let sound = 20;
+    for (let i = 0; i < 90; i++) {
+        sound += 1 / 3;
+        tide.advance(1 / 3, sound % DURATION);
+        assert.equal(tide.strength(), 1);
+        assert.ok(Math.abs(tide.time() - sound % DURATION) < .3);
+    }
+});

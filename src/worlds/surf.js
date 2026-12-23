@@ -28,7 +28,7 @@ export function createTide(start = 0) {
     let time = start, strength = 1;
     return {
         advance(dt, heard = null) {
-            let gap = heard === null ? 0 : wrap(heard - time);
+            let gap = heard === null ? 0 : wrap(heard - time - dt);
             if (gap > DURATION / 2) gap -= DURATION;
             const lost = Math.abs(gap) > 2.5;
             strength = Math.max(0, Math.min(1, strength + (lost ? -dt : dt) / 1.2));
