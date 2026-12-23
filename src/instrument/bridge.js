@@ -7,9 +7,9 @@
 import {waterUnder} from '../worlds/swell.js';
 
 export const FLOAT = {
-    sway: 1,      // the size of the open waves under the bridge, drawn and felt: 0 is still
-    tension: .3,  // how firmly the ropes hold neighbouring ends together: 0 is loose planks
-    period: 1.1,  // seconds of the natural swing, which sets how heavy a plank feels
+    sway: 2,      // the size of the open waves under the bridge, drawn and felt: 0 is still
+    tension: 2,   // how firmly the ropes hold neighbouring ends together: 0 is loose planks
+    period: .9,   // seconds of the natural swing, which sets how heavy a plank feels
     damping: 1,   // 1 settles without a swing, less than 1 is springy
 };
 const PRESS = .022;     // how deep a strike pushes its plank
