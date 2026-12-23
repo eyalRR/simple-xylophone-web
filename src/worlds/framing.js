@@ -37,6 +37,9 @@ export function framing({width, height, tall, waterline, gaze = 1}) {
     };
 }
 
+// How much of the painting the prepared image shows from side to side.
+export const imageSpan = tall => tall ? images.tall[0] * H / images.tall[1] : W;
+
 // The sun's place across the prepared image, from 0 to 1.
 export function sunAcross(key, tall) {
     const [w, h] = images[tall ? 'tall' : 'wide'];

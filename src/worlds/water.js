@@ -1,6 +1,8 @@
-import {EYE, FOCAL, framing, groundAt, sunAcross} from './framing.js';
-import {H, waterlines} from './artwork.js';
+import {EYE, FOCAL, framing, groundAt, imageSpan, sunAcross} from './framing.js';
+import {link, upload} from './gl.js';
+import {H, nearShore, waterlines} from './artwork.js';
 import {createWorker} from './painter.js';
+import {createTide, runup, waveCount} from './surf.js';
 import {fragment, vertex} from './water-shader.js';
 
 // Living water for every landscape. It covers the prepared picture with the same painting,
@@ -20,38 +22,22 @@ const moods = {
     sakura: mood('#7fa9a4', '#bdd6ca', '#f3ede2', '#ffe9c8', '#cfd6c8'),
 };
 
-function link(gl) {
-    const program = gl.createProgram();
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
-        const shader = gl.createShader(type);
-        gl.shaderSource(shader, source);
-        gl.compileShader(shader);
-        gl.attachShader(program, shader);
-    }
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-    gl.useProgram(program);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const corner = gl.getAttribLocation(program, 'corner');
-    gl.enableVertexAttribArray(corner);
-    gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
-    const at = {};
-    for (let i = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i--;) {
-        const name = gl.getActiveUniform(program, i).name.replace('[0]', '');
-        at[name] = gl.getUniformLocation(program, name);
-    }
-    ['lakeA', 'bankA', 'lakeB', 'bankB'].forEach((name, i) => gl.uniform1i(at[name], i));
-    return at;
-}
-
-export function createWater(stage, {tall: isTall, changed}) {
+// `heard` returns where the surf recording is, or null while it does not play.
+export function createWater(stage, {tall: isTall, changed, heard = () => null}) {
     const canvas = document.createElement('canvas');
     canvas.className = 'living-water';
     const gl = canvas.getContext('webgl2', {
         alpha: false, antialias: false, depth: false, failIfMajorPerformanceCaveat: true,
     });
-    let at = gl && link(gl);
+    function start() {
+        const at = link(gl, vertex, fragment);
+        if (at) {
+            ['lakeA', 'bankA', 'lakeB', 'bankB'].forEach((name, i) => gl.uniform1i(at[name], i));
+            gl.uniform2fv(at.beach, nearShore.flat());
+        }
+        return at;
+    }
+    let at = gl && start();
     if (!at) return null;
 
     const quiet = matchMedia('(prefers-reduced-motion: reduce)');
@@ -60,6 +46,9 @@ export function createWater(stage, {tall: isTall, changed}) {
     let strikes = [];
     let raft = null;
     const waves = new Float32Array(96);
+    // The next waves on their way to the beach, one second apart, and the latest few on the sand.
+    const tide = createTide(), swells = new Float32Array(32), sand = new Float32Array(6);
+    let wet = 0;
     const painter = createWorker();
     if (!painter) return null;
 
@@ -84,15 +73,7 @@ export function createWater(stage, {tall: isTall, changed}) {
     }
 
     function texture(image) {
-        const map = gl.createTexture();
-        gl.activeTexture(gl.TEXTURE4);
-        gl.bindTexture(gl.TEXTURE_2D, map);
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const map = upload(gl, image);
         image.close();
         return map;
     }
@@ -143,6 +124,8 @@ export function createWater(stage, {tall: isTall, changed}) {
         return incoming ? from.map((v, i) => v + (moods[incoming.key][name][i] - v) * mixing()) : from;
     }
     const mixing = () => incoming ? blend * blend * (3 - 2 * blend) : 0;
+    // How much of one landscape is on the screen while two of them dissolve.
+    const share = key => !current ? 0 : (current.key === key ? 1 - mixing() : 0) + (incoming?.key === key ? mixing() : 0);
     // The current placement of the painting. It moves smoothly even between two landscapes.
     function place() {
         if (!current) return null;
@@ -189,6 +172,19 @@ export function createWater(stage, {tall: isTall, changed}) {
         waves.fill(0);
         for (let i = 0; i < 24; i++) waves.set(strikes[i] ?? [0, 0, 1e6, 1], i * 4);
         gl.uniform4fv(at.strikes, waves);
+        const sea = share('sunset') * tide.strength(), now = tide.time();
+        gl.uniform1f(at.sea, sea);
+        if (sea) {
+            const from = Math.floor(waveCount(now));
+            for (let i = 0; i < 16; i++) swells.set([waveCount(now + i) - from, runup(now + i)], i * 2);
+            for (let i = 0; i < 6; i++) sand[i] = runup(now - .25 + i * .1);
+            gl.uniform2fv(at.swells, swells);
+            gl.uniform1fv(at.sand, sand);
+            gl.uniform1f(at.wet, wet);
+            gl.uniform1f(at.across, imageSpan(current.tall));
+            const beach = groundAt(width / 2, f.y + nearShore[5][1] * f.scale, {width, height, horizon: f.horizon});
+            gl.uniform1f(at.shoreline, beach?.z ?? 0);
+        }
         gl.uniform1i(at.afloat, raft ? 25 : 0);
         if (raft) {
             gl.uniform4fv(at.raft, raft.places);
@@ -204,6 +200,8 @@ export function createWater(stage, {tall: isTall, changed}) {
         last = now;
         const dt = Math.min(.05, gap / 1000);
         time += dt;
+        tide.advance(dt, heard());
+        wet = Math.max(runup(tide.time()), wet - dt * .09);
         strikes = strikes.filter(strike => time - strike[2] < LIFETIME);
         if (incoming) {
             blend += Math.min(.25, gap / 1000) / DISSOLVE;
@@ -251,7 +249,7 @@ export function createWater(stage, {tall: isTall, changed}) {
         const key = (incoming ?? current)?.key;
         retire();
         canvas.addEventListener('webglcontextrestored', () => {
-            at = link(gl);
+            at = start();
             if (at && key) void show(key);
         }, {once: true});
     });
@@ -265,7 +263,9 @@ export function createWater(stage, {tall: isTall, changed}) {
     }).observe(stage);
 
     return {
-        canvas, show, place,
+        canvas, show, place, share,
+        // Where the sea is in its recording, so that the sound can join it.
+        tide: tide.time,
         ready: () => Boolean(current),
         // The horizon for anything that shares the water's space, also before the first paint.
         horizon: key => retired ? null : (place() ?? geometry({key, tall: isTall()})).horizon,

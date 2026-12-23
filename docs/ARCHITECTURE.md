@@ -26,6 +26,14 @@ On an upright screen the same bars float on the lake as a path. `src/instrument/
 
 The path has no case, so the bars follow `barPose` from the fold's timeline and then sink from the centre outwards. A rotation during the fold derives the new pose from the same time. Without living water, portrait keeps the two framed rows and their shutters.
 
+## Water and its sound
+
+Each water recording has something to see. In the bamboo valley `brook.js` draws three small falls on the near bank, where the stream comes from. `brook-art.js` paints the stones and plants, and `brook-shader.js` moves the water between them. The falls appear with the bank as the gaze lifts, follow the exploration camera on the plane of the near grass, and are stamped into close-ups that include them.
+
+On the sunset coast the picture follows the recording. `scripts/measure-surf.mjs` measures the loudness of `waves.mp3` once and writes `surf-data.js`. `surf.js` turns it into a run-up on the sand and a count of arriving waves, and `water-shader.js` draws both. While the track plays, `nature-audio.js` reports its position and the sea stays with it. The track starts from where the sea already is, so neither jumps. After replacing the recording, run the script again.
+
+Without living water there are no falls and no surf, and the prepared picture shows as before. With reduced motion both stand still.
+
 ## Curious mode
 
 `mode.js` holds one remembered choice and shows it in two places: over the water while playing, and in the landscape. A touch beside the bars surfaces the first one, moves the water, and never plays or records a note.

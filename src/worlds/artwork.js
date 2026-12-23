@@ -8,6 +8,9 @@
     };
 
     const waterlines = {bamboo: 420, sunset: 369, alpine: 432, sakura: 421};
+    // The edge of the bank at the viewer's feet.
+    const nearShore = [[-4,704],[125,693],[290,665],[447,643],[572,650],[700,625],
+        [823,636],[965,624],[1104,646],[1251,666],[1404,653]];
     // Where the sun stands across the scene, for a view showing this much of its width.
     const sunColumn = (key, visible) => key === 'bamboo' && visible < 700 ? 793 : settings[key].sun[0];
 
@@ -634,8 +637,7 @@
         if (layer) nextLayer('grass');
         // A continuous near bank gives the freestanding instrument a place on shore.
         const turf = {bamboo:['#95a788','#7c947c'],sunset:['#b8a68b','#96947e'],alpine:['#93a0a0','#788889'],sakura:['#a0ac92','#849a85']}[key];
-        const lip = outline([[-4,704],[125,693],[290,665],[447,643],[572,650],[700,625],
-            [823,636],[965,624],[1104,646],[1251,666],[1404,653]],5,r);
+        const lip = outline(nearShore,5,r);
         poly(c,[...lip,[1404,H+1],[-4,H+1]],grad(c,630,H,turf));
         for (let i=0;i<920;i++) {
             const x=r()*W, y=675+r()*160;
@@ -837,4 +839,4 @@
     }
 
 
-export {W, H, settings, waterlines, sunColumn, viewport, scene as paintWorldPreview, wildlife};
+export {W, H, settings, nearShore, waterlines, sunColumn, viewport, scene as paintWorldPreview, wildlife};

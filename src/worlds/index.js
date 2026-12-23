@@ -3,10 +3,11 @@ import {paintAct} from './landmarks.js';
 import {creatures, paintLife} from './valley-life.js';
 import {paintExtras, perched, restingPlace} from './play-life.js';
 import {planeScale} from './valley.js';
+import {createBrook} from './brook.js';
 import {createWater} from './water.js';
 import {W, H, settings, viewport, paintWorldPreview, wildlife, leadBird, boatAt, butterflyAt} from './artwork.js';
 
-export function initWorlds(stage, onWater = () => {}) {
+export function initWorlds(stage, onWater = () => {}, surfHeard = () => null) {
     const narrowView = '(max-aspect-ratio: 2/3)';
     let activeKey = 'bamboo', requestedKey = activeKey;
     let landscape = stage.querySelector('picture');
@@ -85,7 +86,21 @@ export function initWorlds(stage, onWater = () => {}) {
         if (canvas.height !== motion.height) canvas.height = motion.height;
         paintView(canvas, view, scene, true);
     };
+    // The falls stand on the near bank, and come closer with it.
+    function brookPlace(camera) {
+        const placed = water?.ready() && water.place();
+        const amount = placed ? water.share('bamboo') * water.banks() : 0;
+        if (!amount) return null;
+        const {zoom, x, y} = camera, near = planeScale('grass', zoom);
+        const w = stage.clientWidth, h = stage.clientHeight;
+        return {
+            x: (placed.x * zoom + x * w - w / 2) * near + w / 2,
+            y: (placed.y * zoom + y * h - h / 2) * near + h / 2,
+            scale: placed.scale * zoom * near, amount,
+        };
+    }
     function paintMotion() {
+        brook?.refresh();
         paintView(motion, camera, direction);
         perchTime = elapsed;
     }
@@ -93,6 +108,8 @@ export function initWorlds(stage, onWater = () => {}) {
         const ctx = canvas.getContext('2d');
         const view = flightView();
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const falls = closeUp && brookPlace(camera);
+        if (falls) brook?.stamp(ctx, falls);
         // The same canvas and animation clock carry every discovery through the fold.
         if (curiosity > 0) {
             const tall = matchMedia(narrowView).matches;
@@ -175,6 +192,7 @@ export function initWorlds(stage, onWater = () => {}) {
         return picture;
     }
 
+    let brook = null;
     const water = createWater(stage, {
         tall: () => matchMedia(narrowView).matches,
         changed() {
@@ -182,8 +200,13 @@ export function initWorlds(stage, onWater = () => {}) {
             paintMotion();
             onWater();
         },
+        heard: surfHeard,
     });
-    if (water) stage.append(water.canvas);
+    if (water) {
+        stage.append(water.canvas);
+        brook = createBrook(stage, {view: () => brookPlace(camera), tall: () => matchMedia(narrowView).matches});
+        if (brook) stage.append(brook.canvas);
+    }
     stage.append(motion);
     const resize = new ResizeObserver(() => { sizeCanvas(motion); paintMotion(); });
     resize.observe(stage);
@@ -257,6 +280,7 @@ export function initWorlds(stage, onWater = () => {}) {
             const horizon = water?.horizon(activeKey) ?? null;
             return horizon === null ? null : {horizon, ready: water.ready()};
         },
+        surfTime: () => water?.tide() ?? 0,
         carry: raft => water?.carry(raft),
         ripple: (x, y, pitch) => water?.strike(x, y, pitch) ?? false,
     };

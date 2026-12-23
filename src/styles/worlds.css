@@ -46,6 +46,9 @@
    It stays above the exploration scene, which takes over as the camera comes close. */
 #world-stage .living-water { z-index: 1; visibility: hidden; }
 #world-stage .living-water.ready { visibility: visible; }
+/* The falls lie on the bank, above the painting at any distance and under the creatures. */
+#world-stage .brook { z-index: 1; }
+#world-stage .brook[hidden] { display: none; }
 #world-stage canvas:last-child { z-index: 2; }
 @media (prefers-reduced-motion: no-preference) {
     #world-stage .living-water.ready { animation: water-arrival .9s ease-out; }
