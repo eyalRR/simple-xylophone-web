@@ -667,7 +667,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
             const heave = bridge.planks[index].heave * afloat;
             const heel = Math.atan(bridge.planks[index].tilt) * afloat;
             // Afloat, most of a bar is under the surface, as heavy wood lies in water.
-            const draft = .5 * afloat, sunk = .085 * tall * afloat;
+            const draft = .5 * afloat, sunk = .115 * tall * afloat;
             const y = tall * (.12 + .3 * release * .2 + 1.05 * lift * (1 - sink) + bar.yOffset * .55) + heave - draft * .119 - sunk -
                 sink * (tall * .3 + spot.width);
             group.position.set(spot.x, y, spot.z);
