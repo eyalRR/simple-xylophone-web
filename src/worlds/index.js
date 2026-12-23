@@ -281,7 +281,8 @@ export function initWorlds(stage, onWater = () => {}, surfHeard = () => null) {
             return horizon === null ? null : {horizon, ready: water.ready()};
         },
         surfTime: () => water?.tide() ?? 0,
-        carry: raft => water?.carry(raft),
+        carry: (raft, moving) => water?.carry(raft, moving),
+        level: (x, z) => water?.level(x, z) ?? 0,
         ripple: (x, y, pitch) => water?.strike(x, y, pitch) ?? false,
     };
 }

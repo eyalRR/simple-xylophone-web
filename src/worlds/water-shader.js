@@ -1,4 +1,5 @@
 import {NOISE} from './gl.js';
+import {swellSource} from './swell.js';
 
 export const vertex = `#version 300 es
 in vec2 corner;
@@ -70,11 +71,7 @@ vec3 mirrored(vec3 ray) {
 }
 
 float height(vec2 p) {
-    float h = .0120 * sin(dot(p, vec2( .9,  1.7)) + .52 * time)
-            + .0085 * sin(dot(p, vec2(-1.8, 2.3)) + .79 * time)
-            + .0050 * sin(dot(p, vec2( 3.9, 3.1)) - 1.05 * time)
-            + .0032 * sin(dot(p, vec2(-5.2, 6.7)) + 1.57 * time)
-            + .0018 * sin(dot(p, vec2( 9.1, 11.3)) - 2.09 * time);
+    float h = ${swellSource};
     if (sea > 0.) h += sea * mix(.016, .040, banks) * (swell(p).x - .25);
     for (int i = 0; i < 24; i++) {
         vec4 s = strikes[i];
@@ -88,16 +85,18 @@ float height(vec2 p) {
     return h;
 }
 
-// The soft shade a floating bar leaves on the water around it.
-float shade(vec2 p) {
-    float light = 1.;
+// Where the floating bars meet the water: how much light their shade leaves, and the bright
+// line of water that clings to their sides.
+vec2 contact(vec2 p, float reach, float h) {
+    float light = 1., line = 0., fine = .007 + reach * .0016;
     for (int i = 0; i < afloat; i++) {
-        vec2 d = p - raft[i].xy - vec2(-.05, .05), axis = raft[i].zw;
+        vec2 d = p - raft[i].xy, axis = raft[i].zw;
         d = abs(vec2(dot(d, axis), dot(d, vec2(-axis.y, axis.x)))) - raftSize[i].xy;
         float edge = length(max(d, 0.)) + min(max(d.x, d.y), 0.);
-        light *= 1. - .5 * raftSize[i].z * smoothstep(1.4, -.7, edge / (.16 + .02 * (eye.z - p.y)));
+        light *= 1. - .62 * raftSize[i].z * smoothstep(1., -.35, edge / (.13 + .014 * (eye.z - p.y)));
+        line = max(line, smoothstep(.9, 1., raftSize[i].z) * smoothstep(fine * 2., fine * .3, abs(edge - fine)));
     }
-    return light;
+    return vec2(light, line);
 }
 
 vec3 water(vec3 ray, vec3 far, float drop) {
@@ -113,7 +112,8 @@ vec3 water(vec3 ray, vec3 far, float drop) {
 
     vec3 body = mix(deep, shallow, clamp(.38 + h * 7. - slope.y * .9, 0., 1.));
     float mirror = .03 + .97 * pow(1. - max(dot(normal, -ray), 0.), 4.2);
-    float shaded = shade(p);
+    vec2 touch = contact(p, reach, h);
+    float shaded = touch.x;
     vec3 c = mix(body * shaded, mirrored(away) * mix(1., shaded, .35), min(mirror, .94));
 
     vec3 sun = normalize(vec3(sunX, mix(.135, .165, night), -1.));
@@ -134,6 +134,7 @@ vec3 water(vec3 ray, vec3 far, float drop) {
         c = mix(c, linear(vec3(.95, .89, .82)), sea * banks * smoothstep(2.6, .2, s.y) * smoothstep(.45, .95, s.x)
             * smoothstep(.34, .62, lace) * .55);
     }
+    c = mix(c, mix(thread, road, .3), touch.y * .42 * smoothstep(.3, .7, noise(p * 7. + vec2(time * .25, -time * .17))));
     c = mix(c, mist, .55 * (1. - exp(-reach * .016)));
     // The painted far shore dissolves into the water.
     return mix(far, c, smoothstep(0., .05, drop));

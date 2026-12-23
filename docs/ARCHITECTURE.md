@@ -22,7 +22,9 @@ The picture stays underneath. It is what players see without WebGL 2, on a softw
 
 ## The portrait path
 
-On an upright screen the same bars float on the lake as a path. `src/instrument/path.js` designs each bar on the screen and lays it on the water through `framing.js`, so the Three.js camera and the water shader always share one view. The water draws the bars' shade. Picking measures the distance to each bar in pixels, which gives the small far bars a wider reach.
+On an upright screen the same bars float on the lake as a path. `src/instrument/path.js` designs each bar on the screen and lays it on the water through `framing.js`, so the Three.js camera and the water shader always share one view. The water draws the bars' shade and the bright line around them. Picking measures the distance to each bar in pixels, which gives the small far bars a wider reach.
+
+The path floats as a bridge of links. `swell.js` lists the waves once: the shader draws them, and each bar reads the height of the water under its two ends and heaves and tilts with it. A strike sends the same ring through both. `links.js` ties neighbouring bars with cords, which let go first when the fold begins. The bars reach below the surface, so a wave never leaves one in the air. With reduced motion the bridge stands still.
 
 The path has no case, so the bars follow `barPose` from the fold's timeline and then sink from the centre outwards. A rotation during the fold derives the new pose from the same time. Without living water, portrait keeps the two framed rows and their shutters.
 

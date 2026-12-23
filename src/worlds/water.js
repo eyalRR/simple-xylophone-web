@@ -3,6 +3,7 @@ import {link, upload} from './gl.js';
 import {H, nearShore, waterlines} from './artwork.js';
 import {createWorker} from './painter.js';
 import {createTide, runup, waveCount} from './surf.js';
+import {waterLevel} from './swell.js';
 import {fragment, vertex} from './water-shader.js';
 
 // Living water for every landscape. It covers the prepared picture with the same painting,
@@ -272,7 +273,13 @@ export function createWater(stage, {tall: isTall, changed, heard = () => null}) 
         // The horizon for anything that shares the water's space, also before the first paint.
         horizon: key => retired ? null : (place() ?? geometry({key, tall: isTall()})).horizon,
         // Bars that float on the water: {places, sizes} as in the shader, or null.
-        carry(next) { raft = next; refresh(); },
+        // Bars that only float move no faster than the water itself.
+        carry(next, moving = true) {
+            raft = next;
+            if (moving || quiet.matches) refresh();
+        },
+        // How high the water stands at a place, for what floats on it.
+        level: (x, z) => waterLevel(x, z, time, strikes),
         presence: () => current ? presence() : 0,
         banks: () => current ? bankOpacity(place()) : 1,
         lookUp(next) { gaze = next; refresh(); },

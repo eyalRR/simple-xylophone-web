@@ -3,6 +3,7 @@ import {barPose, casingPose, ease, halves, OPEN_SECONDS} from './fold.js';
 import {createFrame} from './frame.js';
 import {createMobileFramer, MIN_KEY_WIDTH} from './mobile-framing.js';
 import {NOTES} from './notes.js';
+import {createLinks} from './links.js';
 import {layPath, LEVEL, pickPath} from './path.js';
 import {EYE, FOCAL, screenAt} from '../worlds/framing.js';
 
@@ -33,6 +34,8 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
     let path = null, pathView, waiting = false;
     const pathCamera = new THREE.PerspectiveCamera(2 * Math.atan(.5 / FOCAL) * 180 / Math.PI, 1, .1, 120);
     pathCamera.position.set(...EYE);
+    // How strongly the bars answer the water. The waves alone are too low to be seen on them.
+    const BUOYANCY = 2.1;
     const surface = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const stillness = matchMedia('(prefers-reduced-motion: reduce)');
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -185,6 +188,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
         if (turned !== Boolean(path)) {
             path = turned ? [] : null;
             for (const rack of racks) rack.show(!turned);
+            links.mesh.visible = turned;
             renderer.clippingPlanes = turned ? [surface] : [];
             refreshBarMaterials(...finish);
             if (!turned) {
@@ -361,6 +365,9 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
         });
     });
 
+    const links = createLinks(THREE, bars);
+    scene.add(links.mesh);
+
     let finish = [instrument, labelMode];
     function refreshBarMaterials(instrument, labelMode) {
         finish = [instrument, labelMode];
@@ -458,10 +465,6 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
         b.velocity = -4.2;
         b.glow = 1.0;
         b.vibPhase = 1.0;
-        if (path && !stillness.matches) {
-            waves.push({index, start: clock.getElapsedTime()});
-            if (waves.length > 6) waves.shift();
-        }
 
         b.group.getWorldPosition(strikePos);
         triggerMalletAt(strikePos);
@@ -517,15 +520,23 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
     domEl.addEventListener('pointerleave', releasePointer);
     const clock = new THREE.Clock();
 
-    let instrumentFrame;
+    let instrumentFrame, floated = 0;
+    const lively = () => malletAnim.active ||
+        bars.some(b => b.glow > .005 || b.vibPhase > .01 || Math.abs(b.velocity) > .001);
+    // The bridge rides the water until its bars are released, and stands still for reduced motion.
+    const floating = () => path && foldTime === 0 && !stillness.matches && !document.hidden;
+    document.addEventListener('visibilitychange', requestInstrumentFrame);
+    stillness.addEventListener('change', requestInstrumentFrame);
     function requestInstrumentFrame() {
         if (!instrumentFrame && container.offsetWidth) instrumentFrame = requestAnimationFrame(animate);
     }
     function animate() {
         instrumentFrame = null;
+        // Floating needs no more frames than the water. A strike gets all of them.
+        if (performance.now() - floated < 30 && !lively()) return requestInstrumentFrame();
+        floated = performance.now();
         const dt = Math.min(clock.getDelta(), 0.04);
-        const elapsed = clock.getElapsedTime();
-        waves = waves.filter(wave => elapsed - wave.start < 3.4);
+        const elapsed = clock.elapsedTime;
 
         // 1. Update Bars (Spring physics + vibration + emissive glow)
         for (let i = 0; i < bars.length; i++) {
@@ -576,7 +587,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
         applyPose();
         if (container.offsetWidth) {
             renderer.render(scene, camera);
-            if (waves.length || malletAnim.active || bars.some(b => b.glow > .005 || b.vibPhase > .01 || Math.abs(b.velocity) > .001)) requestInstrumentFrame();
+            if (floating() || lively()) requestInstrumentFrame();
         }
     }
 
@@ -613,11 +624,11 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
 
     // The path answers the fold's own timeline. Every bar is released, lifted and turned exactly
     // as in the case, and then goes under the water, from the centre outwards.
-    let waves = [];
     const raft = {places: new Float32Array(100), sizes: new Float32Array(75)};
     const immersed = new Float32Array(25);
     function applyPath() {
-        const now = clock.elapsedTime;
+        // The bars let go of the water as the fold releases them.
+        const afloat = stillness.matches ? 0 : 1 - ease(foldTime, 0, .6);
         bars.forEach((bar, index) => {
             const {note, group} = bar, spot = path[index];
             const {release, lift, roll, highlight} = barPose(note, foldTime);
@@ -630,25 +641,29 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
             const wide = flat + (Math.min(flat, round * .8) - flat) * Math.sin(roll * Math.PI);
             // Thickness grows with distance, so far bars keep a visible edge.
             const tall = .42 * (1 + .035 * (EYE[2] - spot.z));
-            let bob = 0;
-            for (const wave of waves) {
-                const from = path[wave.index], age = now - wave.start;
-                const behind = age * 2.3 - Math.hypot(spot.x - from.x, spot.z - from.z) * .5;
-                if (wave.index !== index && behind > 0) bob += .022 * Math.sin(behind * 5) * Math.exp(-behind * 1.6 - age * .4);
-            }
-            const y = tall * (.12 + .3 * release * .2 + 1.05 * lift * (1 - sink) + bar.yOffset * .55 + bob * 4) -
+            // Each end rides the water under it, so the bar heaves and rolls with every wave.
+            const ax = spot.along.x * spot.length * .4, az = spot.along.z * spot.length * .4;
+            const left = afloat && afloat * water.level(spot.x - ax, spot.z - az);
+            const right = afloat && afloat * water.level(spot.x + ax, spot.z + az);
+            const heave = Math.max(-.05, Math.min(.07, (left + right) * .5 * BUOYANCY));
+            const heel = Math.max(-.09, Math.min(.09, (right - left) / (spot.length * .8) * BUOYANCY));
+            // Afloat, a bar reaches below the surface, so no wave lifts it clear of the water.
+            const draft = .34 * afloat;
+            const y = tall * (.12 + .3 * release * .2 + 1.05 * lift * (1 - sink) + bar.yOffset * .55) + heave - draft * .119 -
                 sink * (tall * .3 + spot.width);
             group.position.set(spot.x, y, spot.z);
-            group.scale.set(wide, tall, round);
+            group.scale.set(wide, tall + draft, round);
             group.rotation.set(0, Math.atan2(spot.along.x, spot.along.z), 0);
             // Turn over the bar's own length without shearing its scaled body.
+            group.rotateX(-heel);
             group.rotateZ(roll * Math.PI * bar.side);
+            const low = tall / (tall + draft);
             for (const {pin, grom} of bar.pins) {
                 pin.rotation.y = release * Math.PI / 2;
-                pin.position.y = .14 - .075 * release;
-                grom.position.y = .12 - .04 * release;
-                // The heads stay round on the water, whatever the stretch of their bar.
-                pin.scale.set(round / wide, 1, 1);
+                pin.position.y = .119 + (.021 - .075 * release) * low;
+                grom.position.y = .119 + (.001 - .04 * release) * low;
+                // The heads stay round and low on the water, whatever the stretch of their bar.
+                pin.scale.set(round / wide, low, 1);
                 grom.scale.copy(pin.scale);
             }
             bar.metal.emissiveIntensity = 1.6 * Math.sin(release * Math.PI) + highlight;
@@ -666,7 +681,8 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
             }
             immersed[index] = sink;
         });
-        water.carry(foldTime >= OPEN_SECONDS ? null : raft);
+        links.tie(1 - ease(foldTime, 0, .35), z => 1 + .05 * (EYE[2] - z));
+        water.carry(foldTime >= OPEN_SECONDS ? null : raft, foldTime > 0);
         if (foldTime > 0) malletGroup.visible = false;
     }
 
