@@ -110,7 +110,9 @@ async function livingWater(page) {
                 if (names.get(location) === 'sand[0]' || names.get(location) === 'sand') {
                     // A slow machine keeps a frame on the screen for long, so note what was heard as it was drawn.
                     window.testWater.sand = [...values];
-                    window.testWater.heard = window.testTrack?.currentTime;
+                    window.testWater.delay = window.testContext?.outputLatency || 0;
+                    window.testWater.heard = window.testTrack?.currentTime - window.testWater.delay;
+                    window.testWater.frames = (window.testWater.frames ?? 0) + 1;
                 }
                 return many.call(this, location, values);
             };
@@ -552,7 +554,7 @@ for (const packaged of [false, true]) {
     });
 }
 
-test('what is heard is seen: falls in the valley, and waves on the sand with their recording', async () => {
+test('what is heard is seen: falls in the valley, and waves on the sand with their recording', async t => {
     const webgl = await chromium.launch({
         channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
         args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
@@ -587,13 +589,21 @@ test('what is heard is seen: falls in the valley, and waves on the sand with the
                 }
                 return seen.sort((a, b) => a - b);
             });
-            assert.ok(gaps[20] <= .3, 'the sea is ' + gaps[20] + ' seconds from its sound');
+            const state = await page.evaluate(() => ({delay: window.testWater.delay, frames: window.testWater.frames, sea: window.testWater.sea}));
+            t.diagnostic(gaps[20].toFixed(2) + ' seconds apart ' + JSON.stringify(state));
+            assert.ok(gaps[20] <= .3, 'the sea is ' + gaps[20] + ' seconds from its sound ' + JSON.stringify(state));
         }, {browserInstance: webgl, timeout: 40000, touch: true, setup: async page => {
             await livingWater(page);
             await page.addInitScript(digits => {
                 window.testSurf = digits;
                 const Track = window.Audio;
                 window.Audio = function (source) { return window.testTrack = new Track(source); };
+                // The track leaves the speaker a little after its own clock.
+                const connect = AudioContext.prototype.createMediaElementSource;
+                AudioContext.prototype.createMediaElementSource = function (track) {
+                    window.testContext = this;
+                    return connect.call(this, track);
+                };
             }, run);
         }});
     } finally {

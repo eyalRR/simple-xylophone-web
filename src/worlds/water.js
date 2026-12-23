@@ -201,7 +201,7 @@ export function createWater(stage, {tall: isTall, changed, heard = () => null}) 
         const dt = Math.min(.05, gap / 1000);
         time += dt;
         // The recording does not wait for slow frames, so the sea counts all of the time that passed.
-        const passed = Math.min(1, gap / 1000);
+        const passed = gap / 1000;
         tide.advance(passed, heard());
         wet = Math.max(runup(tide.time()), wet - passed * .09);
         strikes = strikes.filter(strike => time - strike[2] < LIFETIME);
