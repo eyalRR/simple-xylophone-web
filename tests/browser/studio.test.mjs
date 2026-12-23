@@ -472,6 +472,25 @@ for (const packaged of [false, true]) {
     });
 }
 
+test('calm landscape sound fades in once, and not again when its track loops', () =>
+    inStudio(ordinaryDay, async page => {
+        for (const key of 'agda') await page.keyboard.press(key);
+        await page.waitForFunction(() => window.testSwells === 1);
+        await page.evaluate(() => {
+            for (let i = 0; i < 3; i++) window.testTrack.dispatchEvent(new Event('playing'));
+        });
+        assert.equal(await page.evaluate(() => window.testSwells), 1);
+    }, {setup: page => page.addInitScript(() => {
+        window.testSwells = 0;
+        const Track = window.Audio;
+        window.Audio = function (source) { return window.testTrack = new Track(source); };
+        const ramp = AudioParam.prototype.linearRampToValueAtTime;
+        AudioParam.prototype.linearRampToValueAtTime = function (value, time) {
+            if (value === .34) window.testSwells++;
+            return ramp.call(this, value, time);
+        };
+    })}));
+
 test('old recording uses selected timbre and switches on future strikes', () =>
     inStudio(ordinaryDay, async page => {
         await page.keyboard.press('a');
