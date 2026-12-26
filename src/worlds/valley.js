@@ -173,7 +173,7 @@ export function createValley(root, world) {
             worker = null;
             layers = data;
             schedule(() => {
-                renderer = makeRenderer(scene);
+                renderer ??= makeRenderer(scene);
                 const stack = Object.values(layers).map(image => ({image, x: 0, y: 0, width: 1, height: 1}));
                 let count = 0;
                 function upload() {
@@ -258,7 +258,17 @@ export function createValley(root, world) {
             }, 100);
         }
     }
-    const refresh = () => draw(view);
+    function refresh() {
+        if (view.zoom !== 1) return draw(view);
+        // The overview skips draw(), but film shots still need the new layout.
+        if (document.hidden || (tall === tallLayout.matches && (layers || worker))) return;
+        stopWarmup();
+        live?.dispose();
+        live = null;
+        renderer?.clear();
+        releaseLayers();
+        schedule(warm);
+    }
     const resize = new ResizeObserver(refresh);
     resize.observe(root);
     document.addEventListener('visibilitychange', refresh);
