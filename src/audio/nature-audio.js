@@ -1,3 +1,4 @@
+import {createCloseUps} from './close-ups.js';
 import {createSoundscape} from './valley-sound.js';
 
 const FIELD_TRACKS = {bamboo:'stream', sunset:'waves', alpine:'wind', sakura:'birds'};
@@ -37,6 +38,7 @@ export function startNatureAudio(ctx, destination, world, onError, timing) {
             player.volume = envelope * bed;
         }, 50);
     }
+    const closeUps = createCloseUps(ctx, destination, world);
     const spatial = world === 'bamboo' ? createSoundscape(ctx, destination, setBed) : null;
     // file:// pages cannot route media through Web Audio, so step the element volume instead.
     function rampVolume(to, seconds, wait = 0) {
@@ -73,6 +75,7 @@ export function startNatureAudio(ctx, destination, world, onError, timing) {
     player.play().catch(() => { if (!stopped) onError(); });
     function stop(fall) {
         clearInterval(bedRamp);
+        closeUps.stop(fall);
         spatial?.stop(fall);
         stopped = true;
         const now = ctx.currentTime;
@@ -93,7 +96,11 @@ export function startNatureAudio(ctx, destination, world, onError, timing) {
         }, fall ? fall * 1000 + 50 : localFile ? 0 : 550);
     }
     return {
-        stop, world, move: spatial?.move,
+        stop, world,
+        move(view, aspect, locate) {
+            spatial?.move(view, aspect);
+            closeUps.move(view, aspect, locate);
+        },
         // Seconds into the track as they leave the speaker, or null while it is not running.
         position: () => stopped || player.paused || player.seeking || player.readyState < 3 ? null
             : player.currentTime - (localFile ? 0 : ctx.outputLatency || 0),

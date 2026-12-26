@@ -117,7 +117,10 @@ export function initCalm({ instrument, transport, setAmbience, hasSound, audio, 
         const depth = y / innerHeight;
         const id = waterNotes[Math.min(7, Math.max(0, Math.floor((depth - .3) / .7 * 8)))];
         const note = NOTES_BY_PITCH.get(id);
-        if (worlds.ripple(x, y, 1.1) && hasSound()) audio.waterTouch(note.freq, x / innerWidth * 1.4 - .7);
+        if (!worlds.ripple(x, y, 1.1) || !hasSound()) return;
+        const pan = x / innerWidth * 1.4 - .7;
+        audio.splash(pan, depth);
+        audio.waterTouch(note.freq, pan);
     }
     function enter() {
         if (root.hidden && record.dataset.mode !== 'capturing') {
