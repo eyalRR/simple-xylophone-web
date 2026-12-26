@@ -97,7 +97,8 @@ export function initExploration(root, step, show, touchWater) {
             scene.direct(moment);
             shot.paint(moment);
             const {zoom, x, y} = plan.view, near = 1 + (zoom - 1) * moment.listen;
-            scene.listen({zoom: near, x: x * (near - 1) / (zoom - 1 || 1), y: y * (near - 1) / (zoom - 1 || 1)});
+            scene.listen({subject: plan.name, shot: reframe(plan.view, moment.push), amount: moment.listen,
+                zoom: near, x: x * (near - 1) / (zoom - 1 || 1), y: y * (near - 1) / (zoom - 1 || 1)});
             if (moment.done) {
                 film.complete(plan.name);
                 resume(film.rest());
@@ -128,6 +129,10 @@ export function initExploration(root, step, show, touchWater) {
             }
             const opacity = ease(time) * (1 - ease((time - 1) / RULES.dissolve));
             shot.paint({opacity, push: 1});
+            if (time > 1) {
+                const fading = reframe(shot.view, (1 + (shot.view.zoom - 1) * opacity) / shot.view.zoom);
+                scene.listen({...fading, shot: shot.view, amount: opacity});
+            }
             if (time > 1 + RULES.dissolve) resume(film.rest());
             else animation = requestAnimationFrame(advance);
         }

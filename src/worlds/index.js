@@ -1,6 +1,6 @@
-import {insectClock} from './director.js';
+import {insectClock, position} from './director.js';
 import {paintAct} from './landmarks.js';
-import {creatures, paintLife} from './valley-life.js';
+import {creatureOffset, creatures, paintLife} from './valley-life.js';
 import {paintExtras, perched, restingPlace} from './play-life.js';
 import {planeScale} from './valley.js';
 import {createBrook} from './brook.js';
@@ -75,6 +75,27 @@ export function initWorlds(stage, onWater = () => {}, surfHeard = () => null) {
             if (Math.abs(target - clock.speed) < .004) clock.speed = target;
             clock.time += dt * clock.speed;
         }
+    }
+    function soundPoint(name, aspect, world, zoom) {
+        if (world !== activeKey) return null;
+        if (name === 'herons' || name === 'boat' || name === 'butterflies') {
+            const point = motion.flight(0, name);
+            if (name === 'herons') {
+                const spacing = world === 'bamboo' ? 27 : world === 'alpine' ? 36 : 18;
+                point.x -= spacing * point.unit;
+            }
+            return point;
+        }
+        const point = position(name, aspect, world);
+        if (!creatures[name]) return point;
+        const [, size, plane] = creatures[name];
+        const act = direction?.name === name ? direction.act : undefined;
+        const offset = creatureOffset(name, clocks[name].time, insectTime, act);
+        point.x += offset.x * size * point.scale / aspect;
+        point.y += offset.y * size * point.scale;
+        point.depth = plane ? planeScale(plane(aspect <= 2/3), zoom) : 1;
+        point.presence = presence(name);
+        return point;
     }
     motion.direct = next => {
         direction = next;
@@ -264,7 +285,7 @@ export function initWorlds(stage, onWater = () => {}, surfHeard = () => null) {
 
     void water?.show(activeKey);
     return {
-        setWorld, setFlightBand, setCurious,
+        setWorld, setFlightBand, setCurious, soundPoint,
         // The highest bar's visitor stands on the instrument, but lives by this clock.
         visit(next) { perch = next; paintMotion(); },
         startle: () => perch?.startle(),

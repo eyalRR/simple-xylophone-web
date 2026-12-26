@@ -17,7 +17,7 @@ const stage = document.getElementById('world-stage');
 const worlds = initWorlds(stage, () => instrument.resettle(), () => audio.ambiencePosition('sunset'));
 // The place is heard from where the player or the film looks, and the film listens ahead.
 for (const type of ['valleyview', 'valleylisten']) stage.addEventListener(type, event => {
-    audio.moveListener(event.detail, stage.clientWidth/stage.clientHeight);
+    audio.moveListener(event.detail, stage.clientWidth/stage.clientHeight, worlds.soundPoint);
 }, true);
 const ambienceButton = document.getElementById('btn-ambience');
 const worldPicker = initWorldPicker(applyWorld);
@@ -41,9 +41,10 @@ const instrument = initInstrument({
     },
     onGesture: (id, separate) => calm.listen(id, separate),
     onWater(x, y) {
-        worlds.ripple(x, y, 1);
+        if (worlds.ripple(x, y, 1)) audio.splash(x / innerWidth * 1.4 - .7, y / innerHeight);
         calm.surface();
     },
+    onCrossWater: sinking => audio.crossWater(sinking),
     unlockAudio: () => { void audio.resume().catch(() => {}); },
 });
 worlds.visit(createPerch(document.body, instrument.perch));

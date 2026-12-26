@@ -9,7 +9,7 @@ import {createLinks} from './links.js';
 import {layPath, LEVEL, pickPath} from './path.js';
 import {EYE, FOCAL, groundAt, screenAt} from '../worlds/framing.js';
 
-export function createThreeView({THREE, container, setFlightBand, water, instrument, labelMode, strike, touchWater, unlockAudio, reportLayout}) {
+export function createThreeView({THREE, container, setFlightBand, water, instrument, labelMode, strike, touchWater, onCrossWater, unlockAudio, reportLayout}) {
     if (!THREE) return null;
 
     let renderer;
@@ -698,7 +698,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
             // Each bar leaves a ring where it breaks the surface.
             if (Math.abs(sink - immersed[index]) < .5 && (sink > .35) !== (immersed[index] > .35)) {
                 const at = screenAt(spot.x, 0, spot.z, pathView);
-                water.ripple(at.x, at.y, (note.freq / 261.63) ** .5);
+                if (water.ripple(at.x, at.y, (note.freq / 261.63) ** .5)) onCrossWater(sink > .35);
             }
             immersed[index] = sink;
         });

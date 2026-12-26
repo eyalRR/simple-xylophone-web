@@ -234,10 +234,15 @@ function visiting(act) {
     return {x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k, rest};
 }
 
-function damselfly(ctx, t, act) {
+function damselflyPosition(t, act) {
     const guest = act === undefined ? null : visiting(act), rest = guest?.rest ?? 0;
     const x = guest ? guest.x + (1 - rest) * 1.6 * cos(t * 1.7) : 15 + 8 * sin(.68 * t) + 2 * cos(t * 1.7);
     const y = guest ? guest.y + (1 - rest) * 1.4 * cos(t * 1.3) : -14 + 3 * cos(t * 1.3);
+    return {x, y, rest};
+}
+
+function damselfly(ctx, t, act) {
+    const {x, y, rest} = damselflyPosition(t, act);
     wash(ctx, '#32575438', x - 3, -1, 6.1, .79, -.11);
     ctx.translate(x, y);
     ctx.rotate(-.18 + .15 * sin(t) * (1 - rest));
@@ -323,13 +328,19 @@ function lilies(ctx, t, insectTime, act) {
     damselfly(ctx, insectTime, act);
 }
 
+const swiftPass = act => -185 + 370 * act;
+function swiftPosition(t, i) {
+    const flight = t * .135 - i * .36;
+    const x = 47 * sin(flight);
+    const y = 8 * cos(flight) + 2 * sin(t * .65) + 6 * i;
+    return {x, y, flight};
+}
+
 function swifts(ctx, t, _, act) {
     // In their scene they come from one side and leave by the other.
-    if (act !== undefined) ctx.translate(-185 + 370 * act, 14 * sin(act * PI));
+    if (act !== undefined) ctx.translate(swiftPass(act), 14 * sin(act * PI));
     for (let i = 0; i < 2; i++) {
-        const flight = t * .135 - i * .36;
-        const x = 47 * sin(flight);
-        const y = 8 * cos(flight) + 2 * sin(t * .65) + 6 * i;
+        const {x, y, flight} = swiftPosition(t, i);
         const wing = 2.4 + 1.9 * sin(t * 6 + i) * Math.pow(cos(t * .6), 6);
         ctx.save();
         ctx.translate(x, y);
@@ -354,6 +365,12 @@ function swifts(ctx, t, _, act) {
     }
 }
 
+function minnowPosition(t, i, act) {
+    const x = 30 * sin(4 * i) + 6 * cos(t * .34 + i) + (act === undefined ? 0 : -145 + 290 * act);
+    const y = -6 + 6 * cos(i * 9) + 1.6 * sin(t * .75 + i);
+    return {x, y};
+}
+
 function shallows(ctx, t, _, act) {
     // Broken submerged shadows follow the slope of a small gravel shelf.
     for (let i = 0; i < 42; i++) {
@@ -371,8 +388,7 @@ function shallows(ctx, t, _, act) {
         brush(ctx, '#e5d9ab77', .44, x - r * .6, y, x, y - r * .6, x + r * .7, y - .4);
     }
     for (let i = 0; i < 7; i++) {
-        const x = 30 * sin(4 * i) + 6 * cos(t * .34 + i) + (act === undefined ? 0 : -145 + 290 * act);
-        const y = -6 + 6 * cos(i * 9) + 1.6 * sin(t * .75 + i);
+        const {x, y} = minnowPosition(t, i, act);
         brush(ctx, '#476f64a8', .54, x - 4, y + sin(t * 4 + i), x - 1, y, x, y);
         wash(ctx, '#365c534f', x - 1.1, y + 1.6, 2.65, .69);
         wash(ctx, '#476f64df', x, y, 2.38, .85);
@@ -381,6 +397,25 @@ function shallows(ctx, t, _, act) {
         wash(ctx, '#e1d99c', x + .4, y - .18, .87, .25);
         wash(ctx, '#34564d', x + 1.43, y, .25, .26);
         brush(ctx, '#577f69c4', .58, x - 2, y, x - 3, y, x - 4, y - 1.2 + sin(t * 4 + i));
+    }
+}
+
+// The microphone follows the lead animal using the painting's clock.
+export function creatureOffset(name, time, insectTime, act) {
+    switch (name) {
+        case 'swifts': {
+            const bird = swiftPosition(time, 0);
+            if (act !== undefined) {
+                bird.x += swiftPass(act);
+                bird.y += 14 * sin(act * PI);
+            }
+            return bird;
+        }
+        case 'shoal': return passing(act, 0) ?? fishPosition(time, .25);
+        case 'shallows': return minnowPosition(time, 0, act);
+        case 'lilies': return damselflyPosition(insectTime, act);
+        case 'meadow': return {x: 17, y: -3};
+        default: return {x: 0, y: 0};
     }
 }
 

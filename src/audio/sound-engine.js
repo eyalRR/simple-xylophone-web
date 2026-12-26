@@ -1,6 +1,28 @@
 import {MALLET_SAMPLES} from './mallet-samples.js';
 import {startNatureAudio} from './nature-audio.js';
 
+import {DROPS, WASH} from './water-samples.js';
+
+// Both the mallets and the water recordings use the same offline PCM format.
+function decodeSample(ctx, pcm) {
+    const bytes = atob(pcm);
+    const buffer = ctx.createBuffer(1, bytes.length / 2, 24000);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+        const value = bytes.charCodeAt(i * 2) | bytes.charCodeAt(i * 2 + 1) << 8;
+        data[i] = (value << 16 >> 16) / 32768;
+    }
+    return buffer;
+}
+
+// Playback speed, droplet level and wash level for each shoreline.
+const shores = {
+    bamboo: {rate: 1, drop: .078, wash: .043},
+    sunset: {rate: .76, drop: .048, wash: .085},
+    alpine: {rate: 1.15, drop: .083, wash: .031},
+    sakura: {rate: .91, drop: .058, wash: .038},
+};
+
 export class SoundEngine {
     constructor() {
         this.instrument = 'xylophone';
@@ -51,13 +73,7 @@ export class SoundEngine {
         choices = [];
         for (const [kind, root, pcm] of MALLET_SAMPLES) {
             if (kind !== targetKind) continue;
-            const bytes = atob(pcm);
-            const buffer = this.ctx.createBuffer(1, bytes.length / 2, 24000);
-            const data = buffer.getChannelData(0);
-            for (let i = 0; i < data.length; i++) {
-                const value = bytes.charCodeAt(i * 2) | bytes.charCodeAt(i * 2 + 1) << 8;
-                data[i] = (value << 16 >> 16) / 32768;
-            }
+            const buffer = decodeSample(this.ctx, pcm);
             choices.push({instrument, root, buffer});
         }
         this.samples.set(instrument, choices);
@@ -226,6 +242,51 @@ export class SoundEngine {
         this.#foldVoice(freq, {instrument: this.instrument, gain: .16 * .62, cutoff: 3000, length: .9, pan});
     }
 
+    #nextDrop = 0;
+    #lastTouch = -Infinity;
+    #lastCrossing = -Infinity;
+    #waterSamples = new Map();
+
+    #waterSound(pcm, rate, gain, pan) {
+        const ctx = this.ctx;
+        if (!this.#waterSamples.has(pcm)) this.#waterSamples.set(pcm, decodeSample(ctx, pcm));
+        const source = ctx.createBufferSource();
+        source.buffer = this.#waterSamples.get(pcm);
+        source.playbackRate.value = rate;
+        const level = ctx.createGain();
+        level.gain.value = gain;
+        source.connect(level);
+        if (ctx.createStereoPanner) {
+            const panner = ctx.createStereoPanner();
+            panner.pan.value = Math.max(-.8, Math.min(.8, pan));
+            level.connect(panner).connect(this.dryBus);
+        } else level.connect(this.dryBus);
+        source.start();
+    }
+
+    splash(pan, depth) {
+        if (!this.nature || this.ctx?.state !== 'running') return;
+        const gap = this.currentTime - this.#lastTouch;
+        if (gap < .065) return;
+        this.#lastTouch = this.currentTime;
+        const shore = shores[this.nature.world];
+        const near = Math.max(0, Math.min(1, (depth - .3) / .7));
+        const rate = shore.rate * (1.14 - .29 * near);
+        const strength = (.62 + .38 * near) * Math.min(1, .45 + gap);
+        this.#waterSound(DROPS[this.#nextDrop], rate, shore.drop * strength, pan);
+        this.#nextDrop = (this.#nextDrop + 1) % DROPS.length;
+        if (gap > .55) this.#waterSound(WASH, rate, shore.wash * strength, pan);
+    }
+
+    // The centre bars break the surface first. Their neighbours share the same wash.
+    crossWater(sinking) {
+        if (!this.nature || this.ctx?.state !== 'running' || document.hidden) return;
+        if (this.currentTime - this.#lastCrossing < .65) return;
+        this.#lastCrossing = this.currentTime;
+        const shore = shores[this.nature.world];
+        this.#waterSound(WASH, shore.rate * (sinking ? .84 : 1.06), shore.wash * 2, 0);
+    }
+
     // A soft, muffled note for a finger on the water in calm mode.
     waterTouch(freq, pan) {
         if (this.ctx?.state !== 'running') return;
@@ -259,9 +320,9 @@ export class SoundEngine {
         }
     }
 
-    moveListener(view, aspect) {
-        this.listenerView = {view, aspect};
-        this.nature?.move?.(view, aspect);
+    moveListener(view, aspect, locate) {
+        this.listenerView = {view, aspect, locate};
+        this.nature?.move?.(view, aspect, locate);
     }
 
     // Where the track of a landscape is right now, or null while it is not heard.
@@ -279,6 +340,6 @@ export class SoundEngine {
         const ctx = this.#ensureContext();
         if (ctx) this.nature = startNatureAudio(ctx, this.compressor, world, onError, timing);
         else onError();
-        if (this.listenerView) this.nature?.move?.(this.listenerView.view, this.listenerView.aspect);
+        if (this.listenerView) this.nature?.move?.(this.listenerView.view, this.listenerView.aspect, this.listenerView.locate);
     }
 }
