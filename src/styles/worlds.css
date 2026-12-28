@@ -49,11 +49,11 @@
 /* The falls lie on the bank, above the painting at any distance and under the creatures. */
 #world-stage .brook { z-index: 1; }
 #world-stage .brook[hidden] { display: none; }
-#world-stage canvas:last-child { z-index: 2; }
+#world-stage .world-motion, #world-stage canvas:last-child { z-index: 3; }
 @media (prefers-reduced-motion: no-preference) {
     #world-stage .living-water.ready { animation: water-arrival .9s ease-out; }
 }
 @keyframes water-arrival { from { filter: opacity(0); } }
 
 /* A close-up lies over the whole scene and dissolves back into it. */
-#world-stage .film-shot { position: absolute; inset: 0; z-index: 3; overflow: hidden; will-change: opacity, transform; }
+#world-stage .film-shot { position: absolute; inset: 0; z-index: 4; overflow: hidden; will-change: opacity, transform; }

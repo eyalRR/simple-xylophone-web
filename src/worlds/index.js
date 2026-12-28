@@ -14,6 +14,7 @@ export function initWorlds(stage, onWater = () => {}, surfHeard = () => null) {
     let flightBand;
     let lastView = -Infinity, lastFrame = 0, elapsed = 0, animation;
     const motion = document.createElement('canvas');
+    motion.className = 'world-motion';
     const quiet = matchMedia('(prefers-reduced-motion: reduce)');
     function sizeCanvas(canvas) {
         const ratio = Math.min(devicePixelRatio || 1, 1.5, 1900 / Math.max(stage.clientWidth,1));

@@ -26,10 +26,29 @@ export function createWaterReflection(stage, getWaterline) {
     const canvas = document.createElement('canvas');
     canvas.className = 'time-reflection';
     canvas.setAttribute('aria-hidden', 'true');
-    stage.append(canvas);
+    // Lazily mounted into #world-stage only while Time Journey is active so normal
+    // studio / calm / curious modes keep the exact original #world-stage DOM & canvas count.
 
     const ctx = canvas.getContext('2d');
     const quiet = matchMedia('(prefers-reduced-motion: reduce)');
+    const ro = new ResizeObserver(resize);
+
+    function mount() {
+        if (!canvas.parentElement) {
+            const motionCanvas = stage.querySelector('canvas.world-motion');
+            stage.insertBefore(canvas, motionCanvas ?? null);
+            ro.observe(stage);
+            resize();
+        }
+    }
+
+    function unmount() {
+        if (canvas.parentElement) {
+            ro.unobserve(stage);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            canvas.remove();
+        }
+    }
 
     // Cache of vertically-flipped offscreen canvases keyed by reflectionLayer ID
     const flippedCache = new Map();
@@ -75,6 +94,7 @@ export function createWaterReflection(stage, getWaterline) {
     }
 
     function resize() {
+        if (!canvas.parentElement) return;
         const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         const w = Math.max(1, Math.round(stage.clientWidth * dpr));
         const h = Math.max(1, Math.round(stage.clientHeight * dpr));
@@ -84,10 +104,6 @@ export function createWaterReflection(stage, getWaterline) {
             if (activeEra || opacity > 0.005) draw(0);
         }
     }
-
-    const ro = new ResizeObserver(resize);
-    ro.observe(stage);
-    resize();
 
     // Strict shoreline Y coordinate in canvas pixels — never above the actual water surface
     function waterTop() {
@@ -279,7 +295,7 @@ export function createWaterReflection(stage, getWaterline) {
         else if (opacity === 0 && !pulses.length) {
             activeEra = null;
             prevEra = null;
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            unmount();
         }
     }
 
@@ -292,6 +308,7 @@ export function createWaterReflection(stage, getWaterline) {
             for (const era of eras) loadLayer(era.visualProfile.reflectionLayer);
         },
         setEra(era) {
+            if (era) mount();
             if (era && activeEra && era.id !== activeEra.id) {
                 prevEra = activeEra;
                 crossfade = quiet.matches ? 1 : 0;
@@ -304,12 +321,14 @@ export function createWaterReflection(stage, getWaterline) {
             }
             if (quiet.matches) {
                 opacity = targetOpacity;
-                draw(0);
+                if (era) draw(0);
+                else unmount();
             } else {
                 wake();
             }
         },
         triggerEntry(era) {
+            mount();
             prevEra = null;
             crossfade = 1;
             activeEra = era;
@@ -330,13 +349,14 @@ export function createWaterReflection(stage, getWaterline) {
                 activeEra = null;
                 prevEra = null;
                 opacity = 0;
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                unmount();
                 return;
             }
             wake();
         },
         pulse(screenX, screenY, voice) {
             if (!activeEra && !souvenirColor) return;
+            mount();
             const dpr = canvas.width / Math.max(1, stage.clientWidth);
             const vp = activeEra?.visualProfile;
             const color = vp?.rippleColor ?? souvenirColor;
