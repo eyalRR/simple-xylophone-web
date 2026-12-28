@@ -23,7 +23,7 @@
                 <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
                 <div class="brand-wordmark">
                     <h1>צלילי טבע</h1>
-                    <small class="brand-version">גרסה <bdi dir="ltr">2.8.1</bdi></small>
+                    <small class="brand-version">גרסה <bdi dir="ltr">2.9</bdi></small>
                 </div>
             </div>
             <div id="holiday-player" role="group" aria-label="נגן שיר החג" hidden>
@@ -37,6 +37,7 @@
                 <div class="instrument-tools">
                     <button id="btn-instrument" class="tool instrument" title="החלפת כלי נגינה"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 2-1 4 11-2 1zm5-2 2-1 4 11-2 1zm5-1 2-1 4 10-2 1zm5-1 2-1 3 8-2 1z"/></svg><span id="inst-label">קסילופון</span></button>
                     <button id="btn-labels" class="tool" title="החלפת סימון התווים" aria-label="החלפת סימון התווים"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l10-2v11M9 9l10-2"/><ellipse cx="6" cy="18" rx="3" ry="2.2"/><ellipse cx="16" cy="16" rx="3" ry="2.2"/></svg><span id="labels-text">דו־רה־מי</span></button>
+                    <button id="btn-time-journey" class="tool" title="קיצור תולדות הצליל — מסע מוזיקלי בין תקופות" aria-label="קיצור תולדות הצליל" aria-pressed="false"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/></svg><span>תולדות הצליל</span></button>
                 </div>
                 <button id="btn-ambience" class="tool" title="צלילי טבע" aria-label="צלילי טבע" aria-pressed="false"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19c5-11 9-4 15-14M8 15c-4-7 3-11 12-11 0 10-5 15-12 11Z"/></svg></button>
                 <button id="btn-fullscreen" class="tool" title="מסך מלא" aria-label="מסך מלא"><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
@@ -93,6 +94,25 @@
     <main id="instrument-area" aria-label="קסילופון לנגינה במגע ובעזרת המקלדת">
         <div id="canvas-container"></div>
     </main>
+    <aside id="time-journey-bar" aria-label="קיצור תולדות הצליל" hidden>
+        <div class="tj-guide-wrap">
+            <button type="button" id="tj-guide" class="tj-guide" aria-label="מדריך הזמן — לחצו ללחישה" title="לחצו ללחישה על התקופה">
+                <span class="tj-locket-crown" aria-hidden="true"></span>
+                <img src="./assets/time-journey/guide-owl.jpg" alt="" width="72" height="72">
+            </button>
+            <p id="tj-whisper" class="tj-whisper" aria-live="polite"></p>
+        </div>
+        <div class="tj-ribbon" role="group" aria-label="ציר התקופות">
+            <button type="button" id="tj-play" class="tj-orb tj-primary" data-state="idle" aria-label="הפעלת הנגינה"><span aria-hidden="true"></span></button>
+            <nav id="tj-stations" aria-label="שמונה תקופות"></nav>
+            <button type="button" id="tj-exit" class="tj-orb tj-exit" aria-label="חזרה להווה" title="חזרה להווה">×</button>
+        </div>
+    </aside>
+    <div id="tj-souvenir" role="status" aria-live="polite" hidden>
+        <img class="tj-souvenir-owl" src="./assets/time-journey/guide-owl.jpg" alt="" width="34" height="34">
+        <span id="tj-souvenir-text"></span>
+        <button type="button" id="tj-souvenir-keep"></button>
+    </div>
     <section id="calm" hidden aria-label="מצב רוגע">
         <div class="calm-tools">
             <button id="calm-exit" type="button" aria-label="חזרה לנגינה" title="חזרה לנגינה">

@@ -30,6 +30,12 @@ export class SoundEngine {
         this.compressor = null;
         this.dryBus = null;
         this.roomSend = null;
+        this.roomConvolver = null;
+        this.roomTone = null;
+        this.roomLevel = null;
+        this.roomImpulses = new Map();
+        this.eraProfile = null;
+        this.souvenirProfile = null;
         this.samples = new Map();
         this.nature = null;
     }
@@ -125,6 +131,18 @@ export class SoundEngine {
         }
 
         const instrument = scheduled?.instrument ?? this.instrument;
+        const activeProfile = !scheduled && this.souvenirProfile ? this.souvenirProfile : this.eraProfile;
+        const usingSouvenir = !scheduled && Boolean(this.souvenirProfile);
+        if (usingSouvenir) {
+            this.#applyRoomProfile(this.souvenirProfile, now);
+            this.souvenirProfile = null;
+            setTimeout(() => {
+                if (!this.eraProfile && !this.souvenirProfile && this.ctx) {
+                    this.#applyRoomProfile(null, this.ctx.currentTime);
+                }
+            }, 2200);
+        }
+
         const choices = this.#samplesFor(instrument);
         this.#warmUp(instrument === 'metallophone' ? 'xylophone' : 'metallophone');
         const sample = choices.reduce((best, item) =>
@@ -135,38 +153,146 @@ export class SoundEngine {
         source.playbackRate.value = rate;
         const naturalLength = source.buffer.duration / rate;
         const length = Math.min(naturalLength, scheduled?.duration ?? naturalLength, instrument === 'metallophone' ? 3 : 1.3);
-        voiceGain.gain.setValueAtTime(strength * .62, now);
-        voiceGain.gain.setValueAtTime(strength * .62, now + Math.max(0,length-.055));
+        const peak = strength * .62;
+        voiceGain.gain.setValueAtTime(peak, now);
+        voiceGain.gain.setValueAtTime(peak, now + Math.max(0,length-.055));
         voiceGain.gain.linearRampToValueAtTime(0,now+length);
-        source.connect(voiceGain);
+
+        let chain = source;
+        if (activeProfile && typeof activeProfile.brightness === 'number') {
+            const tone = ctx.createBiquadFilter();
+            tone.type = 'lowpass';
+            tone.frequency.setValueAtTime(2400 + activeProfile.brightness * 9600, now);
+            chain.connect(tone);
+            chain = tone;
+        }
+        // Subtle vibraphone-style amplitude modulation (LFO) for metallophone in jazz/ambient eras.
+        const vib = activeProfile?.vibrato;
+        if (instrument === 'metallophone' && vib && vib.depth > 0 && vib.rate > 0) {
+            const tremolo = ctx.createGain();
+            tremolo.gain.setValueAtTime(1 - vib.depth * .35, now);
+            const lfo = ctx.createOscillator();
+            const lfoDepth = ctx.createGain();
+            lfo.type = 'sine';
+            lfo.frequency.setValueAtTime(vib.rate, now);
+            lfoDepth.gain.setValueAtTime(vib.depth * .35, now);
+            lfo.connect(lfoDepth).connect(tremolo.gain);
+            chain.connect(tremolo);
+            chain = tremolo;
+            lfo.start(now);
+            lfo.stop(now + length + .05);
+        }
+        chain.connect(voiceGain);
         source.start(now);
         source.stop(now+length);
     }
 
-    #createRoom(ctx) {
-        // Decaying noise, generated here so the offline package needs no impulse file.
-        // Each side gets its own noise so the tail spreads in stereo.
-        const length = Math.floor(ctx.sampleRate * 1.1);
+    #impulseFor(ctx, decaySeconds) {
+        const key = Math.round(decaySeconds * 10) / 10;
+        if (this.roomImpulses.has(key)) return this.roomImpulses.get(key);
+        const length = Math.max(1, Math.floor(ctx.sampleRate * Math.min(3.8, Math.max(0.6, key))));
         const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+        const rate = 6.0 / Math.max(0.6, key);
         let seed = 7;
         for (let channel = 0; channel < 2; channel++) {
             const data = impulse.getChannelData(channel);
             for (let i = 0; i < length; i++) {
                 seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
                 const time = i / ctx.sampleRate;
-                data[i] = (seed / 2147483648 - 1) * Math.exp(-time * 5.5) * Math.min(1, time / .012);
+                data[i] = (seed / 2147483648 - 1) * Math.exp(-time * rate) * Math.min(1, time / .012);
             }
         }
+        this.roomImpulses.set(key, impulse);
+        return impulse;
+    }
+
+    #createRoom(ctx) {
+        // Decaying noise, generated here so the offline package needs no impulse file.
+        // Each side gets its own noise so the tail spreads in stereo.
         const send = ctx.createGain();
         const room = ctx.createConvolver();
-        room.buffer = impulse;
+        room.buffer = this.#impulseFor(ctx, 1.1);
         const tone = ctx.createBiquadFilter();
         tone.type = 'lowpass';
         tone.frequency.value = 4200;
         const level = ctx.createGain();
         level.gain.value = .16;
         send.connect(room).connect(tone).connect(level).connect(this.compressor);
+        this.roomConvolver = room;
+        this.roomTone = tone;
+        this.roomLevel = level;
         return send;
+    }
+
+    #applyRoomProfile(profile, atTime) {
+        if (!this.ctx || !this.roomLevel || !this.roomTone || !this.roomConvolver) return;
+        const t = atTime ?? this.ctx.currentTime;
+        if (!profile) {
+            this.roomLevel.gain.setTargetAtTime(.16, t, .06);
+            this.roomTone.frequency.setTargetAtTime(4200, t, .06);
+            this.roomConvolver.buffer = this.#impulseFor(this.ctx, 1.1);
+            return;
+        }
+        const wet = 0.06 + Math.max(0, Math.min(1, profile.roomSend ?? 0.35)) * 0.36;
+        const cutoff = 2200 + Math.max(0, Math.min(1, profile.brightness ?? 0.6)) * 5200;
+        this.roomLevel.gain.setTargetAtTime(wet, t, .08);
+        this.roomTone.frequency.setTargetAtTime(cutoff, t, .08);
+        this.roomConvolver.buffer = this.#impulseFor(this.ctx, profile.roomDecay ?? 1.1);
+    }
+
+    setEraProfile(profile) {
+        this.eraProfile = profile ?? null;
+        if (profile) this.souvenirProfile = null;
+        if (this.ctx) this.#applyRoomProfile(this.eraProfile, this.ctx.currentTime);
+    }
+
+    // Arms a one-shot souvenir sound for the very first live note after exiting Time Journey.
+    setSouvenir(profile) {
+        this.eraProfile = null;
+        this.souvenirProfile = profile ?? null;
+        if (!profile && this.ctx) this.#applyRoomProfile(null, this.ctx.currentTime);
+    }
+
+    createEraScoreOutput() {
+        const ctx = this.#ensureContext();
+        if (!ctx) return null;
+        const output = this.#createOutputBus();
+        return {
+            playNote: (freq, pan, timing) => this.playNote(freq, pan, {...timing, output}),
+            disconnect: () => output.disconnect(),
+        };
+    }
+
+    playRewindGlissando(notes) {
+        const ctx = this.#ensureContext();
+        if (!ctx || ctx.state !== 'running') return;
+        const now = ctx.currentTime + 0.02;
+        notes.forEach((note, index) => {
+            this.playNote(note.freq, note.pan, {
+                time: now + index * 0.045,
+                duration: 0.42,
+                velocity: 0.24 + (index / notes.length) * 0.16,
+                instrument: 'metallophone',
+                output: this.dryBus,
+            });
+        });
+    }
+
+    playHomeChord(notes) {
+        const ctx = this.#ensureContext();
+        if (!ctx || ctx.state !== 'running') return;
+        const now = ctx.currentTime + 0.02;
+        const bus = this.#createOutputBus();
+        notes.forEach((note, index) => {
+            this.playNote(note.freq, note.pan, {
+                time: now + index * 0.07,
+                duration: 2.1,
+                velocity: 0.34,
+                instrument: 'metallophone',
+                output: bus,
+            });
+        });
+        setTimeout(() => bus.disconnect(), 2800);
     }
 
     #createOutputBus() {

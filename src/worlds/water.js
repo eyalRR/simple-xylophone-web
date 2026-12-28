@@ -273,6 +273,7 @@ export function createWater(stage, {tall: isTall, changed, heard = () => null}) 
         ready: () => Boolean(current),
         // The horizon for anything that shares the water's space, also before the first paint.
         horizon: key => retired ? null : (place() ?? geometry({key, tall: isTall()})).horizon,
+        line: () => (retired || !current || !stage.clientHeight) ? null : place().line / stage.clientHeight,
         // Bars that float on the water: {places, sizes} as in the shader, or null, and the size of the
         // waves under them. Bars that only float move no faster than the water itself.
         carry(next, moving = true, waves = [1, 0]) {

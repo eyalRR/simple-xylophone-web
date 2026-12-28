@@ -550,6 +550,21 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
     function requestInstrumentFrame() {
         if (!instrumentFrame && container.offsetWidth) instrumentFrame = requestAnimationFrame(animate);
     }
+    let scaleHighlight = null; // { set: Set<string>, root: string, color: THREE.Color, strength: number }
+    function setScaleHighlight(config) {
+        if (!config || config.mode === 'none' || !config.scale?.length) {
+            scaleHighlight = null;
+        } else {
+            scaleHighlight = {
+                set: new Set(config.scale),
+                root: config.rootNote,
+                color: new THREE.Color(config.accentColor || '#ffd98a'),
+                strength: config.mode === 'glow' ? 0.24 : 0.14,
+            };
+        }
+        requestInstrumentFrame();
+    }
+
     function animate() {
         instrumentFrame = null;
         // Floating needs no more frames than the water. A strike gets all of them.
@@ -580,6 +595,12 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
                 b.topMat.emissiveIntensity = b.glow * 0.7;
                 b.sideMat.emissive.copy(b.emissiveColor);
                 b.sideMat.emissiveIntensity = b.glow * 0.45;
+            } else if (scaleHighlight && scaleHighlight.set.has(b.note.id)) {
+                const level = b.note.id === scaleHighlight.root ? scaleHighlight.strength * 1.45 : scaleHighlight.strength;
+                b.topMat.emissive.copy(scaleHighlight.color);
+                b.topMat.emissiveIntensity = level;
+                b.sideMat.emissive.copy(scaleHighlight.color);
+                b.sideMat.emissiveIntensity = level * 0.65;
             } else if (b.topMat.emissiveIntensity !== 0) {
                 b.topMat.emissiveIntensity = 0;
                 b.sideMat.emissiveIntensity = 0;
@@ -686,7 +707,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
                 grom.scale.copy(pin.scale);
             }
             bar.metal.emissiveIntensity = 1.6 * Math.sin(release * Math.PI) + highlight;
-            if (!highlight && bar.glow <= .005) bar.topMat.emissiveIntensity = 0;
+            if (!highlight && bar.glow <= .005 && (!scaleHighlight || !scaleHighlight.set.has(bar.note.id))) bar.topMat.emissiveIntensity = 0;
             if (highlight) {
                 bar.topMat.emissive.setHex(0xffaf38);
                 bar.topMat.emissiveIntensity = highlight * .58;
@@ -728,7 +749,7 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
                 grom.position.y = .12 - .04 * release;
             }
             bar.metal.emissiveIntensity = 1.6 * Math.sin(release * Math.PI) + highlight;
-            if (!highlight && bar.glow <= .005) bar.topMat.emissiveIntensity = 0;
+            if (!highlight && bar.glow <= .005 && (!scaleHighlight || !scaleHighlight.set.has(bar.note.id))) bar.topMat.emissiveIntensity = 0;
             if (highlight) {
                 bar.topMat.emissive.setHex(0xffaf38);
                 bar.topMat.emissiveIntensity = highlight * .58;
@@ -762,5 +783,5 @@ export function createThreeView({THREE, container, setFlightBand, water, instrum
         renderer.shadowMap.needsUpdate = true;
         requestInstrumentFrame();
     }
-    return {setFold, lookUp, resettle, animateNote, place, perch, refreshBarMaterials, setTheme, updateViewport};
+    return {setFold, lookUp, resettle, animateNote, place, perch, refreshBarMaterials, setTheme, setScaleHighlight, updateViewport};
 }
