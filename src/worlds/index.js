@@ -114,10 +114,15 @@ export function initWorlds(stage, onWater = () => {}, surfHeard = () => null) {
         if (!amount) return null;
         const {zoom, x, y} = camera, near = planeScale('grass', zoom);
         const w = stage.clientWidth, h = stage.clientHeight;
+        // Anchor the lip at the lake and fit the third pool above the lower crop.
+        const lip = 632, pool = 811;
+        const available = h - placed.y - lip * placed.scale;
+        const scale = Math.min(placed.scale, Math.max(.1 * placed.scale, available / (pool - lip)));
+        const inset = placed.scale - scale;
         return {
-            x: (placed.x * zoom + x * w - w / 2) * near + w / 2,
-            y: (placed.y * zoom + y * h - h / 2) * near + h / 2,
-            scale: placed.scale * zoom * near, amount,
+            x: ((placed.x + inset * 700) * zoom + x * w - w / 2) * near + w / 2,
+            y: ((placed.y + inset * lip) * zoom + y * h - h / 2) * near + h / 2,
+            scale: scale * zoom * near, amount,
         };
     }
     function paintMotion() {
