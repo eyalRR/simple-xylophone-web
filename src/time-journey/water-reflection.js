@@ -26,7 +26,8 @@ export function createWaterReflection(stage, getWaterline) {
     const canvas = document.createElement('canvas');
     canvas.className = 'time-reflection';
     canvas.setAttribute('aria-hidden', 'true');
-    stage.append(canvas);
+    const motionCanvas = stage.querySelector('canvas.world-motion');
+    stage.insertBefore(canvas, motionCanvas ?? null);
 
     const ctx = canvas.getContext('2d');
     const quiet = matchMedia('(prefers-reduced-motion: reduce)');

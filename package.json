@@ -1,6 +1,6 @@
 {
   "name": "simple-xylophone-web",
-  "version": "2.9.0",
+  "version": "2.9.1",
   "scripts": {
     "version": "node scripts/sync-version.mjs",
     "import:midi": "node scripts/import-midi.mjs",
