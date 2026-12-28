@@ -55,5 +55,9 @@ export function initInstrument({container, setFlightBand, water, instrument, lab
         resettle: () => three?.resettle(),
         lookUp: () => three?.lookUp(),
         setWorld: world => three?.setTheme(world),
+        setScaleHighlight(config) {
+            three?.setScaleHighlight(config);
+            compact.setScaleHighlight(config);
+        },
     };
 }

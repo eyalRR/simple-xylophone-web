@@ -82,6 +82,23 @@ export function createCompactView(container, strike) {
         }
     }
 
+    function setScaleHighlight(config) {
+        const set = config && config.mode !== 'none' && config.scale?.length ? new Set(config.scale) : null;
+        if (config?.accentColor) compact.style.setProperty('--era-accent', config.accentColor);
+        else compact.style.removeProperty('--era-accent');
+        for (const note of NOTES) {
+            const button = compactButtons.get(note.id);
+            if (!button) continue;
+            if (!set) {
+                delete button.dataset.scale;
+            } else if (note.id === config.rootNote) {
+                button.dataset.scale = 'root';
+            } else {
+                button.dataset.scale = set.has(note.id) ? 'in' : 'out';
+            }
+        }
+    }
+
     mount();
-    return {update, flash, place, setFold};
+    return {update, flash, place, setFold, setScaleHighlight};
 }

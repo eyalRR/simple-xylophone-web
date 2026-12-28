@@ -306,6 +306,7 @@ export function initWorlds(stage, onWater = () => {}, surfHeard = () => null) {
             const horizon = water?.horizon(activeKey) ?? null;
             return horizon === null ? null : {horizon, ready: water.ready()};
         },
+        waterline: () => water?.line?.() ?? null,
         surfTime: () => water?.tide() ?? 0,
         carry: (...raft) => water?.carry(...raft),
         clock: () => water?.clock() ?? 0,

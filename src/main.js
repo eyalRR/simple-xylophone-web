@@ -8,6 +8,7 @@ import {createTransport} from './transport.js';
 import {createPerch} from './worlds/perch.js';
 import {initWorlds} from './worlds/index.js';
 import {initGlass} from './glass.js';
+import {initTimeJourney} from './time-journey/index.js';
 import {initWorldPicker} from './worlds/picker.js';
 
 initGlass();
@@ -26,6 +27,7 @@ let labelMode = 'he';
 let worldKey = 'bamboo';
 let ambienceEnabled = false;
 let holiday;
+let timeJourney;
 
 const instrument = initInstrument({
     container: document.getElementById('canvas-container'),
@@ -49,10 +51,13 @@ const instrument = initInstrument({
 });
 worlds.visit(createPerch(document.body, instrument.perch));
 // Every sounding bar, live or played back, moves the water under it. Higher notes make shorter waves.
-function animateNote(note) {
+function animateNote(note, voice) {
     instrument.animateNote(note);
     const spot = instrument.place(note);
-    if (spot) worlds.ripple(spot.x, spot.y, (note.freq / 261.63) ** .5);
+    if (spot) {
+        worlds.ripple(spot.x, spot.y, (note.freq / 261.63) ** .5);
+        timeJourney?.onNoteVisual(spot, voice ?? instrumentId);
+    }
     if (note.id === 'C6') worlds.startle();
 }
 // Phones only allow audio once a touch ends (touchend/pointerup), not on pointerdown, so the
@@ -93,12 +98,17 @@ function applyWorld(key, {direction, crossfade} = {}) {
     setAmbience(ambienceEnabled, crossfade ? {fall: 1.2, rise: 1.6} : undefined);
 }
 
-document.getElementById('btn-instrument').addEventListener('click', () => {
-    instrumentId = instrumentId === 'metallophone' ? 'xylophone' : 'metallophone';
+function setInstrument(nextId) {
+    if (nextId === instrumentId) return;
+    instrumentId = nextId;
     audio.setInstrument(instrumentId);
     recorder.instrumentChanged();
     document.getElementById('inst-label').textContent = instrumentId === 'metallophone' ? 'מטלופון' : 'קסילופון';
     instrument.update(instrumentId, labelMode);
+}
+
+document.getElementById('btn-instrument').addEventListener('click', () => {
+    setInstrument(instrumentId === 'metallophone' ? 'xylophone' : 'metallophone');
 });
 
 document.getElementById('btn-labels').addEventListener('click', () => {
@@ -126,3 +136,14 @@ window.addEventListener('orientationchange', () => {
 applyWorld(worldKey);
 instrument.resize();
 holiday = initHolidayPlayer({audio, transport, animateNote});
+timeJourney = initTimeJourney({
+    stage,
+    audio,
+    transport,
+    worlds,
+    instrument,
+    animateNote,
+    applyWorld,
+    setInstrument,
+    getState: () => ({worldKey, instrumentId}),
+});
