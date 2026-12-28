@@ -121,7 +121,7 @@ float bars(vec2 p, vec3 away, out float light, out vec4 image) {
     return nearest;
 }
 
-vec3 water(vec3 ray, vec3 far, float drop) {
+vec3 water(vec3 ray, vec3 far, float drop, float coast) {
     float reach = -eye.y / ray.y;
     vec2 p = (eye + ray * reach).xz;
     if (much.y > 0.) for (int i = 0; i < 2; i++) {
@@ -129,9 +129,11 @@ vec3 water(vec3 ray, vec3 far, float drop) {
         reach = (openWater(p, much, time) - eye.y) / ray.y;
         p = (eye + ray * reach).xz;
     }
+    // Crests turn into the shallows and lose energy at the banks.
+    p.y += coast * .48;
     float e = .012 + reach * .0035, h = height(p);
     vec2 slope = vec2(height(p + vec2(e, 0)) - h, height(p + vec2(0, e)) - h) / e;
-    float calm = 1. / (1. + reach * .055);
+    float calm = (1. - .68 * coast) / (1. + reach * .055);
     vec3 normal = normalize(vec3(-slope.x * calm, 1., -slope.y * calm));
     vec3 away = reflect(ray, normal);
     away.y = abs(away.y) + .004;
@@ -155,12 +157,12 @@ vec3 water(vec3 ray, vec3 far, float drop) {
     float line = smoothstep(w * 1.5, w * .35, abs(fract(rows) - .5)) * smoothstep(.55, .12, w);
     float bearing = p.x / max(eye.z - p.y, .1) - sun.x;
     c = mix(c, mix(thread, road, exp(-bearing * bearing * 20.)),
-        line * .41 * (.45 + smoothstep(0., .05, abs(h)) * .55));
+        line * (1. - coast) * .41 * (.45 + smoothstep(0., .05, abs(h)) * .55));
     if (sea > 0. && banks > 0.) {
         // The last waves whiten along their crest just before the sand.
         vec2 s = swell(p);
         float lace = noise(p * vec2(5., 11.) + vec2(0, time * .4)) * .6 + noise(p * vec2(13., 27.)) * .4;
-        c = mix(c, linear(vec3(.95, .89, .82)), sea * banks * smoothstep(2.6, .2, s.y) * smoothstep(.45, .95, s.x)
+        c = mix(c, linear(vec3(.95, .89, .82)), sea * banks * (1. - coast) * smoothstep(2.6, .2, s.y) * smoothstep(.45, .95, s.x)
             * smoothstep(.34, .62, lace) * .55);
     }
     if (edge < .6) {
@@ -181,6 +183,9 @@ vec3 swash(vec3 c, vec2 at, vec4 paint) {
     for (int i = 0; i < 10; i++) {
         edge = mix(edge, beach[i + 1].y, clamp((p.x - beach[i].x) / (beach[i + 1].x - beach[i].x), 0., 1.));
     }
+    // The sandy cove narrows between the two headlands.
+    float shelter = smoothstep(248., 363., p.x) * (1. - smoothstep(944., 1055., p.x));
+    if (shelter <= 0.) return c;
     float inland = p.y - edge;
     if (inland < -26. || inland > 60.) return c;
     vec3 dry = c;
@@ -201,7 +206,7 @@ vec3 swash(vec3 c, vec2 at, vec4 paint) {
     c = mix(c, linear(vec3(.985, .95, .90)), clamp(rim * (.35 + .75 * lace) + trail * .42, 0., .82)
         * smoothstep(-26., -8., inland) * smoothstep(.03, .2, run + .1));
     // The water passes behind the plants at its edge.
-    return mix(c, dry, smoothstep(.01, .06, paint.g - paint.r));
+    return mix(dry, c, shelter * (1. - smoothstep(.01, .06, paint.g - paint.r)));
 }
 
 void main() {
@@ -212,7 +217,8 @@ void main() {
     float cp = cos(pitch), sp = sin(pitch);
     vec3 ray = normalize(vec3(at, -focal));
     ray = vec3(ray.x, cp * ray.y - sp * ray.z, sp * ray.y + cp * ray.z);
-    if (ray.y < -.0005) c = water(ray, far, horizon - at.y);
+    float coast = banks * smoothstep(.015, .55, bank(place, 5.).a);
+    if (ray.y < -.0005) c = water(ray, far, horizon - at.y, coast);
     vec4 shore = bank(place, 0.);
     c = over(c, shore, banks);
     if (sea > 0. && banks > 0.) c = mix(c, swash(c, place, shore), sea * banks);
