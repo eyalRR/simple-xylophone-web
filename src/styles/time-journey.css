@@ -326,13 +326,6 @@ body.time-journey-active .recorder-tools {
     .tj-pearl.active { min-width: 50px; padding: 0 9px; }
 }
 
-/* On narrow landscape phones with the holiday player open, hide the extra header pill so controls never overlap */
-@media (max-width: 720px) {
-    .studio-head:has(#holiday-player:not([hidden])) #btn-time-journey {
-        display: none;
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
     .tj-guide, .tj-guide.hop { animation: none; }
     .tj-whisper, .tj-pearl, .tj-orb,
